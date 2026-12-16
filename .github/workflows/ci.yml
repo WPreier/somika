@@ -1,0 +1,18 @@
+# CI für somika. Ab 0.1.0 kommen Bau, Clippy, Tests, cargo deny und SBOM auf windows-2025 dazu.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  version:
+    name: Version einheitlich
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/version.sh
+      - name: SBOM ist gültiges JSON
+        run: for f in sbom/*.json; do python3 -m json.tool "$f" > /dev/null; done

@@ -1,0 +1,56 @@
+# 3 Oberfläche: eine Seite, Felder passend zur Größe
+
+Stand 0.0.1 (16.12.2026). Alle Maße in **DIP** (geräteunabhängige Pixel, 96 DPI = 100 %); somika rechnet sie mit `GetDpiForWindow` je Monitor um (`PerMonitorV2`) und baut das Layout bei `WM_DPICHANGED` neu. Schrift: Systemschrift aus `SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS)` (Segoe UI 9 pt, bei 100 % ≈ 15 DIP Zeilenhöhe). Breiten von Beschriftungen werden **gemessen** (`GetTextExtentPoint32W`) und nicht fest eingetragen, damit Deutsch und Englisch und größere Systemschrift (Bedienungshilfen) passen.
+
+## 3.1 Aufbau
+
+Breites Fenster (≥ 960 DIP): drei Spalten **Ausgabe | Eingabe | Kamera**. Schmales Fenster (< 960 DIP): Ausgabe und Eingabe untereinander links, Kamera rechts. Sehr schmal (< 640 DIP): alles untereinander mit Bildlauf.
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ somika                                                       [In Windows öffnen ▾] [?] │
+├──────────────────────────┬──────────────────────────┬────────────────────────────────────┤
+│ 🔊 AUSGABE               │ 🎤 EINGABE               │ 📷 KAMERA                          │
+│ Gerät [Lautspr. (Realt▾]│ Gerät [Mikrofon (USB) ▾]│ Kamera [Integrated Webcam      ▾] │
+│ ◉ Standard  ○ Kommun.    │ ◉ Standard  ○ Kommun.    │ ┌────────────────────────────────┐ │
+│ Lautstärke ━━━━━●━━  62 🔇│ Lautstärke ━━━━━━●━ 80 🔇│ │                                │ │
+│ Balance  L ━━━●━━━ R     │ Pegel ▮▮▮▮▮▮▯▯▯▯▯▯▯▯▯▯   │ │         Vorschau 16:9          │ │
+│ Format 24 Bit, 48 kHz ▾  │ Boost ━━●━━━━ +10 dB     │ │                                │ │
+│ ☐ Monoaudio              │ Format 16 Bit, 48 kHz ▾  │ └────────────────────────────────┘ │
+│ ☑ Audioverbesserungen 🛡 │ ☑ Audioverbesserungen 🛡 │ Helligkeit ━━━━●━━━━ 128  [Auto]   │
+│ Räuml. Klang: Aus  ↗     │ [Mikrofon anhören]       │ Kontrast   ━━━━●━━━━  32           │
+│ [▶ Testton]              │                          │ Drehung [0° ▾]   ☐ Video-HDR       │
+│──────────────────────────│ ──────────────────────── │ Studio Effects: ☐ Hintergrund ▾    │
+│ LAUTSTÄRKEMIXER          │ Bei Anrufen andere Töne: │   ☐ Blickkontakt ☐ Auto-Rahmen     │
+│ Firefox    ━━━━●━━ 70 🔇 │ [um 80 % dämpfen     ▾]  │ ▸ Weitere Regler (Belichtung, …)   │
+│ Teams      ━━━━━━● 100 🔇│                          │ [Als Standard für alle Apps] [↺]   │
+├──────────────────────────┴──────────────────────────┴────────────────────────────────────┤
+│ Hinweiszeile: z. B. „Kamera wird von einer anderen App benutzt“                         │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+## 3.2 Feldgrößen (Regeln)
+
+| Feld | Regel | Mindest | Bevorzugt | Höchst |
+|---|---|---|---|---|
+| Fenster | Start: 80 % der Arbeitsfläche, höchstens 1280 × 760 | 480 × 400 | 1180 × 720 | Arbeitsfläche |
+| Spaltenbreite Audio | (Fensterbreite − Kamera − Ränder) / 2 | 280 | 320 | 420 |
+| Spalte Kamera | erhält den Rest, weil die Vorschau am meisten profitiert | 320 | 480 | – |
+| Beschriftungsspalte | größte gemessene Beschriftung der Spalte + 8 | 64 | – | 40 % der Spalte |
+| Geräteauswahl (ComboBox) | Spaltenbreite − Beschriftung; Liste aufgeklappt so breit wie der längste Gerätename (`CB_SETDROPPEDWIDTH`, höchstens 2 × Feldbreite); gekürzte Namen mit „…“ und Tooltip mit vollem Namen | 160 | Rest | – |
+| Schieberegler (Trackbar) | Rest der Zeile nach Beschriftung, Zahlenfeld und Stumm-Knopf | 120 | Rest | – |
+| Zahlenfeld | Breite von „100“ bzw. größtem Wert des Bereichs (z. B. „−10000“) gemessen + 6 | 28 | – | 64 |
+| Stumm-Knopf, Auto-Knopf | quadratisch, Zeilenhöhe | 24 | 28 | 32 |
+| Pegelanzeige | Breite wie Schieberegler, Höhe 10, 20 Segmente, Farben grün/gelb/rot aus Systemfarben bzw. Hochkontrast | 120 × 8 | – | – |
+| Vorschau | Breite der Kamera-Spalte, Höhe nach **tatsächlichem Seitenverhältnis** der Kamera (4:3, 16:9, gedreht 9:16); begrenzt auf 55 % der Fensterhöhe, dann schmaler und zentriert (Letterbox) | 240 × 135 | Spaltenbreite | 1280 × 720 |
+| Zeilenhöhe | max(Schrifthöhe + 10, 28) | 28 | – | – |
+| Abstände | Rand 12, zwischen Zeilen 6, zwischen Spalten 16, Gruppentitel oben 12 | | | |
+| Lautstärkemixer | eine Zeile je App; ab 5 Apps eigener Bildlauf in der Gruppe | | | |
+
+Weitere Regeln:
+
+* **Nur sinnvolle Felder:** Regler, die die Kamera nicht unterstützt (`GetRange` schlägt fehl), werden nicht angezeigt statt ausgegraut; „Weitere Regler“ klappt die selteneren (Belichtung, Fokus, Zoom, Schärfe, Sättigung, Gamma, Weißabgleich, Gegenlicht, Netzfrequenz) auf.
+* **Schrittweite der Regler** aus `GetRange` (Schritt, Standard); Bild-auf/ab = 10 Schritte; Doppelklick auf den Regler = Standardwert.
+* **Bedienung ohne Maus:** Tab-Reihenfolge spaltenweise, Zugriffstasten (Alt+A Ausgabe, Alt+E Eingabe, Alt+K Kamera), alle Felder mit Namen für UI Automation.
+* **Hochkontrast und Dunkelmodus:** Farben nur aus `GetSysColor`/`UISettings`, Titelleiste dunkel per `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`.
+* **Fenstergröße** und Aufteilung werden in `somika.ini` gemerkt; Layout wird nur bei `WM_SIZE`/`WM_DPICHANGED` neu berechnet (ein Durchlauf, `DeferWindowPos`, kein Flackern).

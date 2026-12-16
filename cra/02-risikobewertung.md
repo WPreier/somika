@@ -1,0 +1,35 @@
+# 02 Cybersicherheits-Risikobewertung (Art. 13 Abs. 2)
+
+Stand 0.0.1 (Planung). Wird mit jedem Meilenstein fortgeschrieben und vor 1.0.0 vollständig geprüft. Methode: Bestandsaufnahme der Werte, Angriffsflächen nach STRIDE, Bewertung Eintritt × Auswirkung (je 1–3), Maßnahmen mit Bezug auf Anhang I.
+
+## Zweck und Einsatzumgebung
+
+Einzelplatz-PC (privat, Büro), Benutzer ohne Administratorrechte, Windows 10 22H2/11, angeschlossene Lautsprecher/Headsets/Mikrofone/Kameras. Vorhersehbare Fehlanwendung: Start aus unsicherem Download-Ordner, Start als Administrator, Einsatz in Mehrbenutzerumgebung (Terminalserver).
+
+## Werte
+
+| Wert | Schutzziel |
+|---|---|
+| Kamerabild, Mikrofonsignal | Vertraulichkeit (Privatsphäre) |
+| Geräteeinstellungen (Standardgerät, Lautstärke, Kamerawerte) | Integrität, Verfügbarkeit (Besprechung funktioniert) |
+| Integrität des Systems (Administrator-Aktionen) | Integrität |
+| somika.exe selbst | Integrität, Echtheit |
+
+## Bedrohungen und Maßnahmen
+
+| Nr. | Bedrohung (STRIDE) | E × A | Maßnahme | Anhang I |
+|---|---|---|---|---|
+| R-01 | Manipulierte exe beim Download (Spoofing/Tampering) | 2 × 3 | Authenticode-Signatur, `SHA256SUMS` am Release, Hashes versiegelt bei PPC-Seal, Bezug nur über GitHub-Releases | I 2 f, II 7 |
+| R-02 | DLL-Planting im Programmordner (portable!) | 2 × 3 | `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)` als erster Aufruf, Linker `/DEPENDENTLOADFLAG:0x800`, nur Systembibliotheken, Delay-Load nur aus System32 | I 2 j |
+| R-03 | Rechteausweitung über `--admin`-Aufruf (Elevation of Privilege) | 1 × 3 | erhöhter Prozess akzeptiert nur feste Aktionsliste, prüft Geräte-ID gegen aktuelle Enumeration, keine Pfade/Befehle als Parameter, keine Ausführung fremder Programme, beendet sich nach der Aktion | I 2 d, j |
+| R-04 | Heimliches Einschalten von Kamera/Mikrofon (Information Disclosure) | 1 × 3 | Vorschau und Pegel nur bei sichtbarem Fenster und auf Nutzeraktion, Kamera-LED/Windows-Datenschutzanzeige bleiben unberührt, keine Aufzeichnung, kein Speichern von Bildern/Ton, kein Netzwerk | I 2 e, g |
+| R-05 | Absturz/Speicherfehler durch bösartige oder fehlerhafte Treiberwerte, Gerätenamen (Tampering/DoS) | 2 × 2 | Rust (Speichersicherheit), `unsafe` nur in `win/`, Werte auf `GetRange` begrenzen, Längen prüfen, Fuzz-Tests der Umrechnungen, Zeitlimits | I 2 h, i |
+| R-06 | Nicht dokumentierte Schnittstelle `IPolicyConfig` verhält sich nach Windows-Update anders (DoS/Integrität) | 2 × 2 | Prüfung beim Start, Funktion sonst aus, Fehler verständlich melden | I 2 h |
+| R-07 | Manipulierte `somika.ini` (Tampering) | 2 × 1 | nur Darstellungswerte, strenge Prüfung, unbekannte Schlüssel ignorieren, kein Pfad/Befehl aus der INI | I 2 f |
+| R-08 | Verwundbare Abhängigkeit (`windows-rs`) oder Rust-Toolchain | 1 × 2 | nur eine Abhängigkeit, `cargo deny`/RustSec in CI und wöchentlich, SBOM | II 1, 2 |
+| R-09 | Fehlende Updates beim Nutzer (portable ohne Updater) | 2 × 2 | Versionsangabe im Programm mit Link zu Releases, Sicherheitshinweise auf GitHub (Advisories, CSAF), Nutzerinformation | I 2 c, II 8 |
+| R-10 | Repository- oder CI-Kompromittierung (Lieferkette) | 1 × 3 | Zwei-Faktor, geschützter `main` (nur Hersteller), Actions mit fester Commit-ID, Geheimnissuche, reproduzierbarer Bau | II 7 |
+
+## Restrisiko
+
+Nach Maßnahmen: alle Risiken ≤ 2 (niedrig). Nicht von somika beherrschbar: Schwachstellen in Windows, Treibern, Kamera-Firmware; der Hersteller meldet erkannte Probleme an den jeweiligen Hersteller (Art. 13 Abs. 6).

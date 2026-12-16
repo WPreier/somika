@@ -1,0 +1,69 @@
+# 2 Architektur
+
+Stand 0.0.1 (16.12.2026).
+
+## 2.1 Ziele
+
+| Ziel | Umsetzung |
+|---|---|
+| **portabel** | eine Datei `somika.exe` (x64 und ARM64), läuft vom USB-Stick, keine Installation, keine Registry-Einträge für sich selbst |
+| **möglichst wenig Abhängigkeiten** | eine einzige Bibliothek: **`windows-rs`** von Microsoft (`windows`, `windows-core`, transitiv `windows-targets`, `windows-implement`, `windows-interface`, `windows-result`, `windows-strings`; alle MIT OR Apache-2.0) |
+| **keine Laufzeit** | kein .NET, kein WebView2, kein VC++-Redistributable (CRT statisch: `-C target-feature=+crt-static`), nur Systembibliotheken von Windows (`user32`, `comctl32`, `ole32`, `mfplat`, `mfreadwrite`, `mf`, `gdi32`, `shell32`, `setupapi`) |
+| **klein und schnell** | Ziel < 2 MB, Start < 300 ms, Leerlauf < 1 % CPU (ohne Vorschau) |
+| **sicher** | kein Netzwerk, keine Telemetrie, keine Updates im Programm, Benutzerrechte (`asInvoker`), signiert (Authenticode) |
+
+## 2.2 Technik und Begründung (ADR-0001)
+
+**Entscheidung:** Rust (Edition 2024, stabil, ≥ 1.88) mit `windows-rs` und **nativer Win32-Oberfläche** (Common Controls 6: Trackbar, ComboBox, Button, Static, Tooltip; eigene Pegelanzeige und Vorschau als selbst gezeichnete Fenster).
+
+| Alternative | warum nicht |
+|---|---|
+| C# / WinUI 3 oder WPF | braucht .NET-Laufzeit bzw. Windows App SDK; „self-contained“ ergibt 60–150 MB |
+| C++ / Win32 | gleich klein, aber ohne Speichersicherheit; CRA Anhang I Teil I 2 j (Angriffsfläche) spricht für Rust |
+| Electron / Tauri | Chromium bzw. WebView2 als Abhängigkeit, hunderte Pakete |
+| Rust + egui/iced | 100+ Crates, eigene Render-Pipeline (wgpu), fremd wirkende Oberfläche, schlechtere Bedienungshilfen |
+| Rust + `windows-rs` + Win32 | **gewählt:** 1 Abhängigkeit, native Bedienungshilfen (UI Automation, Sprachausgabe), hoher Kontrast und Dunkelmodus vom System, passt zur Rust-Linie der übrigen PPC-Projekte (CRADiPa ADR-0001) |
+
+## 2.3 Aufbau
+
+```mermaid
+flowchart TB
+  subgraph exe["somika.exe"]
+    UI["oberflaeche/<br/>Fenster, Layout, DPI, Steuerelemente"]
+    ZU["zustand.rs<br/>Modell aller Geräte und Werte"]
+    subgraph win["win/ (einziger Ort mit unsafe)"]
+      AU["audio/<br/>geraete, lautstaerke, pegel, sitzungen,<br/>topologie (Boost), policy_config"]
+      KA["kamera/<br/>geraete, vorschau, procamp, camctrl,<br/>erweitert (Studio Effects), standardwerte"]
+      SY["system/<br/>com, dpi, ms_settings, admin (UAC), registry"]
+    end
+    EI["einstellungen.rs<br/>somika.ini neben der exe oder %APPDATA%\\somika"]
+  end
+  UI <--> ZU
+  ZU <--> AU & KA
+  UI --> SY
+  ZU --> EI
+```
+
+* **Ein Fenster, ein UI-Thread** (STA, `CoInitializeEx(COINIT_APARTMENTTHREADED)`), Nachrichten-Schleife Win32.
+* **Rückrufe von Windows** (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`, `IAudioSessionNotification`, Geräteänderungen Kamera) kommen auf fremden Threads an und werden nur per `PostMessageW` an den UI-Thread weitergereicht (keine Sperren im UI).
+* **Pegelanzeige** per Zeitgeber 30 Hz (`SetTimer`), nur wenn das Fenster sichtbar ist.
+* **Vorschau** in eigenem Thread (MTA): `IMFSourceReader::ReadSample` synchron, letztes Bild in Doppelpuffer, UI zeichnet per `WM_PAINT`; Vorschau stoppt bei minimiertem Fenster und gibt die Kamera frei (Kamera-LED aus).
+* **Fehler**: jeder Windows-Aufruf liefert `windows::core::Result`; Fehler erscheinen als Hinweiszeile im betroffenen Bereich, nie als Absturz.
+
+## 2.4 Portabler Betrieb
+
+* Einstellungen von somika selbst (Fenstergröße, gewählte Kamera, Sprache, Vorschau an/aus): `somika.ini` **neben der exe**, wenn das Verzeichnis beschreibbar ist (USB-Stick), sonst `%APPDATA%\somika\somika.ini`. Format INI, eigener Leser (~100 Zeilen), keine Bibliothek.
+* Kein Eintrag in Autostart, Uninstall, Dateizuordnungen. Löschen der exe (und ggf. `%APPDATA%\somika`) entfernt alles (CRA Anhang II 8 d).
+* Manifest eingebettet: `asInvoker`, `PerMonitorV2`, Common Controls 6, `longPathAware`, UTF-8-Codepage, `supportedOS` Windows 10/11.
+* Sprachen: Deutsch und Englisch als Zeichenketten-Tabellen im Programm; Auswahl nach `GetUserDefaultUILanguage`.
+
+## 2.5 Mindestanforderungen
+
+Windows 10 22H2 (Build 19045) oder Windows 11, x64 oder ARM64. Funktionen ab Windows 11 22H2 (Standard für alle Apps, erweiterte Kamerasteuerungen, Audioeffekte je Strom) erkennt somika beim Start und blendet sie sonst aus.
+
+## 2.6 Bau und Lieferkette
+
+* `cargo build --release --target x86_64-pc-windows-msvc` bzw. `aarch64-pc-windows-msvc`, Profil: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`.
+* Reproduzierbar: `Cargo.lock` eingecheckt, `--locked`, feste Rust-Version in `rust-toolchain.toml`, `SOURCE_DATE_EPOCH`.
+* CI auf GitHub Actions (`windows-2025`): Format, Clippy, Tests, `cargo deny` (Lizenzen, RustSec), SBOM (CycloneDX 1.6 mit `cargo-cyclonedx`), eingebettete Abhängigkeitsliste (`cargo auditable`), `SHA256SUMS`.
+* Signatur: Authenticode mit Zertifikat von PPC (Frage F-05), Zeitstempel RFC 3161.

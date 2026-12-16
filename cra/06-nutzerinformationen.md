@@ -1,0 +1,28 @@
+# 06 Informationen und Anleitungen für Nutzer (Anhang II)
+
+Entwurf. Wird mit 1.0.0 als `HANDBUCH.md` neben die exe ins Release-Archiv gelegt und im Programm (Hilfe › Über somika) verlinkt. Sprache: Deutsch und Englisch.
+
+| Anhang II Nr. | Angabe | Inhalt für somika |
+|---|---|---|
+| 1 | Name, eingetragener Handelsname oder Marke, Postanschrift, E-Mail/elektronischer Kontakt, Website | Wolfgang Preier, Penguin Power Communication (PPC), Sportplatzgasse 3, 7441 Pilgersdorf, Österreich · preier@ppc.at · https://www.ppc.at |
+| 2 | zentrale Anlaufstelle für Schwachstellenmeldungen, Fundstelle der Offenlegungsregeln | preier@ppc.at, GitHub Private Vulnerability Reporting; Regeln: `SECURITY.md` |
+| 3 | Name, Art, zusätzliche Angaben zur eindeutigen Identifizierung | somika, portable Windows-Anwendung, Version X.Y.Z, Architektur x64/ARM64, SHA-256 der exe (`SHA256SUMS`) |
+| 4 | Verwendungszweck, Sicherheitsumgebung, wesentliche Funktionen, Sicherheitseigenschaften | Einstellen von Ausgabe, Eingabe, Kamera des eigenen PCs; Windows 10 22H2/11; läuft mit Benutzerrechten, kein Netzwerk, speichert weder Bild noch Ton |
+| 5 | bekannte/vorhersehbare Umstände mit erheblichem Cybersicherheitsrisiko | Start einer exe aus unbekannter Quelle (nur von GitHub-Releases laden, Signatur prüfen); dauerhafter Start als Administrator (nicht nötig, nicht empfohlen); Kopie in Ordner, in den andere Benutzer schreiben können (DLL-Risiko gemindert, trotzdem vermeiden) |
+| 6 | Internetadresse der EU-Konformitätserklärung | https://github.com/WPreier/somika/blob/main/cra/07-eu-konformitaetserklaerung.md (ab 1.0.0 PDF am Release; Adresse bei Veröffentlichung prüfen, Frage F-08) |
+| 7 | Art der technischen Sicherheitsunterstützung und Ende des Support-Zeitraums (mindestens Monat und Jahr) | Sicherheitsupdates kostenlos über GitHub-Releases bis **MM/JJJJ** (1.0.0 + 5 Jahre, [09](09-support-zeitraum.md)) |
+| 8 a | erforderliche Maßnahmen bei Inbetriebnahme und während der Lebensdauer | exe herunterladen, Signatur/Prüfsumme prüfen (`Get-FileHash -Algorithm SHA256 .\somika.exe`), starten; regelmäßig auf neue Version prüfen (Hilfe › Nach Updates sehen öffnet die Release-Seite) |
+| 8 b | wie Änderungen am Produkt die Sicherheit der Daten beeinflussen können | Änderungen an Geräten wirken systemweit wie in den Windows-Einstellungen; Administrator-Aktionen fragen über UAC |
+| 8 c | wie sicherheitsrelevante Updates installiert werden | alte exe durch neue ersetzen; Einstellungen bleiben erhalten |
+| 8 d | sichere Außerbetriebnahme und Löschen der Nutzerdaten | `somika.exe`, `somika.ini` daneben und Ordner `%APPDATA%\somika` löschen; Kamera-Standardwerte vorher mit „↺“ zurücksetzen, falls gewünscht |
+| 8 e | wie automatische Updates abgeschaltet werden | entfällt: somika installiert keine Updates selbst |
+| 8 f | bei Einbau in andere Produkte: nötige Informationen | entfällt (eigenständige Anwendung) |
+| 9 | wo die SBOM abrufbar ist (falls bereitgestellt) | am GitHub-Release `somika-X.Y.Z.cdx.json`; zusätzlich in der exe eingebettet (`cargo auditable`) |
+
+## Gespeicherte Daten
+
+| Datei | Inhalt | personenbezogen |
+|---|---|---|
+| `somika.ini` | Fenstergröße/-lage, gewählte Kamera (Geräte-ID), Sprache, Vorschau an/aus | nein |
+| `%APPDATA%\somika\protokoll.txt` (nur ohne Ereignisprotokoll) | Zeit, Administrator-Aktion, Gerät, Ergebnis | nein (Geräte-IDs) |
+| Kamera-Standardwerte | gespeichert von **Windows** (Frame Server), nicht von somika | nein |
