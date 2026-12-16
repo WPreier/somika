@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.4] (16.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Fortsetzung M0). Was: Korrektur im Prüfbericht, erster M0-Lauf dokumentiert.
+
+* Erster automatischer Lauf von `somika probe` auf Windows (GitHub-Runner, Windows Server 2025, Build 26100, ohne Geräte) erfolgreich; CI für x64 und ARM64 grün; `somika.exe` x64 = 281 kB. Dokumentiert in `docs/m0/` (neu, mit Übersicht der ausstehenden Läufe).
+* Korrektur: `IPolicyConfig` meldete ohne Standard-Ausgabegerät fälschlich „fehlt“; jetzt drei Stufen (funktionsfähig / vorhanden, nicht geprüft / fehlt).
+* Fehlende Registry-Werte erscheinen als „nicht gesetzt“ statt „Registry-Fehler 2“.
+* Doku: `docs/04` (M0-1 erledigt), `docs/09` (Lesehilfe), README.
+
 ## [0.0.3] (16.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 16.12.2026: „dann kannst Du schon mit M0 starten“. Was: erster Code (Vorversuch M0), CI, SBOM, Doku.
@@ -37,6 +46,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.4]: https://github.com/WPreier/somika/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/WPreier/somika/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/WPreier/somika/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/WPreier/somika/releases/tag/v0.0.1

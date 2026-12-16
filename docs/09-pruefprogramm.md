@@ -1,6 +1,6 @@
 # 9 Das Prüfprogramm `somika probe` (Vorversuch M0)
 
-Stand 0.0.3 (16.12.2026). Erklärt, was das Prüfprogramm tut, wie der Code aufgebaut ist und wie man den Bericht liest.
+Stand 0.0.4 (16.12.2026). Erklärt, was das Prüfprogramm tut, wie der Code aufgebaut ist und wie man den Bericht liest.
 
 ## 9.1 Wozu?
 
@@ -28,7 +28,9 @@ Das Programm prüft beim Start, dass Windows 11 24H2 (Build 26100) oder neuer l�
 
 **Lesehilfe für die erweiterten Steuerungen:** „Fähigkeiten“ ist eine Bitmaske dessen, was die Kamera kann; „aktuell“ was eingeschaltet ist. Steht dort ein Fehler wie „Element nicht gefunden“, kann die Kamera diese Steuerung nicht (typisch ohne NPU). Auf WOLFI-W1226 erwarten wir Werte bei Hintergrund, Blickkontakt und Auto-Rahmen (Windows Studio Effects).
 
-Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden, mit dem Grund von Windows (z. B. „Gerät nicht aktiv“).
+Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden, mit dem Grund von Windows (z. B. „Gerät nicht aktiv“). „nicht gesetzt“ bei Registry-Werten heißt: Windows nutzt den Standard (z. B. Ducking: andere Töne um 80 % dämpfen; Monoaudio: aus).
+
+**`IPolicyConfig`** wird in drei Stufen gemeldet (ab 0.0.4): „vorhanden und funktionsfähig“ (Format des Standardgeräts gelesen), „vorhanden (nicht geprüft: kein Standard-Ausgabegerät)“, oder „fehlt“ mit Grund.
 
 ## 9.4 Aufbau des Codes
 

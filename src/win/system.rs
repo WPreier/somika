@@ -40,7 +40,11 @@ fn reg_text(wurzel: HKEY, pfad: &str, name: &str) -> Wert<String> {
         )
     };
     if r != ERROR_SUCCESS {
-        return Err(format!("Registry-Fehler {}", r.0));
+        return Err(if r.0 == 2 {
+            "nicht gesetzt".into()
+        } else {
+            format!("Registry-Fehler {}", r.0)
+        });
     }
     let zeichen = (groesse as usize / 2).min(puffer.len());
     let ende = puffer[..zeichen]

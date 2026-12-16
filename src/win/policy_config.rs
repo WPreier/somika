@@ -90,15 +90,20 @@ pub fn format_lesen(pc: &IPolicyConfig, id: &str) -> Result<Format> {
     f
 }
 
-/// Schnittstelle prüfen: erzeugen und das Format des Standard-Ausgabegeräts lesen.
-pub fn verfuegbar() -> Result<()> {
+/// Schnittstelle prüfen: erzeugen und, falls es ein Standard-Ausgabegerät gibt, dessen Format lesen.
+/// Ergebnis ist ein Text für den Bericht; ein Fehler heißt: Schnittstelle fehlt oder antwortet falsch.
+pub fn verfuegbar() -> Result<String> {
     let pc = erzeugen()?;
     let aufz = geraete_aufzaehler()?;
     // SICHER: Aufruf ohne Zeiger.
-    let geraet = unsafe { aufz.GetDefaultAudioEndpoint(eRender, eConsole)? };
+    let geraet = match unsafe { aufz.GetDefaultAudioEndpoint(eRender, eConsole) } {
+        Ok(g) => g,
+        Err(_) => return Ok("vorhanden (nicht geprüft: kein Standard-Ausgabegerät)".into()),
+    };
     // SICHER: GetId liefert CoTaskMem-Zeichenkette, die text_uebernehmen freigibt.
     let id = unsafe { super::com::text_uebernehmen(geraet.GetId()?) };
-    format_lesen(&pc, &id).map(|_| ())
+    format_lesen(&pc, &id)
+        .map(|_| "vorhanden und funktionsfähig (Format des Standardgeräts gelesen)".into())
 }
 
 /// Welche Rollen gesetzt werden sollen.

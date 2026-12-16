@@ -116,7 +116,7 @@ pub struct Bericht {
     pub version: String,
     pub zeit: String,
     pub system: System,
-    pub policy_config: Wert<()>,
+    pub policy_config: Wert<String>,
     pub audio: Wert<Vec<AudioGeraet>>,
     pub kameras: Wert<Vec<Kamera>>,
 }
@@ -258,7 +258,7 @@ impl Bericht {
             m,
             "| `IPolicyConfig` (Standardgerät setzen) | {} |",
             match &self.policy_config {
-                Ok(()) => "vorhanden".to_string(),
+                Ok(t) => zelle(t),
                 Err(e) => format!("fehlt ({})", zelle(e)),
             }
         );

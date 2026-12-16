@@ -34,7 +34,7 @@ Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md]
    ```
    Windows zeigt ggf. „Der Computer wurde durch Windows geschützt“, weil das Programm noch nicht signiert ist ([07](07-code-signing.md)): „Weitere Informationen“ → „Trotzdem ausführen“. Die Kamera-Leuchte kann kurz aufleuchten; es wird kein Bild aufgenommen und nichts verändert.
 4. **Vorher am besten:** Headset und Kamera anschließen, und in einer zweiten App (z. B. Browser mit Musik) Ton abspielen, damit der Lautstärkemixer etwas zeigt. Für Windows Studio Effects in Einstellungen › Bluetooth & Geräte › Kameras kurz prüfen, dass sie angeboten werden.
-5. **Ergebnis:** Die Datei `probe-WOLFI-W1226.md` enthält Gerätenamen, Formate, Reglerbereiche und welche Schnittstellen vorhanden sind (keine persönlichen Daten außer dem Rechnernamen und den Gerätenamen). Bitte ins Repository unter `docs/m0/` legen (oder mir in den Chat kopieren); ich werte sie aus und trage die Ergebnisse in [01](01-windows-analyse.md) ein.
+5. **Ergebnis:** Die Datei `probe-WOLFI-W1226.md` enthält Gerätenamen, Formate, Reglerbereiche und welche Schnittstellen vorhanden sind (keine persönlichen Daten außer dem Rechnernamen und den Gerätenamen). Bitte ins Repository unter `docs/m0/` legen (Übersicht: [m0/README.md](m0/README.md)) (oder mir in den Chat kopieren); ich werte sie aus und trage die Ergebnisse in [01](01-windows-analyse.md) ein.
 6. **Standardgerät setzen testen (M0-3):** Eine Geräte-ID aus dem Bericht kopieren (Zeile „ID“, z. B. `{0.0.0.00000000}.{…}`) und:
    ```powershell
    .\somika.exe standard "{0.0.0.00000000}.{…}"
@@ -45,7 +45,7 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1226 mit eine
 
 | Nr. | Aufgabe | Abnahme |
 |---|---|---|
-| M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `deny.toml`, statische C-Laufzeit, CI `windows-2025` (x64, ARM64), SBOM | CI grün, exe < 500 kB · **erledigt 0.0.3** (CI-Lauf auf GitHub prüfen) |
+| M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `deny.toml`, statische C-Laufzeit, CI `windows-2025` (x64, ARM64), SBOM | CI grün, exe < 500 kB · **erledigt 0.0.3**: CI grün, `somika.exe` x64 = 281 kB |
 | M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 2 Rechnern: Windows 11 x64 ohne NPU und **WOLFI-W1226** (Copilot+ PC mit Windows Studio Effects) |
 | M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
 | M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert | Wert bleibt nach Neustart |
