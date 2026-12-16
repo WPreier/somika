@@ -1,0 +1,180 @@
+<Window x:Class="Somika.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Somika.ViewModels"
+        Title="Somika – Sound, Mikrofon, Kamera"
+        Width="1180" Height="720" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <!-- Eine Karte für Lautsprecher bzw. Mikrofon -->
+        <DataTemplate x:Key="AudioCard" DataType="{x:Type vm:AudioSectionViewModel}">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource IconFont}" Text="{Binding Glyph}"
+                                   FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{Binding Title}" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource Caption}" Text="Standardgerät" />
+                    <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                              DisplayMemberPath="Name" />
+                    <TextBlock Text="{Binding FormatText}" Opacity="0.6" FontSize="12" Margin="0,4,0,0" />
+
+                    <TextBlock Style="{StaticResource Caption}" Text="Lautstärke" />
+                    <Grid IsEnabled="{Binding HasDevice}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="44" />
+                        </Grid.ColumnDefinitions>
+                        <ToggleButton IsChecked="{Binding IsMuted}" ToolTip="Stummschalten"
+                                      Width="36" Height="32" Padding="0" Margin="0,0,8,0">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="{Binding MuteGlyph}" />
+                        </ToggleButton>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="100" VerticalAlignment="Center"
+                                Value="{Binding Volume}" SmallChange="1" LargeChange="10"
+                                AutomationProperties.Name="Lautstärke" />
+                        <TextBlock Grid.Column="2" Text="{Binding Volume, StringFormat={}{0:0}}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <TextBlock Style="{StaticResource Caption}" Text="Pegel" />
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding Peak, Mode=OneWay}" Height="8" />
+                    <CheckBox Content="Mikrofon testen (Pegel anzeigen)" Margin="0,8,0,0"
+                              IsChecked="{Binding IsLevelTestActive}">
+                        <CheckBox.Style>
+                            <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCapture}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </CheckBox.Style>
+                    </CheckBox>
+
+                    <TextBlock Style="{StaticResource Error}" Text="{Binding ErrorText}" />
+
+                    <TextBlock Style="{StaticResource Caption}" Text="Windows" Margin="0,16,0,0" />
+                    <Button Style="{StaticResource LinkButton}" Content="{Binding SettingsButtonText}"
+                            Command="{Binding OpenSettingsCommand}" />
+                    <Button Style="{StaticResource LinkButton}" Content="Klassischer Sound-Dialog (Eigenschaften, Pegel, Verbesserungen)"
+                            Command="{Binding OpenClassicPanelCommand}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="1.4*" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Grid.ColumnSpan="3" Margin="6,0,6,4" LastChildFill="False">
+            <TextBlock DockPanel.Dock="Left" Text="Somika" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Command="{Binding RefreshCommand}" ToolTip="Geräte neu einlesen">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBlock Text="Aktualisieren" />
+                </StackPanel>
+            </Button>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <ContentControl Content="{Binding Speakers}" ContentTemplate="{StaticResource AudioCard}" />
+        </ScrollViewer>
+
+        <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <ContentControl Content="{Binding Microphone}" ContentTemplate="{StaticResource AudioCard}" />
+        </ScrollViewer>
+
+        <!-- Kamera -->
+        <ScrollViewer Grid.Row="1" Grid.Column="2" VerticalScrollBarVisibility="Auto" DataContext="{Binding Camera}">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE714;"
+                                   FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Kamera" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource Caption}" Text="Gerät" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
+                                  DisplayMemberPath="Name" />
+                        <CheckBox Grid.Column="1" Content="Vorschau" Margin="12,0,0,0"
+                                  IsChecked="{Binding IsPreviewOn}" />
+                    </Grid>
+
+                    <Border Margin="0,10,0,0" CornerRadius="6" Background="#FF101010" MinHeight="200" ClipToBounds="True">
+                        <Image Source="{Binding Preview}" Stretch="Uniform" MaxHeight="300" />
+                    </Border>
+
+                    <TextBlock Style="{StaticResource Error}" Text="{Binding StatusText}" />
+
+                    <TextBlock Style="{StaticResource Caption}" Text="Bildeinstellungen" Margin="0,14,0,4" />
+                    <ItemsControl ItemsSource="{Binding Controls}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:CameraControlViewModel}">
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <Slider Grid.Column="1" VerticalAlignment="Center"
+                                            Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
+                                            SmallChange="{Binding Step}" TickFrequency="{Binding Step}"
+                                            IsSnapToTickEnabled="True"
+                                            Value="{Binding Value}" IsEnabled="{Binding IsSliderEnabled}"
+                                            AutomationProperties.Name="{Binding Name}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Value, StringFormat={}{0:0.##}}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="3" Content="Auto" Margin="10,0,0,0" MinWidth="0"
+                                              IsChecked="{Binding IsAuto}"
+                                              IsEnabled="{Binding CanEdit}">
+                                        <CheckBox.Style>
+                                            <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding AutoSupported}" Value="False">
+                                                        <Setter Property="Visibility" Value="Hidden" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </CheckBox.Style>
+                                    </CheckBox>
+                                    <Button Grid.Column="4" Command="{Binding ResetCommand}" ToolTip="Standardwert"
+                                            Margin="6,0,0,0" Padding="6,4">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE777;" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Style="{StaticResource Caption}" Text="Windows" Margin="0,16,0,0" />
+                    <Button Style="{StaticResource LinkButton}" Content="Windows-Kameraeinstellungen"
+                            Command="{Binding OpenSettingsCommand}" />
+                    <Button Style="{StaticResource LinkButton}" Content="Kamera-Datenschutz"
+                            Command="{Binding OpenPrivacyCommand}" />
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </Grid>
+</Window>

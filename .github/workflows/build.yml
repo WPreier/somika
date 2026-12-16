@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # für das Anhängen der EXE an ein Release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        rid: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Portable EXE erstellen
+        run: dotnet publish src/Somika/Somika.csproj -c Release -r ${{ matrix.rid }} -o publish
+
+      - name: Umbenennen
+        shell: pwsh
+        run: Move-Item publish/Somika.exe "Somika-${{ matrix.rid }}.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Somika-${{ matrix.rid }}
+          path: Somika-${{ matrix.rid }}.exe
+
+      - name: An Release anhängen (nur bei Tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Somika-${{ matrix.rid }}.exe

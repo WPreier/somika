@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows-10-SDK-Version 19041 schaltet die WinRT-Kamera-APIs (Windows.Media.Capture) frei. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Erlaubt das Bauen auf Linux/macOS (z. B. für schnelle Prüfungen); laufen kann die App nur unter Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- WPF0001: ThemeMode (Fluent/Windows-11-Optik) ist in WPF noch als experimentell markiert. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+
+    <AssemblyName>Somika</AssemblyName>
+    <RootNamespace>Somika</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.1.0</Version>
+    <Product>Somika</Product>
+    <Description>Lautsprecher, Mikrofon und Kamera auf einer Seite.</Description>
+    <Copyright>Apache-2.0</Copyright>
+    <DebugType>embedded</DebugType>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Portabel: eine einzige EXE, ohne installiertes .NET. Greift bei "dotnet publish -r win-x64" (bzw. win-arm64). -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+</Project>
