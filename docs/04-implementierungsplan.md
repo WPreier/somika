@@ -18,14 +18,35 @@ gantt
   M6 Release-Kandidat, CRA-Abnahme (1.0.0) :m6, after m5, 5d
 ```
 
-## M0 Vorversuch (0.0.2 bis 0.0.x, 5 PT)
+## M0 Vorversuch (0.0.3 bis 0.0.x, 5 PT)
 
 Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md](01-windows-analyse.md) auf echten Geräten bestätigen.
 
+**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1226**) stehen aus. M0-4 (Kamera-Standardwerte speichern) und M0-5 (Monoaudio/Ducking ändern) folgen mit 0.0.4, wenn die Berichte zeigen, was die Geräte können.
+
+### So führst Du den Vorversuch auf einem Rechner aus (z. B. WOLFI-W1226)
+
+1. **Programm holen:** Auf GitHub im Repository `WPreier/somika` → Reiter **Actions** → oberster grüner Lauf „CI“ → unten unter **Artifacts** `somika-x86_64-pc-windows-msvc` (normale PCs) oder `somika-aarch64-pc-windows-msvc` (PCs mit Snapdragon-/ARM-Prozessor, z. B. viele Copilot+ PCs) herunterladen und entpacken. Welche Art WOLFI-W1226 hat: Einstellungen › System › Info › „Systemtyp“ („ARM-basierter Prozessor“ = ARM64).
+2. **Prüfsumme vergleichen** (optional): `Get-FileHash -Algorithm SHA256 .\somika.exe` muss mit `somika.exe.sha256` übereinstimmen.
+3. **Starten:** PowerShell im entpackten Ordner öffnen und eingeben:
+   ```powershell
+   .\somika.exe probe --datei "probe-$env:COMPUTERNAME.md"
+   ```
+   Windows zeigt ggf. „Der Computer wurde durch Windows geschützt“, weil das Programm noch nicht signiert ist ([07](07-code-signing.md)): „Weitere Informationen“ → „Trotzdem ausführen“. Die Kamera-Leuchte kann kurz aufleuchten; es wird kein Bild aufgenommen und nichts verändert.
+4. **Vorher am besten:** Headset und Kamera anschließen, und in einer zweiten App (z. B. Browser mit Musik) Ton abspielen, damit der Lautstärkemixer etwas zeigt. Für Windows Studio Effects in Einstellungen › Bluetooth & Geräte › Kameras kurz prüfen, dass sie angeboten werden.
+5. **Ergebnis:** Die Datei `probe-WOLFI-W1226.md` enthält Gerätenamen, Formate, Reglerbereiche und welche Schnittstellen vorhanden sind (keine persönlichen Daten außer dem Rechnernamen und den Gerätenamen). Bitte ins Repository unter `docs/m0/` legen (oder mir in den Chat kopieren); ich werte sie aus und trage die Ergebnisse in [01](01-windows-analyse.md) ein.
+6. **Standardgerät setzen testen (M0-3):** Eine Geräte-ID aus dem Bericht kopieren (Zeile „ID“, z. B. `{0.0.0.00000000}.{…}`) und:
+   ```powershell
+   .\somika.exe standard "{0.0.0.00000000}.{…}"
+   ```
+   Danach in Einstellungen › System › Sound nachsehen, ob das Gerät als Ausgabe gewählt ist. Zurückstellen mit der ID des vorherigen Geräts.
+
+Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1226 mit einer Claude-Sitzung verbunden sein (Claude Desktop App auf dem Rechner, oder `claude remote-control` im Projektordner); aus der Cloud-Sitzung ist Dein Netz nicht erreichbar (Frage F-10).
+
 | Nr. | Aufgabe | Abnahme |
 |---|---|---|
-| M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, CI `windows-2025` | CI grün, exe < 500 kB |
-| M0-2 | Kommandozeilen-Probe `somika --probe`: listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 2 Rechnern: Windows 11 x64 ohne NPU und **WOLFI-W1226** (Copilot+ PC mit Windows Studio Effects) |
+| M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `deny.toml`, statische C-Laufzeit, CI `windows-2025` (x64, ARM64), SBOM | CI grün, exe < 500 kB · **erledigt 0.0.3** (CI-Lauf auf GitHub prüfen) |
+| M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 2 Rechnern: Windows 11 x64 ohne NPU und **WOLFI-W1226** (Copilot+ PC mit Windows Studio Effects) |
 | M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
 | M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert | Wert bleibt nach Neustart |
 | M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? | dokumentiert |

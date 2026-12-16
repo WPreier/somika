@@ -1,14 +1,14 @@
 # somika
 
-**Version 0.0.2 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
+**Version 0.0.3 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
 
 **So**und, **Mi**krofon, **Ka**mera: Ein kleines Programm, das Lautsprecher/Kopfhörer, Mikrofon und Kamera unter **Windows 11** (ab 24H2) **auf einer einzigen Seite** zeigt und die wichtigsten Einstellungen der Windows-Dialoge „Einstellungen › System › Sound“ und „Einstellungen › Bluetooth & Geräte › Kameras“ zusammenführt. Eine einzelne `somika.exe`, ohne Installation, ohne Laufzeit (.NET, VC++-Redistributable, WebView2), ohne Netzwerkzugriff.
 
 Hersteller: **Wolfgang Preier**, Penguin Power Communication (PPC), Sportplatzgasse 3, 7441 Pilgersdorf, Österreich · <https://www.ppc.at> · [preier@ppc.at](mailto:preier@ppc.at) (siehe [NOTICE](NOTICE)). Mitautor: Claude (Anthropic).
 
-## Stand 0.0.2
+## Stand 0.0.3
 
-Planungsstand mit den Antworten des Herstellers vom 16.12.2026: Analyse, Architektur, Oberfläche, Implementierungsplan, CRA-Unterlagen (freiwillig, da Open Source ohne Geschäftstätigkeit), Anleitungen für Code-Signing und PPC-Seal. Noch kein lauffähiges Programm mit Oberfläche; als Nächstes kommt der Vorversuch M0 (Kommandozeilen-Probe), die Oberfläche mit **0.1.0** (siehe [Implementierungsplan](docs/04-implementierungsplan.md)).
+Vorversuch **M0** begonnen: Das Prüfprogramm `somika probe` liest unter Windows 11 alle Audio-Geräte, Kameras und die verfügbaren Windows-Schnittstellen und schreibt einen Bericht; `somika standard <id>` testet das Setzen des Standardgeräts. Noch keine Oberfläche; die kommt mit **0.1.0**. Wie man den Vorversuch ausführt: [Implementierungsplan, Abschnitt M0](docs/04-implementierungsplan.md). Grundlagen: Analyse, Architektur, Oberfläche, CRA-Unterlagen (freiwillig, da Open Source ohne Geschäftstätigkeit), Anleitungen für Code-Signing und PPC-Seal.
 
 **Neu hier? Zuerst lesen:** [docs/00-einfuehrung.md](docs/00-einfuehrung.md) erklärt in einfachen Worten, was somika ist, wie die Unterlagen aufgebaut sind und was die Fachbegriffe bedeuten.
 
@@ -25,10 +25,31 @@ Planungsstand mit den Antworten des Herstellers vom 16.12.2026: Analyse, Archite
 | [docs/06-fragen-und-vorschlaege.md](docs/06-fragen-und-vorschlaege.md) | Fragen an den Hersteller, Antworten, Änderungsvorschläge |
 | [docs/07-code-signing.md](docs/07-code-signing.md) | **Code-Signing**: warum, welche Anbieter, Schritt für Schritt einrichten |
 | [docs/08-ppc-seal.md](docs/08-ppc-seal.md) | **PPC-Seal**: Mandant anlegen, versiegeln, Nachweise prüfen, Schritt für Schritt |
+| [docs/09-pruefprogramm.md](docs/09-pruefprogramm.md) | Prüfprogramm `somika probe` (M0): Befehle, Bericht lesen, Aufbau des Codes |
 | [cra/README.md](cra/README.md) | **CRA-Dokumentation** (Verordnung (EU) 2024/2847), **freiwillig** geführt, da Open Source ohne Geschäftstätigkeit: Einstufung, Risikobewertung, Anhang I, Schwachstellenbehandlung, Anhang II, Anhang VII, SBOM, Support-Zeitraum 5 Jahre; Konformitätserklärung nur als Vorlage |
 | [CHANGELOG.md](CHANGELOG.md) | alle Änderungen mit Wer, Was, Wann |
 | [SECURITY.md](SECURITY.md) | Schwachstellen melden |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Regeln für Beiträge |
+
+## Bauen und prüfen
+
+Voraussetzung: Rust (stabil, ab 1.88). Unter Windows:
+
+```powershell
+cargo build --release
+.\target\release\somika.exe probe
+```
+
+Prüfungen vor jedem Commit (laufen auch in der CI):
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+bash ci/version.sh
+```
+
+Unter Linux lassen sich Format, Tests der plattformunabhängigen Teile und `cargo clippy --target x86_64-pc-windows-msvc` ausführen (Ziel vorher mit `rustup target add x86_64-pc-windows-msvc` hinzufügen).
 
 ## Versionen und Sicherung
 

@@ -1,4 +1,5 @@
-# CI für somika. Ab 0.1.0 kommen Bau, Clippy, Tests, cargo deny und SBOM auf windows-2025 dazu.
+# CI für somika: Version, Format, Clippy, Tests (Linux und Windows), cargo deny,
+# Bau für x64 und ARM64 mit Probelauf; die exe-Dateien liegen als Artefakt am Lauf.
 name: CI
 on:
   push:
@@ -7,6 +8,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  CARGO_TERM_COLOR: always
 jobs:
   version:
     name: Version einheitlich
@@ -16,3 +19,60 @@ jobs:
       - run: bash ci/version.sh
       - name: SBOM ist gültiges JSON
         run: for f in sbom/*.json; do python3 -m json.tool "$f" > /dev/null; done
+
+  linux:
+    name: Format, Clippy, Tests (Linux, plattformunabhängige Logik)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  deny:
+    name: cargo deny (Lizenzen, RustSec)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  windows:
+    name: Bau Windows ${{ matrix.ziel }}
+    runs-on: windows-2025
+    strategy:
+      matrix:
+        ziel: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.ziel }}
+          components: clippy
+      - run: cargo clippy --locked --target ${{ matrix.ziel }} --all-targets -- -D warnings
+      - run: cargo build --locked --release --target ${{ matrix.ziel }}
+      - name: Probelauf (nur x64; der Server hat keine Audiogeräte und Kameras)
+        if: matrix.ziel == 'x86_64-pc-windows-msvc'
+        shell: pwsh
+        run: |
+          cargo test --locked --target ${{ matrix.ziel }}
+          $exe = "target/${{ matrix.ziel }}/release/somika.exe"
+          & $exe version
+          & $exe probe --datei probe-ci.md
+          Get-Content probe-ci.md
+      - name: Prüfsumme
+        shell: pwsh
+        run: |
+          $exe = "target/${{ matrix.ziel }}/release/somika.exe"
+          (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower() + "  somika.exe" | Set-Content -Encoding ascii "target/${{ matrix.ziel }}/release/somika.exe.sha256"
+          (Get-Item $exe).Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: somika-${{ matrix.ziel }}
+          path: |
+            target/${{ matrix.ziel }}/release/somika.exe
+            target/${{ matrix.ziel }}/release/somika.exe.sha256
+            probe-ci.md
+          if-no-files-found: ignore

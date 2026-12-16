@@ -14,6 +14,10 @@ Version 2.0 (Datei LICENSE).
 
 Mitautor des Codes und der Dokumentation: Claude (Anthropic).
 
-Fremdkomponenten (ab Version 0.1.0, siehe sbom/):
-  windows-rs (Crates windows, windows-core, windows-targets),
+Fremdkomponenten (vollständige Liste in sbom/):
+  windows-rs (Crates windows, windows-core, windows-link, windows-result,
+  windows-strings, windows-collections, windows-future, windows-numerics,
+  windows-reference, windows-threading, windows-time),
   Copyright (c) Microsoft Corporation, MIT OR Apache-2.0.
+  Nur beim Bauen (nicht im Programm): windows-implement, windows-interface
+  (Microsoft), proc-macro2, quote, syn, unicode-ident (MIT OR Apache-2.0).

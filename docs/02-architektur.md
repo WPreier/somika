@@ -7,7 +7,7 @@ Stand 0.0.1 (16.12.2026).
 | Ziel | Umsetzung |
 |---|---|
 | **portabel** | eine Datei `somika.exe` (x64 und ARM64), läuft vom USB-Stick, keine Installation, keine Registry-Einträge für sich selbst |
-| **möglichst wenig Abhängigkeiten** | eine einzige Bibliothek: **`windows-rs`** von Microsoft (`windows`, `windows-core`, transitiv `windows-targets`, `windows-implement`, `windows-interface`, `windows-result`, `windows-strings`; alle MIT OR Apache-2.0) |
+| **möglichst wenig Abhängigkeiten** | eine einzige Bibliothek: **`windows-rs`** von Microsoft, Version 0.101 (Crates `windows`, `windows-core`, `windows-link`, `windows-result`, `windows-strings`, `windows-collections`, `windows-future`, `windows-numerics`, `windows-reference`, `windows-threading`, `windows-time`; alle MIT OR Apache-2.0). Nur beim Bauen zusätzlich die Makro-Bausteine `windows-implement`, `windows-interface`, `proc-macro2`, `quote`, `syn`, `unicode-ident` (nicht in der exe). Aktuelle Liste: SBOM unter `sbom/` |
 | **keine Laufzeit** | kein .NET, kein WebView2, kein VC++-Redistributable (CRT statisch: `-C target-feature=+crt-static`), nur Systembibliotheken von Windows (`user32`, `comctl32`, `ole32`, `mfplat`, `mfreadwrite`, `mf`, `gdi32`, `shell32`, `setupapi`) |
 | **klein und schnell** | Ziel < 2 MB, Start < 300 ms, Leerlauf < 1 % CPU (ohne Vorschau) |
 | **sicher** | kein Netzwerk, keine Telemetrie, keine Updates im Programm, Benutzerrechte (`asInvoker`), signiert (Authenticode) |

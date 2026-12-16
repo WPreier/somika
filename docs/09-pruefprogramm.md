@@ -1,0 +1,46 @@
+# 9 Das Prüfprogramm `somika probe` (Vorversuch M0)
+
+Stand 0.0.3 (16.12.2026). Erklärt, was das Prüfprogramm tut, wie der Code aufgebaut ist und wie man den Bericht liest.
+
+## 9.1 Wozu?
+
+Bevor die Oberfläche gebaut wird (ab 0.1.0), prüfen wir auf echten Rechnern, was Windows und die angeschlossenen Geräte wirklich können. Treiber unterscheiden sich stark: Die eine Kamera hat 15 Regler, die andere 3; manche Mikrofone erlauben 24 Bit, manche nicht. Der Bericht zeigt das schwarz auf weiß und entscheidet, welche Felder die Oberfläche anbietet.
+
+## 9.2 Befehle
+
+| Befehl | Wirkung | ändert etwas? |
+|---|---|---|
+| `somika probe` | Bericht auf dem Bildschirm (Markdown) | nein |
+| `somika probe --datei bericht.md` | Bericht in eine Datei (UTF-8) | nein |
+| `somika standard <ID> [alle\|standard\|kommunikation]` | Standard-Audiogerät setzen (Test M0-3) | **ja**, wie in den Windows-Einstellungen |
+| `somika version`, `somika hilfe` | Version, Hilfe | nein |
+
+Das Programm prüft beim Start, dass Windows 11 24H2 (Build 26100) oder neuer läuft, und lädt Systembibliotheken nur aus `System32` (Schutz gegen untergeschobene DLLs, Risikobewertung R-02).
+
+## 9.3 Was im Bericht steht
+
+| Abschnitt | Inhalt | Woher (Windows-Schnittstelle) |
+|---|---|---|
+| **System** | Windows-Version und Build, Architektur (x64/ARM64), ob Kamera-Standardwerte für alle Apps möglich sind, ob `IPolicyConfig` funktioniert, Datenschutz-Freigaben für Kamera und Mikrofon, Registry-Werte für Ducking und Monoaudio | Registry `HKLM\…\Windows NT\CurrentVersion`, `mfsensorgroup.dll`, `IPolicyConfig`, Registry `ConsentStore`, `HKCU\…\Multimedia\Audio` |
+| **Audio › Ausgabe / Eingabe** | je Gerät: Name, ID, Zustand, ob Standard bzw. Kommunikation, Lautstärke, Stumm, Kanäle mit Balance, dB-Bereich, Format aus den Einstellungen, Mischformat, Format über `IPolicyConfig`, Audioverbesserungen an/aus | `IMMDeviceEnumerator`, `IMMDevice`, Property Store, `IAudioEndpointVolume`, `IAudioClient`, `IPolicyConfig` |
+| **Lautstärkemixer** (nur beim Standard-Ausgabegerät) | je Programm: Prozess-Nr., Name, Zustand, Lautstärke, Stumm | `IAudioSessionManager2`, `IAudioSessionControl2`, `ISimpleAudioVolume` |
+| **Kameras** | je Kamera: Name, Geräte-Link, Bildregler (Helligkeit, Kontrast …) mit Min/Max/Schritt/Standard/aktuellem Wert/Auto, Kamerasteuerung (Belichtung, Fokus, Zoom …), erweiterte Steuerungen (Hintergrund, Blickkontakt, Auto-Rahmen, HDR) mit Fähigkeiten und aktuellem Zustand als Bitmaske | `MFEnumDeviceSources`, `IMFMediaSource`, `IAMVideoProcAmp`, `IAMCameraControl`, `IMFExtendedCameraController` |
+
+**Lesehilfe für die erweiterten Steuerungen:** „Fähigkeiten“ ist eine Bitmaske dessen, was die Kamera kann; „aktuell“ was eingeschaltet ist. Steht dort ein Fehler wie „Element nicht gefunden“, kann die Kamera diese Steuerung nicht (typisch ohne NPU). Auf WOLFI-W1226 erwarten wir Werte bei Hintergrund, Blickkontakt und Auto-Rahmen (Windows Studio Effects).
+
+Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden, mit dem Grund von Windows (z. B. „Gerät nicht aktiv“).
+
+## 9.4 Aufbau des Codes
+
+| Datei | Inhalt |
+|---|---|
+| `src/main.rs` | Kommandozeile, Prüfung der Windows-Version, Ablauf, Zeitangabe |
+| `src/bericht.rs` | Daten des Berichts und Ausgabe als Markdown; ohne Windows-Code, daher auch unter Linux getestet (Prozent, Balance, Formattext, Absichern von Gerätenamen für Tabellen) |
+| `src/win/mod.rs` | Fehlertexte von Windows |
+| `src/win/com.rs` | COM und Media Foundation starten/beenden, Zeichenketten von Windows übernehmen und freigeben |
+| `src/win/system.rs` | DLL-Suchpfad, Windows-Version, Registry, Datenschutz-Freigaben |
+| `src/win/audio.rs` | Audio-Endpunkte, Lautstärke, Formate, Lautstärkemixer |
+| `src/win/policy_config.rs` | die nicht dokumentierte Schnittstelle `IPolicyConfig` (Standardgerät, Format) |
+| `src/win/kamera.rs` | Kameras und ihre Regler |
+
+Regeln: `unsafe` steht nur unter `src/win/`, jede Stelle mit einem Kommentar `SICHER:`, warum der Aufruf korrekt ist. Werte von Treibern werden nie ungeprüft in Tabellen geschrieben (`bericht::zelle`). Alle Ressourcen von Windows werden über Rust-Werte mit automatischer Freigabe gehalten oder direkt nach Gebrauch freigegeben.

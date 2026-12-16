@@ -2,6 +2,20 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.3] (16.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 16.12.2026: „dann kannst Du schon mit M0 starten“. Was: erster Code (Vorversuch M0), CI, SBOM, Doku.
+
+* **Rust-Projekt** `somika` (Edition 2024, ab Rust 1.88), einzige Bibliothek `windows-rs` 0.101 (Microsoft); statische C-Laufzeit (`.cargo/config.toml`), Release-Profil auf Größe optimiert.
+* **Prüfprogramm `somika probe [--datei <pfad>]`** (M0-2): liest Windows-Version, Datenschutz-Freigaben, Ducking/Monoaudio aus der Registry, alle Audio-Endpunkte (Name, ID, Zustand, Standard/Kommunikation, Lautstärke, Stumm, Kanäle und Balance, dB-Bereich, Geräte- und Mischformat, Audioverbesserungen, Lautstärkemixer je Programm), prüft `IPolicyConfig` und die Kamera-Standardwerte des Frame Servers, liest alle Kameras mit Bildreglern, Kamerasteuerung und erweiterten Steuerungen (Windows Studio Effects, HDR). Ändert nichts.
+* **`somika standard <ID> [alle|standard|kommunikation]`** (M0-3): Standardgerät setzen über `IPolicyConfig`.
+* Schutz: Windows-Version ≥ Build 26100 wird geprüft, DLLs nur aus System32, `unsafe` nur unter `src/win/` mit Begründung, Gerätenamen für Tabellen entschärft.
+* Tests für die plattformunabhängige Logik (Befehle, Zeit, Prozent, Balance, Formate, Tabellen).
+* **CI** erweitert: Format, Clippy, Tests (Linux), `cargo deny`, Bau und Clippy für Windows x64 und ARM64 mit Probelauf; `somika.exe` mit Prüfsumme als Artefakt am Lauf. `deny.toml` neu.
+* **SBOM** mit `ci/sbom.sh` (CycloneDX 1.6, Hersteller ergänzt, Bau-Bausteine markiert, lokale Pfade entfernt): `sbom/somika-0.0.3.cdx.json`.
+* Doku: `docs/09-pruefprogramm.md` neu; Anleitung „So führst Du den Vorversuch aus“ in `docs/04` (Abschnitt M0, für WOLFI-W1226); `docs/02`, `cra/08`, `NOTICE`, README (Bauen und prüfen), `docs/00` nachgezogen; `.gitignore` um `/target/` ergänzt.
+* Offen in M0: Läufe auf echten Rechnern (WOLFI-W1226), M0-4 Kamera-Standardwerte speichern, M0-5 Monoaudio/Ducking ändern (0.0.4).
+
 ## [0.0.2] (16.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 16.12.2026 (Antworten auf die Fragen aus 0.0.1): somika wird Open Source, weder verkauft noch geschäftlich bereitgestellt; eigener Mandant bei PPC-Seal; Anleitung für Code-Signing (Let's Encrypt? InterSSL?); kein Windows 10, Testgerät WOLFI-W1226 (Copilot+ PC); Support-Zeitraum 5 Jahre; Dokumentation ausführlich und für Menschen lesbar. Was: Doku.
@@ -23,5 +37,6 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.3]: https://github.com/WPreier/somika/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/WPreier/somika/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/WPreier/somika/releases/tag/v0.0.1

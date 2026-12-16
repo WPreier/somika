@@ -1,0 +1,6 @@
+# Statische C-Laufzeit: somika.exe braucht kein Visual-C++-Redistributable (docs/02-architektur.md).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

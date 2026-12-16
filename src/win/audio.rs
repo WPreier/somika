@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Wolfgang Preier, Penguin Power Communication (PPC). Mitautor: Claude (Anthropic).
+
+//! Audio-Endpunkte lesen: MMDevice API, EndpointVolume API, Sitzungen (Lautstärkemixer).
+//! Nur dokumentierte Schnittstellen; `IPolicyConfig` liegt in `policy_config`.
+
+use super::com::text_uebernehmen;
+use super::{fehler, wert};
+use crate::bericht::{AudioGeraet, DbBereich, Format, Richtung, Sitzung, Wert};
+use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Media::Audio::{
+    AudioSessionStateActive, AudioSessionStateExpired, AudioSessionStateInactive, DEVICE_STATE,
+    DEVICE_STATE_ACTIVE, DEVICE_STATEMASK_ALL, EDataFlow, IAudioClient, IAudioSessionControl2,
+    IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
+    PKEY_AudioEndpoint_Disable_SysFx, PKEY_AudioEngine_DeviceFormat, WAVEFORMATEX,
+    WAVEFORMATEXTENSIBLE, eCapture, eCommunications, eConsole, eRender,
+};
+use windows::Win32::System::Com::StructuredStorage::{
+    PROPVARIANT, PropVariantToStringAlloc, PropVariantToUInt32,
+};
+use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ};
+use windows::Win32::System::Variant::VT_BLOB;
+use windows::core::{GUID, Interface, Result};
+
+const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
+const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
+/// `KSDATAFORMAT_SUBTYPE_IEEE_FLOAT`
+const UNTERFORMAT_GLEITKOMMA: GUID = GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71);
+
+/// Geräte-Aufzähler (`IMMDeviceEnumerator`).
+pub fn geraete_aufzaehler() -> Result<IMMDeviceEnumerator> {
+    // SICHER: dokumentierte CLSID, COM ist gestartet.
+    unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
+}
+
+/// Format aus einem `WAVEFORMATEX`-Zeiger lesen (auch `WAVEFORMATEXTENSIBLE`).
+///
+/// # Safety
+/// `p` muss null sein oder auf ein gültiges `WAVEFORMATEX` zeigen, bei `cbSize >= 22` auf ein
+/// vollständiges `WAVEFORMATEXTENSIBLE`.
+pub unsafe fn format_aus_zeiger(p: *const WAVEFORMATEX) -> Result<Format> {
+    if p.is_null() {
+        return Err(windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_POINTER,
+        ));
+    }
+    // SICHER: laut Vertrag gültig; gepackte Struktur, daher unausgerichtet lesen.
+    let wf = unsafe { core::ptr::read_unaligned(p) };
+    let (tag, kanaele, rate, bits, cb) = (
+        wf.wFormatTag,
+        wf.nChannels,
+        wf.nSamplesPerSec,
+        wf.wBitsPerSample,
+        wf.cbSize,
+    );
+    let mut format = Format {
+        kanaele,
+        abtastrate: rate,
+        bits,
+        gueltige_bits: bits,
+        gleitkomma: tag == WAVE_FORMAT_IEEE_FLOAT,
+    };
+    if tag == WAVE_FORMAT_EXTENSIBLE && cb >= 22 {
+        // SICHER: cbSize >= 22 heißt laut Vertrag vollständiges WAVEFORMATEXTENSIBLE.
+        let ext = unsafe { core::ptr::read_unaligned(p as *const WAVEFORMATEXTENSIBLE) };
+        // SICHER: bei PCM/Gleitkomma ist wValidBitsPerSample das gültige Feld der Union.
+        format.gueltige_bits = unsafe { ext.Samples.wValidBitsPerSample };
+        let unter = ext.SubFormat;
+        format.gleitkomma = unter == UNTERFORMAT_GLEITKOMMA;
+    }
+    Ok(format)
+}
+
+fn eigenschaft(geraet: &IMMDevice, schluessel: &PROPERTYKEY) -> Result<PROPVARIANT> {
+    // SICHER: nur lesender Zugriff auf den Property Store.
+    let store = unsafe { geraet.OpenPropertyStore(STGM_READ)? };
+    // SICHER: gültiger Schlüssel; PROPVARIANT gibt sich in Drop selbst frei.
+    unsafe { store.GetValue(schluessel) }
+}
+
+fn name(geraet: &IMMDevice) -> Result<String> {
+    let pv = eigenschaft(geraet, &PKEY_Device_FriendlyName)?;
+    // SICHER: pv ist gültig; Ergebnis ist CoTaskMem und wird übernommen.
+    Ok(unsafe { text_uebernehmen(PropVariantToStringAlloc(&pv)?) })
+}
+
+fn geraeteformat(geraet: &IMMDevice) -> Result<Format> {
+    let pv = eigenschaft(geraet, &PKEY_AudioEngine_DeviceFormat)?;
+    // SICHER: Lesen des Typfelds der Union ist immer zulässig.
+    let vt = unsafe { pv.Anonymous.Anonymous.vt };
+    if vt != VT_BLOB {
+        return Err(windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_UNEXPECTED,
+        ));
+    }
+    // SICHER: Typ ist VT_BLOB, also ist `blob` das gültige Feld.
+    let blob = unsafe { pv.Anonymous.Anonymous.Anonymous.blob };
+    if (blob.cbSize as usize) < core::mem::size_of::<WAVEFORMATEX>() {
+        return Err(windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_UNEXPECTED,
+        ));
+    }
+    let p = blob.pBlobData as *const WAVEFORMATEX;
+    // SICHER: Größe geprüft; bei EXTENSIBLE zusätzlich prüfen, dass der Blob groß genug ist.
+    let wf = unsafe { core::ptr::read_unaligned(p) };
+    let cb = wf.cbSize as usize;
+    if (blob.cbSize as usize) < core::mem::size_of::<WAVEFORMATEX>() + cb.min(22) {
+        return Err(windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_UNEXPECTED,
+        ));
+    }
+    // SICHER: Größe für WAVEFORMATEX und ggf. Erweiterung geprüft.
+    unsafe { format_aus_zeiger(p) }
+}
+
+fn mischformat(geraet: &IMMDevice) -> Result<Format> {
+    // SICHER: Activate liefert ein gültiges IAudioClient.
+    let client: IAudioClient = unsafe { geraet.Activate(CLSCTX_ALL, None)? };
+    // SICHER: Windows liefert CoTaskMem-Speicher, der hier freigegeben wird.
+    let p = unsafe { client.GetMixFormat()? };
+    // SICHER: p ist von Windows; danach einmalige Freigabe.
+    let f = unsafe { format_aus_zeiger(p) };
+    // SICHER: einmalige Freigabe.
+    unsafe { CoTaskMemFree(Some(p as *const _)) };
+    f
+}
+
+fn systemeffekte_aus(geraet: &IMMDevice) -> Result<bool> {
+    let pv = eigenschaft(geraet, &PKEY_AudioEndpoint_Disable_SysFx)?;
+    // SICHER: pv ist gültig.
+    Ok(unsafe { PropVariantToUInt32(&pv) }.unwrap_or(0) == 1)
+}
+
+fn sitzungen(geraet: &IMMDevice) -> Result<Vec<Sitzung>> {
+    // SICHER: Activate liefert ein gültiges IAudioSessionManager2.
+    let mgr: IAudioSessionManager2 = unsafe { geraet.Activate(CLSCTX_ALL, None)? };
+    // SICHER: Aufrufe ohne Zeiger.
+    let liste = unsafe { mgr.GetSessionEnumerator()? };
+    let anzahl = unsafe { liste.GetCount()? };
+    let mut ergebnis = Vec::new();
+    for i in 0..anzahl {
+        // SICHER: Index innerhalb der Anzahl.
+        let s = unsafe { liste.GetSession(i)? };
+        let s2: IAudioSessionControl2 = s.cast()?;
+        // SICHER: Aufrufe ohne Zeiger bzw. CoTaskMem-Zeichenkette mit Übernahme.
+        let prozess = unsafe { s2.GetProcessId() }.unwrap_or(0);
+        let anzeige =
+            unsafe { s2.GetDisplayName().map(|p| text_uebernehmen(p)) }.unwrap_or_default();
+        let name = if !anzeige.is_empty() && !anzeige.starts_with('@') {
+            anzeige
+        } else if prozess == 0 {
+            "Systemsounds".to_string()
+        } else {
+            format!("Prozess {prozess}")
+        };
+        let zustand = match unsafe { s2.GetState() } {
+            Ok(z) if z == AudioSessionStateActive => "aktiv",
+            Ok(z) if z == AudioSessionStateInactive => "inaktiv",
+            Ok(z) if z == AudioSessionStateExpired => "beendet",
+            _ => "unbekannt",
+        };
+        let lautstaerke: Result<ISimpleAudioVolume> = s.cast();
+        let (lautstaerke, stumm) = match lautstaerke {
+            // SICHER: Aufrufe ohne Zeiger.
+            Ok(v) => (
+                wert(unsafe { v.GetMasterVolume() }),
+                wert(unsafe { v.GetMute() }.map(|b| b.as_bool())),
+            ),
+            Err(e) => (Err(fehler(&e)), Err(fehler(&e))),
+        };
+        ergebnis.push(Sitzung {
+            prozess,
+            name,
+            lautstaerke,
+            stumm,
+            zustand: zustand.into(),
+        });
+    }
+    Ok(ergebnis)
+}
+
+fn nicht_aktiv<T>() -> Wert<T> {
+    Err("Gerät nicht aktiv".into())
+}
+
+fn standard_id(
+    aufz: &IMMDeviceEnumerator,
+    fluss: EDataFlow,
+    rolle: windows::Win32::Media::Audio::ERole,
+) -> Option<String> {
+    // SICHER: Aufrufe ohne Zeiger; GetId wird übernommen.
+    unsafe {
+        aufz.GetDefaultAudioEndpoint(fluss, rolle)
+            .and_then(|g| g.GetId())
+            .map(|p| text_uebernehmen(p))
+            .ok()
+    }
+}
+
+/// Alle Audio-Endpunkte (auch deaktivierte und nicht angeschlossene) mit ihren Werten.
+pub fn lesen(
+    policy_config: Option<&super::policy_config::IPolicyConfig>,
+) -> Result<Vec<AudioGeraet>> {
+    let aufz = geraete_aufzaehler()?;
+    let mut geraete = Vec::new();
+    for (fluss, richtung) in [(eRender, Richtung::Ausgabe), (eCapture, Richtung::Eingabe)] {
+        let std_konsole = standard_id(&aufz, fluss, eConsole);
+        let std_komm = standard_id(&aufz, fluss, eCommunications);
+        // SICHER: Aufruf ohne Zeiger.
+        let sammlung =
+            unsafe { aufz.EnumAudioEndpoints(fluss, DEVICE_STATE(DEVICE_STATEMASK_ALL))? };
+        // SICHER: Aufruf ohne Zeiger.
+        let anzahl = unsafe { sammlung.GetCount()? };
+        for i in 0..anzahl {
+            // SICHER: Index innerhalb der Anzahl.
+            let g = unsafe { sammlung.Item(i)? };
+            // SICHER: CoTaskMem-Zeichenkette wird übernommen.
+            let id = unsafe { text_uebernehmen(g.GetId()?) };
+            // SICHER: Aufruf ohne Zeiger.
+            let zustand = unsafe { g.GetState() }.map(|z| z.0).unwrap_or(0);
+            let aktiv = zustand == DEVICE_STATE_ACTIVE.0;
+            let (lautstaerke, stumm, kanaele, db_bereich) = if aktiv {
+                // SICHER: Activate liefert ein gültiges IAudioEndpointVolume.
+                match unsafe { g.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) } {
+                    Ok(v) => {
+                        // SICHER: Aufrufe ohne Zeiger bzw. mit Zeigern auf lokale Variablen.
+                        let kanaele = unsafe {
+                            v.GetChannelCount().and_then(|n| {
+                                (0..n)
+                                    .map(|k| v.GetChannelVolumeLevelScalar(k))
+                                    .collect::<Result<Vec<f32>>>()
+                            })
+                        };
+                        let mut b = DbBereich {
+                            min: 0.0,
+                            max: 0.0,
+                            schritt: 0.0,
+                        };
+                        let bereich =
+                            unsafe { v.GetVolumeRange(&mut b.min, &mut b.max, &mut b.schritt) }
+                                .map(|_| b);
+                        (
+                            wert(unsafe { v.GetMasterVolumeLevelScalar() }),
+                            wert(unsafe { v.GetMute() }.map(|b| b.as_bool())),
+                            wert(kanaele),
+                            wert(bereich),
+                        )
+                    }
+                    Err(e) => (
+                        Err(fehler(&e)),
+                        Err(fehler(&e)),
+                        Err(fehler(&e)),
+                        Err(fehler(&e)),
+                    ),
+                }
+            } else {
+                (nicht_aktiv(), nicht_aktiv(), nicht_aktiv(), nicht_aktiv())
+            };
+            let ist_std = std_konsole.as_deref() == Some(id.as_str());
+            geraete.push(AudioGeraet {
+                richtung,
+                name: wert(name(&g)),
+                zustand,
+                standard_konsole: ist_std,
+                standard_kommunikation: std_komm.as_deref() == Some(id.as_str()),
+                lautstaerke,
+                stumm,
+                kanaele,
+                db_bereich,
+                geraeteformat: if aktiv {
+                    wert(geraeteformat(&g))
+                } else {
+                    nicht_aktiv()
+                },
+                mischformat: if aktiv {
+                    wert(mischformat(&g))
+                } else {
+                    nicht_aktiv()
+                },
+                systemeffekte_aus: if aktiv {
+                    wert(systemeffekte_aus(&g))
+                } else {
+                    nicht_aktiv()
+                },
+                policy_config_format: match (aktiv, policy_config) {
+                    (true, Some(pc)) => wert(super::policy_config::format_lesen(pc, &id)),
+                    (true, None) => Err("IPolicyConfig fehlt".into()),
+                    (false, _) => nicht_aktiv(),
+                },
+                sitzungen: if aktiv && ist_std && richtung == Richtung::Ausgabe {
+                    sitzungen(&g).unwrap_or_default()
+                } else {
+                    Vec::new()
+                },
+                id,
+            });
+        }
+    }
+    Ok(geraete)
+}
