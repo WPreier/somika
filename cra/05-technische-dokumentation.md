@@ -1,6 +1,6 @@
 # 05 Technische Dokumentation (Art. 31, Anhang VII)
 
-Inhaltsverzeichnis mit Verweis auf die Fundstellen. Die technische Dokumentation wird **vor dem Inverkehrbringen** (1.0.0) vervollständigt und während des Support-Zeitraums laufend aktualisiert. Sprache: Deutsch (Amtssprache in Österreich); auf begründetes Verlangen einer Marktüberwachungsbehörde in einer für sie verständlichen Sprache (Art. 31 Abs. 4).
+Inhaltsverzeichnis mit Verweis auf die Fundstellen. Freiwillig geführt (CRA für somika nicht verpflichtend, [01](01-einstufung-und-konformitaetsbewertung.md)), damit bei einer späteren Geschäftstätigkeit nichts nachgeholt werden muss. Die technische Dokumentation wird **vor dem Inverkehrbringen** (1.0.0) vervollständigt und während des Support-Zeitraums laufend aktualisiert. Sprache: Deutsch (Amtssprache in Österreich); auf begründetes Verlangen einer Marktüberwachungsbehörde in einer für sie verständlichen Sprache (Art. 31 Abs. 4).
 
 | Anhang VII Nr. | Inhalt | Fundstelle | Stand |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Inhaltsverzeichnis mit Verweis auf die Fundstellen. Die technische Dokumentation
 | 4 | Informationen zur Festlegung des Support-Zeitraums | [09 Support-Zeitraum](09-support-zeitraum.md) | Vorschlag |
 | 5 | angewandte harmonisierte Normen, gemeinsame Spezifikationen, Zertifizierungen | [01, letzter Abschnitt](01-einstufung-und-konformitaetsbewertung.md); Stand der Technik bis zur Zitierung im Amtsblatt | offen |
 | 6 | Prüfberichte (Tests zur Konformität mit Anhang I) | `sicherheit/audits/JJJJ-MM-TT.md`, Sicherheitsberichte, CI-Läufe | ab 0.1.0 |
-| 7 | Kopie der EU-Konformitätserklärung | [07](07-eu-konformitaetserklaerung.md) (unterschrieben mit 1.0.0 als PDF in `cra/unterschrieben/`) | Entwurf |
+| 7 | Kopie der EU-Konformitätserklärung | entfällt, solange keine Geschäftstätigkeit; Vorlage [07](07-eu-konformitaetserklaerung.md) | nicht anwendbar |
 | 8 | SBOM auf begründetes Verlangen der Marktüberwachung | `sbom/` und am Release ([08](08-sbom.md)) | ab 0.1.0 |
 
 Nachweis der Unveränderlichkeit: Jede Fassung der technischen Dokumentation ist im Git-Verlauf, als Bundle in Google Drive (`somika`) und mit SHA-256-Hashes bei PPC-Seal (`siegel/`) abgelegt.

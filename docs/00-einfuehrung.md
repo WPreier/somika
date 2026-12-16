@@ -1,0 +1,76 @@
+# 0 Einführung: somika in einfachen Worten
+
+Stand 0.0.2 (16.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+
+## Was ist somika?
+
+Wer an Videokonferenzen teilnimmt, kennt das: Der Ton kommt aus dem falschen Lautsprecher, das Mikrofon ist zu leise, die Kamera zu dunkel. Unter Windows 11 sind diese Einstellungen auf mehrere Seiten verteilt: „Einstellungen › System › Sound“ für Lautsprecher und Mikrofon, „Einstellungen › Bluetooth & Geräte › Kameras“ für die Kamera, und manches nur noch in der alten Systemsteuerung.
+
+**somika** (aus **So**und, **Mi**krofon, **Ka**mera) zeigt alles **auf einer Seite**:
+
+* links die **Ausgabe**: welcher Lautsprecher oder Kopfhörer, wie laut, Balance, Testton, und die Lautstärke jedes Programms,
+* in der Mitte die **Eingabe**: welches Mikrofon, wie empfindlich, eine Pegelanzeige zum Testen,
+* rechts die **Kamera**: ein Vorschaubild, Helligkeit, Kontrast, Drehung und – auf neueren Geräten – die Windows-Studio-Effekte (Hintergrund weichzeichnen, Blickkontakt, automatischer Bildausschnitt).
+
+Änderungen wirken sofort und für alle Programme, genau wie in den Windows-Einstellungen. somika ist eine einzige Datei, die man ohne Installation starten kann, auch vom USB-Stick.
+
+## Was somika nicht tut
+
+* Es nimmt **kein Bild und keinen Ton auf** und speichert nichts davon.
+* Es hat **keinen Internetzugang**, sendet keine Daten, zeigt keine Werbung.
+* Es installiert **keine Treiber** und läuft nicht im Hintergrund.
+* Es ändert nur, was Du ausdrücklich änderst.
+
+## Wer macht somika?
+
+Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgersdorf, Österreich. Mitautor von Code und Dokumentation ist **Claude** (ein KI-Assistent von Anthropic). somika ist **Open Source** unter der Apache-Lizenz 2.0: Jeder darf es kostenlos nutzen, ansehen, verändern und weitergeben, solange Lizenz und Hinweise (Datei `NOTICE`) mitgegeben werden.
+
+## Wie weit ist somika?
+
+| Version | Inhalt | Stand |
+|---|---|---|
+| 0.0.1 | Plan, Dokumentation, CRA-Unterlagen | fertig (16.12.2026) |
+| 0.0.2 | Antworten des Herstellers eingearbeitet, Anleitungen Code-Signing und PPC-Seal, diese Einführung | fertig (16.12.2026) |
+| 0.0.3 bis 0.0.x | **M0 Vorversuch**: kleines Prüfprogramm `somika probe`, das auf echten PCs nachsieht, was Windows und die Geräte können | in Arbeit |
+| 0.1.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
+| 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
+
+## Leseplan
+
+| Du bist … | lies |
+|---|---|
+| **Hersteller** (Entscheidungen) | diese Einführung → [06 Fragen](06-fragen-und-vorschlaege.md) → [04 Plan](04-implementierungsplan.md) → [07 Code-Signing](07-code-signing.md) → [08 PPC-Seal](08-ppc-seal.md) → [cra/README](../cra/README.md) |
+| **Entwickler** | [01 Windows-Analyse](01-windows-analyse.md) → [02 Architektur](02-architektur.md) → [03 Oberfläche](03-oberflaeche.md) → [04 Plan](04-implementierungsplan.md) → [05 Versionierung](05-versionierung.md) → [CONTRIBUTING](../CONTRIBUTING.md) |
+| **Prüfer / Sicherheit** | [cra/README](../cra/README.md) → [cra/02 Risikobewertung](../cra/02-risikobewertung.md) → [cra/03 Anforderungen](../cra/03-grundlegende-anforderungen.md) → [SECURITY](../SECURITY.md) |
+| **Nutzer** | ab 1.0.0 das Handbuch (Entwurf: [cra/06](../cra/06-nutzerinformationen.md)) |
+
+## Wie Änderungen ablaufen
+
+Jede Änderung bekommt eine neue **Versionsnummer** (z. B. 0.0.2 → 0.0.3) und einen Eintrag im [CHANGELOG](../CHANGELOG.md): wer, was, wann, in wessen Auftrag. Danach wird sie dreifach gesichert:
+
+1. **GitHub** (Repository `WPreier/somika`, Zweig `main`): der Arbeitsstand mit vollständiger Geschichte.
+2. **Google Drive** (Ordner `somika`): eine Kopie des gesamten Repositories als eine Datei (`somika-X.Y.Z.bundle`), falls GitHub ausfällt.
+3. **PPC-Seal**: die Prüfsummen aller Dateien werden versiegelt, damit man später beweisen kann, dass nichts nachträglich geändert wurde.
+
+## Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **Endpunkt** (Audio) | ein Ein- oder Ausgang, den Windows als „Gerät“ anzeigt, z. B. „Lautsprecher (Realtek)“ oder „Mikrofon (USB-Headset)“. Ein Headset hat meist zwei Endpunkte. |
+| **Standardgerät** | das Gerät, das Programme benutzen, wenn sie nichts anderes wählen. Windows unterscheidet „Standard“ und „Standard für Kommunikation“ (für Telefonie-Programme). |
+| **API / Schnittstelle** | eine von Windows angebotene Funktion, die Programme aufrufen können, z. B. „Lautstärke setzen“. |
+| **COM** | die Technik, mit der Windows viele dieser Schnittstellen bereitstellt (Namen beginnen meist mit `I`, z. B. `IAudioEndpointVolume`). |
+| **dokumentiert / nicht dokumentiert** | Microsoft beschreibt die meisten Schnittstellen öffentlich und hält sie stabil. Ein paar, die Windows intern nutzt (z. B. „Standardgerät setzen“), sind nicht beschrieben und können sich mit Updates ändern; somika prüft sie deshalb beim Start. |
+| **Frame Server** | ein Windows-Dienst, über den alle Programme auf die Kamera zugreifen. Dort speichert Windows 11 auch Kamera-Standardwerte wie Helligkeit. |
+| **Windows Studio Effects** | KI-Kameraeffekte, die auf dem NPU-Chip neuer PCs (Copilot+ PCs) laufen. |
+| **NPU** | „Neural Processing Unit“, ein Chip für KI-Berechnungen. |
+| **DPI / Skalierung** | wie groß Windows Schrift und Fenster darstellt (100 %, 150 %, 200 % …). somika passt alle Felder daran an. |
+| **UAC** | die Windows-Abfrage „Möchten Sie zulassen, dass …?“, wenn ein Programm Administratorrechte braucht. |
+| **portabel** | ohne Installation lauffähig; zum Entfernen genügt Löschen. |
+| **Rust** | die Programmiersprache von somika; schützt vor vielen typischen Programmierfehlern, die zu Sicherheitslücken führen. |
+| **CRA** | Cyber Resilience Act, EU-Verordnung 2024/2847 über Cybersicherheit von Produkten mit Software. Für somika als nicht kommerzielles Open-Source-Projekt nicht verpflichtend, wird aber freiwillig eingehalten. |
+| **SBOM** | „Software Bill of Materials“, eine Stückliste aller fremden Bausteine im Programm. |
+| **Code-Signing** | digitale Unterschrift des Herstellers in der `.exe` (siehe [07](07-code-signing.md)). |
+| **Hash / Prüfsumme (SHA-256)** | ein „Fingerabdruck“ einer Datei: 64 Zeichen, die sich bei jeder Änderung der Datei völlig ändern. |
+| **Git-Bundle** | eine einzelne Datei, die ein ganzes Git-Repository mit Geschichte enthält. |
+| **Semantische Version** | Nummer `MAJOR.MINOR.PATCH`: PATCH für Korrekturen, MINOR für neue Funktionen, MAJOR für große, nicht rückwärtskompatible Änderungen. |

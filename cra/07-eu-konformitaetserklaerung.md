@@ -1,6 +1,6 @@
-# 07 EU-Konformitätserklärung (Entwurf, Anhang V)
+# 07 EU-Konformitätserklärung (Vorlage, Anhang V)
 
-> **Entwurf.** Wird erst mit Version 1.0.0 nach bestandener Abnahme (M6) ausgefüllt, unterschrieben und veröffentlicht. Bis dahin ist somika **nicht** als CRA-konform erklärt und trägt keine CE-Kennzeichnung.
+> **Nicht anwendbar.** somika ist Open Source ohne Geschäftstätigkeit und fällt nicht unter den CRA ([01](01-einstufung-und-konformitaetsbewertung.md)). Eine Konformitätserklärung und eine CE-Kennzeichnung dürfen deshalb **nicht** ausgestellt werden. Diese Vorlage liegt nur bereit für den Fall, dass somika später geschäftlich bereitgestellt wird; dann wird sie für die betreffende Version ausgefüllt und unterschrieben.
 
 1. **Produkt mit digitalen Elementen:** somika, portable Windows-Anwendung zur Einstellung von Audio-Ausgabe, Audio-Eingabe und Kamera, Version 1.0.0 (x64, ARM64), SHA-256: `<aus SHA256SUMS>`.
 2. **Hersteller:** Wolfgang Preier, Penguin Power Communication (PPC), Sportplatzgasse 3, 7441 Pilgersdorf, Österreich.

@@ -25,8 +25,8 @@ Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md]
 | Nr. | Aufgabe | Abnahme |
 |---|---|---|
 | M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, CI `windows-2025` | CI grün, exe < 500 kB |
-| M0-2 | Kommandozeilen-Probe `somika --probe`: listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 3 Rechnern (Win10 22H2, Win11 24H2, Win11 Copilot+ ARM64) |
-| M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Win10/Win11 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
+| M0-2 | Kommandozeilen-Probe `somika --probe`: listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 2 Rechnern: Windows 11 x64 ohne NPU und **WOLFI-W1226** (Copilot+ PC mit Windows Studio Effects) |
+| M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
 | M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert | Wert bleibt nach Neustart |
 | M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? | dokumentiert |
 | M0-6 | Ergebnis: Analyse aktualisiert, Entscheidungen eingetragen | Doku-Commit |
@@ -58,9 +58,9 @@ Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen), Video-HDR, „A
 
 Bedienungshilfen (UI Automation prüfen mit Accessibility Insights, Sprachausgabe), Hochkontrast, Tastatur, Englisch, Größen bei 100/150/200/300 %, Leistung (Start, CPU, Speicher), ARM64-Build, Authenticode-Signatur, Benutzerhandbuch.
 
-## M6 Release-Kandidat und CRA-Abnahme (1.0.0, 5 PT)
+## M6 Release-Kandidat und Abnahme (1.0.0, 5 PT)
 
-Sicherheitsaudit nach [cra/03-grundlegende-anforderungen.md](../cra/03-grundlegende-anforderungen.md) mit Selbstangriff (bösartige Gerätenamen, fehlerhafte Treiberwerte, `--admin` mit manipulierten Argumenten, DLL-Suchpfad), Risikobewertung aktualisieren, technische Dokumentation (Anhang VII) vervollständigen, EU-Konformitätserklärung unterschreiben, CE-Angabe, Support-Zeitraum beginnt, Release mit SBOM und Prüfsummen, alles versiegelt.
+Sicherheitsaudit nach [cra/03-grundlegende-anforderungen.md](../cra/03-grundlegende-anforderungen.md) mit Selbstangriff (bösartige Gerätenamen, fehlerhafte Treiberwerte, `--admin` mit manipulierten Argumenten, DLL-Suchpfad), Risikobewertung aktualisieren, technische Dokumentation (Anhang VII, freiwillig) vervollständigen, Einstufung „keine Geschäftstätigkeit“ bestätigen (sonst Konformitätserklärung und CE), Support-Zeitraum (5 Jahre) beginnt, Release mit SBOM und Prüfsummen, alles versiegelt.
 
 ## Risiken
 
@@ -69,4 +69,4 @@ Sicherheitsaudit nach [cra/03-grundlegende-anforderungen.md](../cra/03-grundlege
 | `IPolicyConfig` ändert sich in einem Windows-Update | Prüfung beim Start, sonst Funktion aus + Link zu Windows; Test in CI-Matrix mit aktuellen Windows-Images |
 | Kameratreiber liefern falsche Bereiche oder hängen | Zeitlimit 2 s je Aufruf im Vorschau-Thread, Werte auf Bereich begrenzen |
 | Virenscanner melden unsignierte portable exe | Authenticode-Signatur, Einreichung bei Microsoft Defender |
-| Windows Studio Effects nur auf NPU-Geräten testbar | Testgerät Copilot+ PC (Frage F-06) |
+| Windows Studio Effects nur auf NPU-Geräten testbar | Testgerät **WOLFI-W1226** (Copilot+ PC) im Netz des Herstellers; Probe dort ausführen und Ausgabe ins Repository (`docs/m0/`) |

@@ -29,7 +29,9 @@ flowchart LR
 | ORANGE | unbewertete Hinweise, Lizenzfehler | bewerten binnen 7 Tagen |
 | ROT | offene oder unbewertete Schwachstelle, Geheimnis im Repository | sofort; Korrektur kritisch 7 Tage, hoch 30 Tage |
 
-## Meldepflichten (Art. 14, seit 11.9.2026)
+## Meldungen an Behörden (Art. 14 und 15)
+
+**Für somika freiwillig:** Weil der CRA nicht anwendbar ist ([01](01-einstufung-und-konformitaetsbewertung.md)), besteht keine Meldepflicht nach Art. 14. PPC meldet trotzdem **freiwillig nach Art. 15** über dieselbe Plattform und nach denselben Fristen, weil das Nutzern hilft und im Fall einer Geschäftstätigkeit ohnehin Pflicht wäre. Ablauf wie folgt.
 
 Bei einer **aktiv ausgenutzten Schwachstelle** in somika oder einem **schwerwiegenden Sicherheitsvorfall**, der die Sicherheit von somika beeinträchtigt, meldet der Hersteller über die **zentrale Meldeplattform** (ENISA, Art. 16) an das zuständige CSIRT (Österreich: **CERT.at** als national benanntes CSIRT, Hauptniederlassung des Herstellers) und an ENISA:
 

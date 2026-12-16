@@ -1,6 +1,8 @@
 # 09 Support-Zeitraum (Art. 13 Abs. 8, 9, 19)
 
-**Vorschlag:** 5 Jahre ab Inverkehrbringen von Version 1.0.0 (Mindestwert nach Art. 13 Abs. 8), Ende als Monat und Jahr in Release, Handbuch und Konformitätserklärung (Art. 13 Abs. 19).
+**Festgelegt (Hersteller, 16.12.2026):** 5 Jahre ab Veröffentlichung von Version 1.0.0 (entspricht dem Mindestwert nach Art. 13 Abs. 8). Das Ende wird als Monat und Jahr im Release, im Handbuch und im Programm (Hilfe › Über) angegeben (Art. 13 Abs. 19). Beispiel: 1.0.0 erscheint im März 2027 → Sicherheitsupdates bis **März 2032**. Freiwillige Zusage, da der CRA für somika nicht verpflichtend ist.
+
+Voraussetzung beim Nutzer: ein von Microsoft unterstütztes Windows 11 (ab 24H2). Endet die Unterstützung einer Windows-Version durch Microsoft, endet auch die Unterstützung von somika auf dieser Version.
 
 Begründung (Anhang VII Nr. 4):
 

@@ -1,6 +1,6 @@
 # 1 Analyse: Die Windows-Dialoge Sound und Kamera
 
-Stand 0.0.1 (16.12.2026). Grundlage: Windows 11 24H2/25H2 (Build 26100/26200), Microsoft-Dokumentation zu Core Audio, Media Foundation und Windows.Media.Devices. Alles mit **„prüfen in M0“** markierte wird im technischen Vorversuch (Meilenstein M0) auf echten Geräten bestätigt, bevor es in den Plan zur Umsetzung geht.
+Stand 0.0.1 (16.12.2026). Grundlage: Windows 11 24H2/25H2 (Build 26100/26200); ältere Windows-Versionen unterstützt somika nicht (Vorgabe Hersteller, 16.12.2026), Microsoft-Dokumentation zu Core Audio, Media Foundation und Windows.Media.Devices. Alles mit **„prüfen in M0“** markierte wird im technischen Vorversuch (Meilenstein M0) auf echten Geräten bestätigt (Testgerät mit Windows Studio Effects: Copilot+ PC **WOLFI-W1226** im Netz des Herstellers), bevor es in den Plan zur Umsetzung geht.
 
 ## 1.1 Überblick: Wer spricht mit wem
 
@@ -116,7 +116,7 @@ Wichtig: Microsoft weist darauf hin, dass `IAudioEndpointVolume` die **Endpunkt-
 | Kamera belegt / Zugriff verweigert | `MF_E_HW_MFT_FAILED_START_STREAMING`, `E_ACCESSDENIED` beim Öffnen; Freigabe in `HKCU\…\CapabilityAccessManager\ConsentStore\webcam` (nur lesen, Hinweis an Nutzer) | teils | Benutzer |
 | Sprung in Windows | `ms-settings:camera`, `ms-settings:privacy-webcam`, `ms-settings:privacy-microphone` | ja | Benutzer |
 
-**Wichtig zum Speichern:** Ein Wert, der nur über `IAMVideoProcAmp::Set` gesetzt wird, gilt, solange die Kamera geöffnet ist oder bis eine andere App ihn überschreibt. Windows 11 speichert Helligkeit und Kontrast aus den Einstellungen dagegen **dauerhaft für alle Apps** über den Frame Server. somika macht beides: Vorschau-Wert sofort setzen, und mit der Schaltfläche **„Als Standard für alle Apps“** über `IMFCameraConfigurationManager` dauerhaft speichern (wie Windows). Auf Windows 10 entfällt die zweite Möglichkeit (Hinweis in der Oberfläche).
+**Wichtig zum Speichern:** Ein Wert, der nur über `IAMVideoProcAmp::Set` gesetzt wird, gilt, solange die Kamera geöffnet ist oder bis eine andere App ihn überschreibt. Windows 11 speichert Helligkeit und Kontrast aus den Einstellungen dagegen **dauerhaft für alle Apps** über den Frame Server. somika macht beides: Vorschau-Wert sofort setzen, und mit der Schaltfläche **„Als Standard für alle Apps“** über `IMFCameraConfigurationManager` dauerhaft speichern (wie Windows).
 
 ## 1.4 Folgen für somika
 

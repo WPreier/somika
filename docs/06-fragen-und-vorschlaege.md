@@ -1,27 +1,34 @@
 # 6 Fragen und Änderungsvorschläge an den Hersteller
 
-Stand 0.0.1 (16.12.2026). Bitte je Punkt kurz antworten; die Antworten kommen ins CHANGELOG und in die betroffenen Dokumente.
+Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus folgt. Neue Fragen stehen unten.
 
-## Fragen
+## Beantwortet (16.12.2026)
+
+| Nr. | Frage | Antwort | Folge |
+|---|---|---|---|
+| F-01 | Wird somika verkauft oder geschäftlich bereitgestellt? | **Weder noch, somika wird Open Source.** | CRA nicht verpflichtend; Unterlagen werden **freiwillig** vollständig geführt; keine CE-Kennzeichnung und keine Konformitätserklärung; Meldungen freiwillig nach Art. 15. Siehe [cra/01](../cra/01-einstufung-und-konformitaetsbewertung.md) mit der Liste, wann der CRA doch gilt. |
+| F-02 | Name „somika“? | (keine Einwände) | bleibt |
+| F-03 | Kontakt für Sicherheitsmeldungen | (offen) | bis auf Weiteres `preier@ppc.at` + GitHub Private Vulnerability Reporting |
+| F-04 | Support-Zeitraum 5 Jahre ab 1.0.0? | **Ja, das reicht.** | [cra/09](../cra/09-support-zeitraum.md) festgelegt |
+| F-05 | Code-Signing-Zertifikat? Let's Encrypt? InterSSL? | **Ja, bitte Anleitung.** | [07-code-signing.md](07-code-signing.md): Let's Encrypt geht nicht; Empfehlung und Schritte dort |
+| F-06 | Testgeräte Copilot+ und Windows 10? | **Kein Windows 10** (dafür wird keine Software bereitgestellt). Copilot+ PC mit Windows Studio Effects: **WOLFI-W1226** im Netz des Herstellers. | Mindestversion **Windows 11 24H2**; Probe M0 läuft auf WOLFI-W1226 (siehe [04](04-implementierungsplan.md), Abschnitt M0) |
+| F-07 | Eigener Mandant „somika“ bei PPC-Seal? | **Ja, bitte.** | Anleitung zum Anlegen in [08-ppc-seal.md](08-ppc-seal.md); anlegen kann ihn nur, wer auf dem Server `seals.ppc.at` angemeldet ist |
+| F-08 | Repository öffentlich machen? | (offen) | privat bis 1.0.0; für SignPath (kostenlose Signatur) wäre öffentlich nötig |
+
+## Neue Fragen
 
 | Nr. | Frage | Vorschlag bis zur Antwort |
 |---|---|---|
-| F-01 | **Kommerzielle Tätigkeit (CRA):** Wird somika verkauft, gegen Entgelt unterstützt oder im Rahmen der Geschäftstätigkeit von PPC bereitgestellt? Nur dann gilt der CRA zwingend (Erwägungsgründe 15–19). Bei kostenloser Open-Source-Veröffentlichung ohne Monetarisierung wäre er nicht anwendbar. | Wir behandeln somika **freiwillig wie ein Produkt mit vollen Herstellerpflichten** (so gewünscht: „ich bin der Hersteller“). Das schadet nicht und erleichtert einen späteren Verkauf. |
-| F-02 | Name: Steht „somika“ fest (So-Mi-Ka)? Anzeigename in Windows „somika – Sound & Kamera“? | ja, so übernommen |
-| F-03 | Kontakt für Sicherheitsmeldungen: eigene Adresse `security@ppc.at` mit PGP-Schlüssel, oder `preier@ppc.at`? | `preier@ppc.at` + GitHub Private Vulnerability Reporting (bitte in den Repository-Einstellungen einschalten) |
-| F-04 | Support-Zeitraum: 5 Jahre ab 1.0.0 (Minimum nach Art. 13 Abs. 8) oder länger? | 5 Jahre |
-| F-05 | Authenticode-Zertifikat: Gibt es ein Code-Signing-Zertifikat von PPC (OV/EV, z. B. über Azure Trusted Signing)? Ohne Signatur warnen SmartScreen und Virenscanner. | bis M5 klären |
-| F-06 | Testgeräte: Gibt es einen Copilot+ PC (NPU) für Windows Studio Effects und einen Windows-10-Rechner? | sonst Studio Effects nur „ungetestet“ |
-| F-07 | **Mandant bei PPC-Seal:** Für somika einen eigenen Mandanten anlegen (`seal-api mandant anlegen "somika"`)? Der HMAC-Schlüssel darf nicht in Chat oder Repository; das Versiegeln läuft deshalb mit `ci/siegeln.ps1` auf Deinem Rechner. | siehe [05-versionierung.md](05-versionierung.md) |
-| F-08 | Repository öffentlich machen? Für Open Source und CRA (Sicherheitshinweise, SBOM) sinnvoll; derzeit privat. | privat bis 1.0.0 |
+| F-09 | Welcher Code-Signing-Weg (siehe [07](07-code-signing.md))? | Empfehlung: Azure Artifact Signing als Organisation PPC, sonst Certum Open Source Code Signing |
+| F-10 | Kann WOLFI-W1226 für Claude erreichbar gemacht werden (Claude Desktop App dort, oder `claude remote-control` im Projektordner)? Sonst führst Du die Probe dort selbst aus und legst die Ausgabe ins Repository. | Du führst `somika.exe probe` aus (Anleitung in [04](04-implementierungsplan.md)) |
 
 ## Änderungsvorschläge
 
 | Nr. | Vorschlag | Begründung |
 |---|---|---|
-| V-01 | **Rust + Win32 statt .NET/WinUI** (ADR-0001 in [02-architektur.md](02-architektur.md)) | eine einzige Abhängigkeit (Microsoft `windows-rs`), keine Laufzeit, < 2 MB, passt zur übrigen PPC-Linie |
+| V-01 | **Rust + Win32 statt .NET/WinUI** (ADR-0001 in [02-architektur.md](02-architektur.md)) | eine einzige Abhängigkeit (Microsoft `windows-rs`), keine Laufzeit, < 2 MB |
 | V-02 | Administrator-Aktionen nur als einzelne, erhöhte Aufrufe, nicht das ganze Programm als Administrator | kleinste Rechte (CRA Anhang I Teil I 2 d, j) |
-| V-03 | Kein eingebauter Update-Mechanismus; Hinweis auf neue Version nur über GitHub-Releases (optional später: Prüfen auf Knopfdruck) | kein Netzwerkzugriff = kleinere Angriffsfläche; CRA Anhang I Teil I 2 c verlangt Updates, „möglichst automatisch“ ist für eine portable App ohne Netz nicht sinnvoll, aber der Nutzer muss über Updates informiert werden (siehe [cra/06-nutzerinformationen.md](../cra/06-nutzerinformationen.md)) |
-| V-04 | Ausgabegerät je App (Windows-Lautstärkemixer) erst nach 1.0.0 | nur über nicht dokumentierte WinRT-Schnittstelle, hohes Bruchrisiko |
-| V-05 | Zusätzlich zur Seite ein kleines **Infobereichs-Symbol** (Tray) mit Schnellwahl des Ausgabegeräts (ab 1.1.0) | häufigster Anwendungsfall, ohne das Fenster zu öffnen |
-| V-06 | **Profile** („Besprechung“, „Musik“): Geräte, Lautstärken und Kamerawerte auf Knopfdruck (ab 1.1.0) | typischer Wunsch bei Videokonferenzen |
+| V-03 | Kein eingebauter Update-Mechanismus; Hinweis auf neue Version über GitHub-Releases | kein Netzwerkzugriff = kleinere Angriffsfläche |
+| V-04 | Ausgabegerät je App erst nach 1.0.0 | nur über nicht dokumentierte WinRT-Schnittstelle |
+| V-05 | Infobereichs-Symbol (Tray) mit Schnellwahl des Ausgabegeräts (ab 1.1.0) | häufigster Anwendungsfall |
+| V-06 | Profile („Besprechung“, „Musik“) ab 1.1.0 | typischer Wunsch bei Videokonferenzen |

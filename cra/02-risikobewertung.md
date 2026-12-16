@@ -4,7 +4,7 @@ Stand 0.0.1 (Planung). Wird mit jedem Meilenstein fortgeschrieben und vor 1.0.0 
 
 ## Zweck und Einsatzumgebung
 
-Einzelplatz-PC (privat, Büro), Benutzer ohne Administratorrechte, Windows 10 22H2/11, angeschlossene Lautsprecher/Headsets/Mikrofone/Kameras. Vorhersehbare Fehlanwendung: Start aus unsicherem Download-Ordner, Start als Administrator, Einsatz in Mehrbenutzerumgebung (Terminalserver).
+Einzelplatz-PC (privat, Büro), Benutzer ohne Administratorrechte, Windows 11 24H2 oder neuer, angeschlossene Lautsprecher/Headsets/Mikrofone/Kameras. Vorhersehbare Fehlanwendung: Start aus unsicherem Download-Ordner, Start als Administrator, Einsatz in Mehrbenutzerumgebung (Terminalserver).
 
 ## Werte
 

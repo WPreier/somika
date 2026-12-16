@@ -54,12 +54,12 @@ flowchart TB
 
 * Einstellungen von somika selbst (Fenstergröße, gewählte Kamera, Sprache, Vorschau an/aus): `somika.ini` **neben der exe**, wenn das Verzeichnis beschreibbar ist (USB-Stick), sonst `%APPDATA%\somika\somika.ini`. Format INI, eigener Leser (~100 Zeilen), keine Bibliothek.
 * Kein Eintrag in Autostart, Uninstall, Dateizuordnungen. Löschen der exe (und ggf. `%APPDATA%\somika`) entfernt alles (CRA Anhang II 8 d).
-* Manifest eingebettet: `asInvoker`, `PerMonitorV2`, Common Controls 6, `longPathAware`, UTF-8-Codepage, `supportedOS` Windows 10/11.
+* Manifest eingebettet: `asInvoker`, `PerMonitorV2`, Common Controls 6, `longPathAware`, UTF-8-Codepage, `supportedOS` Windows 10/11 (gleiche GUID; Windows 11 hat keine eigene), dazu Prüfung beim Start: Build < 26100 → Hinweis „somika braucht Windows 11 24H2 oder neuer“ und Ende.
 * Sprachen: Deutsch und Englisch als Zeichenketten-Tabellen im Programm; Auswahl nach `GetUserDefaultUILanguage`.
 
 ## 2.5 Mindestanforderungen
 
-Windows 10 22H2 (Build 19045) oder Windows 11, x64 oder ARM64. Funktionen ab Windows 11 22H2 (Standard für alle Apps, erweiterte Kamerasteuerungen, Audioeffekte je Strom) erkennt somika beim Start und blendet sie sonst aus.
+**Windows 11 24H2 (Build 26100) oder neuer**, x64 oder ARM64 (Vorgabe Hersteller, 16.12.2026: für Windows 10 wird keine Software bereitgestellt). Damit sind alle genutzten Schnittstellen vorhanden (Standard für alle Apps über den Frame Server, erweiterte Kamerasteuerungen, Audioeffekte je Strom). Windows Studio Effects gibt es nur auf Geräten mit NPU (Copilot+ PCs); ohne NPU blendet somika diesen Bereich aus.
 
 ## 2.6 Bau und Lieferkette
 

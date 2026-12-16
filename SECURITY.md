@@ -9,13 +9,15 @@ Bitte vertraulich an **preier@ppc.at** (später `security@ppc.at`, siehe [Fragen
 * Eingangsbestätigung binnen 2 Werktagen, erste Bewertung binnen 7 Tagen.
 * Korrektur je nach Schwere (CVSS 4.0): kritisch 7 Tage, hoch 30 Tage, mittel/niedrig mit dem nächsten Release.
 * Koordinierte Offenlegung nach Bereitstellung der Korrektur, Nennung der Meldenden auf Wunsch.
-* Aktiv ausgenutzte Schwachstellen und schwerwiegende Vorfälle meldet PPC nach **CRA Art. 14** über die zentrale Meldeplattform (ENISA, CSIRT: CERT.at): Frühwarnung binnen 24 Stunden, Meldung binnen 72 Stunden, Abschlussbericht binnen 14 Tagen nach Verfügbarkeit der Korrektur.
+* Aktiv ausgenutzte Schwachstellen und schwerwiegende Vorfälle meldet PPC **freiwillig nach CRA Art. 15** (somika ist Open Source ohne Geschäftstätigkeit, Art. 14 ist nicht verpflichtend) über die zentrale Meldeplattform (ENISA, CSIRT: CERT.at): Frühwarnung binnen 24 Stunden, Meldung binnen 72 Stunden, Abschlussbericht binnen 14 Tagen nach Verfügbarkeit der Korrektur.
 
 ## Unterstützte Versionen
 
 | Version | Sicherheitsupdates |
 |---|---|
 | 0.x (Entwicklung) | nur die jeweils neueste Version |
-| 1.x | ab Erscheinen von 1.0.0 mindestens 5 Jahre (Support-Zeitraum, siehe [cra/09-support-zeitraum.md](cra/09-support-zeitraum.md)) |
+| 1.x | 5 Jahre ab Erscheinen von 1.0.0 (Support-Zeitraum, siehe [cra/09-support-zeitraum.md](cra/09-support-zeitraum.md)) |
+
+Unterstützt wird nur **Windows 11 ab 24H2**, solange Microsoft die jeweilige Version unterstützt.
 
 Verfahren im Einzelnen: [cra/04-schwachstellenbehandlung.md](cra/04-schwachstellenbehandlung.md).
