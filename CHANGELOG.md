@@ -2,6 +2,12 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.12] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Antwort auf F-12 „Variante a nehmen“. Was: Doku.
+
+* Entscheidung Monoaudio (F-12, Variante a): somika schreibt den Wert, zeigt „Wirkt nach Ab- und Anmelden“ und daneben „Sofort in Windows umschalten“. Eingetragen in `docs/06`, `docs/03`, `docs/04` (M2) und im M0-Bericht.
+
 ## [0.0.11] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Rückmeldung „Monoaudio funktioniert getestet mit Urbanista Headset aber nur nach Ab- und Wieder anmelden. Ja die Einstellungsseite hat korrekt angezeigt.“ Was: Doku, Abschluss M0.
@@ -102,6 +108,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.12]: https://github.com/WPreier/somika/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/WPreier/somika/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/WPreier/somika/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/WPreier/somika/compare/v0.0.8...v0.0.9
