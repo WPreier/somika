@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.10] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Rückmeldung „Kamera: Ja, Ducking: Ja. Wie kann ich Monoaudio testen?“. Was: Doku.
+
+* Ergebnisse M0-4 und M0-5 auf WOLFI-W1126: `docs/m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md` (W-21 Kamera-Standardwert bestanden, W-22 Ducking bestanden, W-23 Monoaudio ausstehend) mit Anleitung „So hört man Monoaudio“.
+* `docs/04` (M0-4, M0-5, Hörprobe), `docs/m0/README.md` nachgezogen.
+
 ## [0.0.9] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „M0-4 und M0-5 bauen“. Was: Code, CI, Doku.
@@ -87,6 +94,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.10]: https://github.com/WPreier/somika/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/WPreier/somika/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/WPreier/somika/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/WPreier/somika/compare/v0.0.6...v0.0.7

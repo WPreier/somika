@@ -70,7 +70,7 @@ Diese Befehle **ändern Einstellungen**. Jeder Befehl zeigt danach an, wie man z
 
 1. Zustand anzeigen: `.\somika.exe mono` (erwartet: aus).
 2. Einschalten: `.\somika.exe mono an`
-3. Hörprobe: Einstellungen › System › Sound › Lautsprecher (Teufel CINEBAR ONE) › **Testen**, oder Musik mit Kopfhörer. Kommt der Ton sofort aus beiden Seiten gleich? Falls nicht: Musik-App neu starten. Falls immer noch nicht: ab- und wieder anmelden.
+3. Hörprobe (ausführlich: [m0, „So hört man Monoaudio“](m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md#so-hört-man-monoaudio)): `mmsys.cpl` › Wiedergabe › Gerät › Konfigurieren › Testen spielt den Ton erst links, dann rechts; mit Monoaudio kommt er beide Male aus beiden Seiten. Am besten mit Kopfhörer. Kommt der Ton sofort aus beiden Seiten gleich? Falls nicht: Musik-App neu starten. Falls immer noch nicht: ab- und wieder anmelden.
 4. Einstellungen › Barrierefreiheit › Audio (Seite neu öffnen): Steht „Monoaudio“ auf **Ein**?
 5. Zurückstellen: `.\somika.exe mono aus`
 
@@ -90,8 +90,8 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 | M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `deny.toml`, statische C-Laufzeit, CI `windows-2025` (x64, ARM64), SBOM | CI grün, exe < 500 kB · **erledigt 0.0.3**: CI grün, `somika.exe` x64 = 281 kB |
 | M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf **WOLFI-W1126** (Windows 11 26H2, x64, USB-Kamera, **ohne** Studio Effects; Lauf 17.12.2026). Ein Rechner mit Studio Effects steht nicht zur Verfügung (F-11). |
 | M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
-| M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert (**Befehl `kamera-standard` ab 0.0.9**, Test ausstehend) | Wert bleibt nach Neustart |
-| M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? (**Befehle `mono`, `ducking` ab 0.0.9**, Test ausstehend) | dokumentiert |
+| M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert (Befehl `kamera-standard` ab 0.0.9) | Wert bleibt nach Neustart · **bestanden 17.12.2026** auf WOLFI-W1126 (W-21; Neustart nicht gesondert gemeldet) |
+| M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? (Befehle `mono`, `ducking` ab 0.0.9) | dokumentiert · Ducking **bestanden** 17.12.2026 (W-22), Monoaudio ausstehend (W-23, Hörprobe in [m0](m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md#so-hört-man-monoaudio)) |
 | M0-6 | Ergebnis: Analyse aktualisiert, Entscheidungen eingetragen | Doku-Commit |
 
 ## M1 Gerüst und Ausgabe (0.1.0, 8 PT)

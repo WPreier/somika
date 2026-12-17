@@ -1,12 +1,12 @@
 # somika
 
-**Version 0.0.9 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
+**Version 0.0.10 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
 
 **So**und, **Mi**krofon, **Ka**mera: Ein kleines Programm, das Lautsprecher/Kopfhörer, Mikrofon und Kamera unter **Windows 11** (ab 24H2) **auf einer einzigen Seite** zeigt und die wichtigsten Einstellungen der Windows-Dialoge „Einstellungen › System › Sound“ und „Einstellungen › Bluetooth & Geräte › Kameras“ zusammenführt. Eine einzelne `somika.exe`, ohne Installation, ohne Laufzeit (.NET, VC++-Redistributable, WebView2), ohne Netzwerkzugriff.
 
 Hersteller: **Wolfgang Preier**, Penguin Power Communication (PPC), Sportplatzgasse 3, 7441 Pilgersdorf, Österreich · <https://www.ppc.at> · [preier@ppc.at](mailto:preier@ppc.at) (siehe [NOTICE](NOTICE)). Mitautor: Claude (Anthropic).
 
-## Stand 0.0.9
+## Stand 0.0.10
 
 Vorversuch **M0** begonnen: Das Prüfprogramm `somika probe` liest unter Windows 11 alle Audio-Geräte, Kameras und die verfügbaren Windows-Schnittstellen und schreibt einen Bericht; `somika standard <id>` testet das Setzen des Standardgeräts, `somika kamera-standard`, `somika mono` und `somika ducking` die Schreibversuche M0-4 und M0-5. Noch keine Oberfläche; die kommt mit **0.1.0**. Läufe auf dem GitHub-Runner und auf **WOLFI-W1126** (Windows 11 26H2, echte Geräte) sind ausgewertet; Ergebnisse unter [docs/m0/](docs/m0/README.md). Wie man den Vorversuch ausführt: [Implementierungsplan, Abschnitt M0](docs/04-implementierungsplan.md). Grundlagen: Analyse, Architektur, Oberfläche, CRA-Unterlagen (freiwillig, da Open Source ohne Geschäftstätigkeit), Anleitungen für Code-Signing und PPC-Seal.
 
