@@ -110,7 +110,7 @@ Wichtig: Microsoft weist darauf hin, dass `IAudioEndpointVolume` die **Endpunkt-
 | Vorschau | `IMFSourceReader` mit `MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING` → RGB32 → Ausgabe per GDI `StretchDIBits` (ab M5 optional D3D11) | ja | Benutzer + Kamerafreigabe für Desktop-Apps |
 | Helligkeit, Kontrast, Sättigung, Schärfe, Gamma, Weißabgleich, Gegenlicht, Netzfrequenz (50/60 Hz) | `IAMVideoProcAmp` (`GetRange`, `Get`, `Set`, Flag Auto/Manuell) über `IMFMediaSource::QueryInterface` | ja (Microsoft empfiehlt für Neues Media Foundation; `IAMVideoProcAmp` ist dort weiter der Weg zu den KS-Eigenschaften) | Benutzer |
 | Belichtung, Fokus, Zoom, Schwenk/Neigung | `IAMCameraControl` (gleiches Muster) | ja | Benutzer |
-| **Standard für alle Apps speichern** (wie Windows) | `CoCreateInstance(CLSID_CameraConfigurationManager)` → `IMFCameraConfigurationManager::LoadDefaults` (mit dem `IMFActivate` der Kamera) → `IMFCameraControlDefaultsCollection::GetOrAddControl` / `GetOrAddExtendedControl` → `SaveDefaults` (Frame Server wendet sie bei jeder App an) | ja, ab Windows 11 22H2 (SDK 22621) | Benutzer (prüfen in M0; 0.0.4 prüfte falsch, siehe [m0](m0/2026-12-17-wolfi-w1126.md)) |
+| **Standard für alle Apps speichern** (wie Windows) | `CoCreateInstance(CLSID_CameraConfigurationManager)` → `IMFCameraConfigurationManager::LoadDefaults` (mit dem `IMFActivate` der Kamera) → `IMFCameraControlDefaultsCollection::GetOrAddControl` / `GetOrAddExtendedControl` → `SaveDefaults` (Frame Server wendet sie bei jeder App an) | ja, ab Windows 11 22H2 (SDK 22621) | Benutzer (Lesen auf 26H2 bestätigt, [m0](m0/2026-12-17-wolfi-w1126-0.0.5.md); Schreiben in M0-4) |
 | Studio Effects, HDR, Drehung | `IMFExtendedCameraController::GetExtendedCameraControl` mit `KSPROPERTY_CAMERACONTROL_EXTENDED_BACKGROUNDSEGMENTATION`, `_EYEGAZECORRECTION`, `_DIGITALWINDOW` (Auto Framing), `_VIDEOHDR`; Fähigkeiten über `GetCapabilities` | ja (Windows 11) | Benutzer |
 | Kamera aktivieren/deaktivieren | SetupAPI `SetupDiSetClassInstallParamsW` + `DIF_PROPERTYCHANGE` (`DICS_ENABLE/DISABLE`) bzw. CfgMgr `CM_Disable_DevNode` | ja | **Administrator** |
 | Kamera belegt / Zugriff verweigert | `MF_E_HW_MFT_FAILED_START_STREAMING`, `E_ACCESSDENIED` beim Öffnen; Freigabe in `HKCU\…\CapabilityAccessManager\ConsentStore\webcam` (nur lesen, Hinweis an Nutzer) | teils | Benutzer |
@@ -128,7 +128,9 @@ Gemessen auf **WOLFI-W1126** (Windows 11 26H2, Build 26300, x64) am 17.12.2026; 
 * Sitzungen im Lautstärkemixer haben oft keinen Anzeigenamen; somika nimmt dann den Namen der exe.
 * USB-Kamera Logitech C920: alle ProcAmp- und CameraControl-Regler vorhanden, Netzfrequenz 1 = 50 Hz / 2 = 60 Hz (Gerätestandard 60 Hz, eingestellt 50 Hz). Erweiterte Steuerungen (Studio Effects, HDR) meldet sie nicht; das ist bei USB-Kameras ohne NPU-Anbindung erwartet.
 * Windows Studio Effects: auf WOLFI-W1126 **nicht vorhanden** (in den Einstellungen bestätigt, 17.12.2026). Ein anderes Gerät gibt es nicht (F-11); dieser Teil bleibt „nicht auf echter Hardware geprüft“.
-* Noch offen: Frame-Server-Standardwerte (Prüfung in 0.0.5 korrigiert).
+* Frame-Server-Standardwerte (`IMFCameraConfigurationManager`) sind auf 26H2 vorhanden; `LoadDefaults` funktioniert ohne Administratorrechte (zweiter Lauf mit 0.0.5, [Befunde W-15 bis W-20](m0/2026-12-17-wolfi-w1126-0.0.5.md)).
+* Regler mit Automatik (Weißabgleich, Fokus, Belichtung, Verstärkung) ändern ihren Wert selbst; somika zeigt ihn dann nur an.
+* Fehlende erweiterte Steuerungen melden sich als 0x80070490 oder 0x80070492; beides heißt „nicht unterstützt“.
 
 ## 1.4 Folgen für somika
 

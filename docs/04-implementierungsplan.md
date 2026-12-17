@@ -22,7 +22,7 @@ gantt
 
 Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md](01-windows-analyse.md) auf echten Geräten bestätigen.
 
-**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1126**) stehen aus. **Stand 0.0.5 (17.12.2026):** erster Lauf auf WOLFI-W1126 ausgewertet ([m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md)); Frame-Server-Prüfung korrigiert, Programmnamen im Lautstärkemixer ergänzt; zweiter Lauf mit 0.0.5 und ein Rechner mit Windows Studio Effects stehen aus. M0-4 (Kamera-Standardwerte speichern) und M0-5 (Monoaudio/Ducking ändern) folgen mit 0.0.4, wenn die Berichte zeigen, was die Geräte können.
+**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1126**) stehen aus. **Stand 0.0.5 (17.12.2026):** erster Lauf auf WOLFI-W1126 ausgewertet ([m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md)); Frame-Server-Prüfung korrigiert, Programmnamen im Lautstärkemixer ergänzt; **Zweiter Lauf mit 0.0.5 ausgewertet** ([m0/2026-12-17-wolfi-w1126-0.0.5.md](m0/2026-12-17-wolfi-w1126-0.0.5.md)): Frame Server vorhanden, Programmnamen funktionieren. M0-2 ist damit abgeschlossen; offen sind M0-4 und M0-5. M0-4 (Kamera-Standardwerte speichern) und M0-5 (Monoaudio/Ducking ändern) folgen mit 0.0.4, wenn die Berichte zeigen, was die Geräte können.
 
 ### So führst Du den Vorversuch auf einem Rechner aus (z. B. WOLFI-W1126)
 

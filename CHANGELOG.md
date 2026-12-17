@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.8] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: zweiter Bericht von `somika probe` (0.0.5) auf WOLFI-W1126 übergeben. Was: Doku.
+
+* Zweiter M0-Lauf ausgewertet: `docs/m0/2026-12-17-wolfi-w1126-0.0.5.md` (Befunde W-15 bis W-20). Frame-Server-Standardwerte **vorhanden** (bestätigt die Korrektur aus 0.0.5), C920 ohne gespeicherte Standardwerte, Programmnamen im Mixer („chrome.exe“), Automatik-Regler ändern ihre Werte selbst, fehlende erweiterte Steuerungen mit 0x80070490 oder 0x80070492.
+* M0-2 abgeschlossen; `docs/01`, `docs/04`, `docs/m0/README.md` nachgezogen.
+
 ## [0.0.7] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Antwort auf F-11 „Kein solches Gerät“. Was: Doku.
@@ -70,6 +77,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.8]: https://github.com/WPreier/somika/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/WPreier/somika/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/WPreier/somika/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/WPreier/somika/compare/v0.0.4...v0.0.5
