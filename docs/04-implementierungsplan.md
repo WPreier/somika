@@ -22,7 +22,7 @@ gantt
 
 Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md](01-windows-analyse.md) auf echten Geräten bestätigen.
 
-**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1126**) stehen aus. **Stand 0.0.5 (17.12.2026):** erster Lauf auf WOLFI-W1126 ausgewertet ([m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md)); Frame-Server-Prüfung korrigiert, Programmnamen im Lautstärkemixer ergänzt; **Zweiter Lauf mit 0.0.5 ausgewertet** ([m0/2026-12-17-wolfi-w1126-0.0.5.md](m0/2026-12-17-wolfi-w1126-0.0.5.md)): Frame Server vorhanden, Programmnamen funktionieren. M0-2 ist damit abgeschlossen. **Stand 0.0.9 (17.12.2026):** Befehle für **M0-4** (`somika kamera-standard`) und **M0-5** (`somika mono`, `somika ducking`) gebaut; der Test auf WOLFI-W1126 steht aus (Anleitung unten).
+**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1126**) stehen aus. **Stand 0.0.5 (17.12.2026):** erster Lauf auf WOLFI-W1126 ausgewertet ([m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md)); Frame-Server-Prüfung korrigiert, Programmnamen im Lautstärkemixer ergänzt; **Zweiter Lauf mit 0.0.5 ausgewertet** ([m0/2026-12-17-wolfi-w1126-0.0.5.md](m0/2026-12-17-wolfi-w1126-0.0.5.md)): Frame Server vorhanden, Programmnamen funktionieren. M0-2 ist damit abgeschlossen. **Stand 0.0.9 (17.12.2026):** Befehle für **M0-4** (`somika kamera-standard`) und **M0-5** (`somika mono`, `somika ducking`) gebaut;**Stand 0.0.11 (17.12.2026): M0 abgeschlossen.** Kamera-Standardwert und Ducking funktionieren, Monoaudio erst nach Ab- und Anmelden ([m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md](m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md)). Als Nächstes M1 (0.1.0).
 
 ### So führst Du den Vorversuch auf einem Rechner aus (z. B. WOLFI-W1126)
 
@@ -91,8 +91,8 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 | M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf **WOLFI-W1126** (Windows 11 26H2, x64, USB-Kamera, **ohne** Studio Effects; Lauf 17.12.2026). Ein Rechner mit Studio Effects steht nicht zur Verfügung (F-11). |
 | M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
 | M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert (Befehl `kamera-standard` ab 0.0.9) | Wert bleibt nach Neustart · **bestanden 17.12.2026** auf WOLFI-W1126 (W-21; Neustart nicht gesondert gemeldet) |
-| M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? (Befehle `mono`, `ducking` ab 0.0.9) | dokumentiert · Ducking **bestanden** 17.12.2026 (W-22), Monoaudio ausstehend (W-23, Hörprobe in [m0](m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md#so-hört-man-monoaudio)) |
-| M0-6 | Ergebnis: Analyse aktualisiert, Entscheidungen eingetragen | Doku-Commit |
+| M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? (Befehle `mono`, `ducking` ab 0.0.9) | dokumentiert · Ducking **bestanden** 17.12.2026 (W-22); Monoaudio **wirkt erst nach Ab- und Anmelden** (W-23, Vorschlag V-07) |
+| M0-6 | Ergebnis: Analyse aktualisiert, Entscheidungen eingetragen | Doku-Commit · **erledigt 0.0.11** (offen nur die Entscheidung F-12 zu Monoaudio) |
 
 ## M1 Gerüst und Ausgabe (0.1.0, 8 PT)
 

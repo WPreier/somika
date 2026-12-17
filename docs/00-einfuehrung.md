@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.0.10 (17.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.0.11 (17.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -39,7 +39,7 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.0.8 | zweiter Lauf auf WOLFI-W1126 ausgewertet, M0-2 abgeschlossen | fertig (17.12.2026) |
 | 0.0.9 | Befehle für die Schreibversuche M0-4 (Kamera-Standardwerte) und M0-5 (Monoaudio, Ducking) | fertig (17.12.2026) |
 | 0.0.10 | Kamera-Standardwert und Ducking auf WOLFI-W1126 bestätigt | fertig (17.12.2026) |
-| 0.0.11 bis 0.0.x | M0 abschließen: Monoaudio prüfen, Entscheidungen eintragen (M0-6) | geplant |
+| 0.0.11 | Monoaudio geprüft (wirkt nach Ab- und Anmelden), **M0 abgeschlossen** | fertig (17.12.2026) |
 | 0.1.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

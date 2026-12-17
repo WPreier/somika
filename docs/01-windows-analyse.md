@@ -79,7 +79,7 @@ Beide Seiten der Windows-Einstellungen sind **keine eigenen Treiber-Dialoge**, s
 | Lautstärkemixer je App | `IAudioSessionManager2::GetSessionEnumerator`, `IAudioSessionControl2` (Prozess), `ISimpleAudioVolume`, `IAudioSessionNotification` | ja | Benutzer |
 | Ausgabegerät je App | `IAudioPolicyConfigFactory` (WinRT, nicht dokumentiert) | **nein** | – (erst nach 1.0, Vorschlag V-04) |
 | Mikrofonverstärkung | `IDeviceTopology` → Teil mit Namen „Microphone Boost“/Subtyp `KSNODETYPE_LOUDNESS` → `IAudioVolumeLevel` | ja | Benutzer |
-| Monoaudio | Registry `HKCU\Software\Microsoft\Multimedia\Audio`, Wert `AccessibilityMonoMixState` (DWORD) + Neustart des Audiomoduls nötig | nein (Registry) | Benutzer (prüfen in M0) |
+| Monoaudio | Registry `HKCU\Software\Microsoft\Multimedia\Audio`, Wert `AccessibilityMonoMixState` (DWORD); **wirkt erst nach Ab- und Anmelden** (M0, W-23); sofort nur über die Windows-Einstellungen (`ms-settings:easeofaccess-audio`) | nein (Registry) | Benutzer (bestätigt in M0) |
 | Ducking (Kommunikation) | Registry `HKCU\Software\Microsoft\Multimedia\Audio`, `UserDuckingPreference` (0 = alles stumm, 1 = 80 %, 2 = 50 %, 3 = nichts) | nein (Registry) | Benutzer |
 | Testton | eigener Render-Strom `IAudioClient`/`IAudioRenderClient` mit Sinus 440 Hz, 1 s | ja | Benutzer |
 | Sprung in Windows | `ShellExecuteW("ms-settings:sound")`, `ms-settings:sound-devices`, `ms-settings:apps-volume`, `control mmsys.cpl` | ja | Benutzer |
@@ -131,6 +131,7 @@ Gemessen auf **WOLFI-W1126** (Windows 11 26H2, Build 26300, x64) am 17.12.2026; 
 * Frame-Server-Standardwerte (`IMFCameraConfigurationManager`) sind auf 26H2 vorhanden; `LoadDefaults` funktioniert ohne Administratorrechte (zweiter Lauf mit 0.0.5, [Befunde W-15 bis W-20](m0/2026-12-17-wolfi-w1126-0.0.5.md)).
 * Regler mit Automatik (Weißabgleich, Fokus, Belichtung, Verstärkung) ändern ihren Wert selbst; somika zeigt ihn dann nur an.
 * Fehlende erweiterte Steuerungen melden sich als 0x80070490 oder 0x80070492; beides heißt „nicht unterstützt“.
+* Schreibversuche (M0-4, M0-5, [Befunde W-21 bis W-23](m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md)): Kamera-Standardwert für alle Apps über den Frame Server **funktioniert** (Windows-Kamera-App und Einstellungen übernehmen ihn); Ducking über die Registry **funktioniert sofort**; Monoaudio über die Registry wird angezeigt, **wirkt aber erst nach Ab- und Anmelden**.
 
 ## 1.4 Folgen für somika
 

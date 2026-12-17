@@ -22,6 +22,7 @@ Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus fol
 | F-09 | Welcher Code-Signing-Weg (siehe [07](07-code-signing.md))? | Empfehlung: Azure Artifact Signing als Organisation PPC, sonst Certum Open Source Code Signing |
 | F-10 | Kann WOLFI-W1126 für Claude erreichbar gemacht werden (Claude Desktop App dort, oder `claude remote-control` im Projektordner)? Sonst führst Du die Probe dort selbst aus und legst die Ausgabe ins Repository. | Du führst `somika.exe probe` aus (Anleitung in [04](04-implementierungsplan.md)) |
 | F-11 | Gibt es ein Gerät **mit Windows Studio Effects** für M0 (Copilot+ PC mit eingebauter Kamera, z. B. ein Notebook mit Snapdragon X, Intel Core Ultra 200V oder AMD Ryzen AI 300)? Erkennbar in Einstellungen › Bluetooth und Geräte › Kameras › eingebaute Kamera: Abschnitt „Windows Studio Effects“. | **Antwort 17.12.2026: „Kein solches Gerät.“** Der Studio-Effects-Teil (M4) wird nur nach der Microsoft-Dokumentation gebaut, ist ausgeblendet, wenn die Kamera ihn nicht meldet, und wird in Release-Notes und `cra/06` als „nicht auf echter Hardware geprüft“ gekennzeichnet. Rückmeldungen von Nutzern mit Studio Effects sind erwünscht (Vorlage im Issue-Tracker ab 0.4.0). |
+| F-12 | **Monoaudio** wirkt über die Registry erst nach Ab- und Anmelden (M0, W-23). Wie soll somika es anbieten? (a) Umschalten mit Hinweis „wirkt nach Ab- und Anmelden“ plus Verknüpfung „Sofort in Windows umschalten“ (Vorschlag V-07); (b) nur anzeigen, Ändern nur über die Verknüpfung; (c) den nicht dokumentierten Weg der Windows-Einstellungen untersuchen (Risiko wie `IPolicyConfig`, R-06). | offen. Bis zur Antwort plant M2 mit (a). |
 
 ## Änderungsvorschläge
 
@@ -33,3 +34,4 @@ Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus fol
 | V-04 | Ausgabegerät je App erst nach 1.0.0 | nur über nicht dokumentierte WinRT-Schnittstelle |
 | V-05 | Infobereichs-Symbol (Tray) mit Schnellwahl des Ausgabegeräts (ab 1.1.0) | häufigster Anwendungsfall |
 | V-06 | Profile („Besprechung“, „Musik“) ab 1.1.0 | typischer Wunsch bei Videokonferenzen |
+| V-07 | Monoaudio wie in F-12 (a): Registry schreiben, ehrlich „wirkt nach Ab- und Anmelden“ anzeigen, daneben „Sofort in Windows umschalten“ | dokumentierter Speicher, keine weitere nicht dokumentierte Schnittstelle; der Nutzer hat trotzdem einen Weg zum sofortigen Umschalten |

@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.11] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Rückmeldung „Monoaudio funktioniert getestet mit Urbanista Headset aber nur nach Ab- und Wieder anmelden. Ja die Einstellungsseite hat korrekt angezeigt.“ Was: Doku, Abschluss M0.
+
+* W-23: Monoaudio über die Registry wird von den Einstellungen sofort angezeigt, wirkt aber erst nach Ab- und Anmelden. Eingetragen in `docs/m0/2026-12-17-wolfi-w1126-m0-4-m0-5.md` (mit Ergebnis M0), `docs/m0/README.md`, `docs/01` (Schnittstellentabelle und Ergebnisse), `docs/03` (Monoaudio in der Oberfläche).
+* **M0 abgeschlossen** (`docs/04`: M0-4 bestanden, M0-5 mit Einschränkung, M0-6 erledigt).
+* `docs/06`: neue Frage F-12 (wie Monoaudio anbieten) und Vorschlag V-07.
+
 ## [0.0.10] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Rückmeldung „Kamera: Ja, Ducking: Ja. Wie kann ich Monoaudio testen?“. Was: Doku.
@@ -94,6 +102,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.11]: https://github.com/WPreier/somika/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/WPreier/somika/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/WPreier/somika/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/WPreier/somika/compare/v0.0.7...v0.0.8
