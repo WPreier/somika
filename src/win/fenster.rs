@@ -7,12 +7,17 @@
 //! Stand 0.0.13: Bereich **Ausgabe** (Gerät, Standard, Lautstärke, Stumm, Balance, Format,
 //! „In Windows öffnen“). Eingabe und Kamera sind Platzhalter. Änderungen von außen werden
 //! alle 400 ms nachgelesen (Benachrichtigungen von Windows folgen mit M1-4).
+//!
+//! Ab 0.0.14 merkt sich das Fenster Lage, Größe, Maximiert und den Monitor in `somika.ini`
+//! (`crate::einstellungen`, `super::monitor`).
 
 use super::audio::{self, Endpunkt, Pegel};
 use super::fehler;
+use super::monitor;
 use crate::ausgabe;
+use crate::einstellungen::{self, Fensterlage};
 use crate::layout::{self, Masse, Rechteck};
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     COLOR_BTNFACE, CreateFontIndirectW, DeleteObject, GetDC, GetSysColorBrush,
@@ -32,15 +37,15 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
     CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CBN_SELCHANGE, CBS_DROPDOWNLIST,
-    CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
-    GetMessageW, GetWindowLongPtrW, HMENU, IDC_ARROW, IsDialogMessageW, KillTimer, LoadCursorW,
-    MB_ICONERROR, MB_OK, MINMAXINFO, MSG, MessageBoxW, MoveWindow, NONCLIENTMETRICSW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SPI_GETNONCLIENTMETRICS, SPI_GETWORKAREA, SW_SHOWNORMAL,
-    SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos,
-    SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect, GetMessageW,
+    GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IsDialogMessageW, IsIconic, IsZoomed,
+    KillTimer, LoadCursorW, MB_ICONERROR, MB_OK, MINMAXINFO, MSG, MessageBoxW, MoveWindow,
+    NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassExW, SPI_GETNONCLIENTMETRICS,
+    SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
     WINDOW_STYLE, WM_APP, WM_COMMAND, WM_DESTROY, WM_DPICHANGED, WM_GETMINMAXINFO, WM_HSCROLL,
-    WM_SETFONT, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_EX_CONTROLPARENT,
-    WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    WM_MOVE, WM_SETFONT, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN,
+    WS_EX_CONTROLPARENT, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -119,6 +124,9 @@ struct Zustand {
     aktuell: Option<(String, Endpunkt)>,
     pegel: Option<Pegel>,
     takt: u32,
+    /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
+    normal: Cell<RECT>,
+    maximiert: Cell<bool>,
 }
 
 fn hs(t: &str) -> HSTRING {
@@ -303,6 +311,22 @@ impl Zustand {
             breit.clamp(feld, 2 * feld) as usize,
             0,
         );
+    }
+
+    /// Lage und Maximiert nachführen (bei WM_SIZE, WM_MOVE); minimiert zählt nicht.
+    fn lage_nachfuehren(&self) {
+        // SICHER: Abfragen zum eigenen Fenster, Zeiger auf lokale Struktur.
+        unsafe {
+            if IsIconic(self.hwnd).as_bool() {
+                return;
+            }
+            let max = IsZoomed(self.hwnd).as_bool();
+            self.maximiert.set(max);
+            let mut r = RECT::default();
+            if !max && GetWindowRect(self.hwnd, &mut r).is_ok() {
+                self.normal.set(r);
+            }
+        }
     }
 
     fn hinweis(&self, t: &str) {
@@ -534,7 +558,10 @@ unsafe extern "system" fn fensterfunktion(
         WM_SIZE => {
             if let Some(z) = zustand(hwnd) {
                 match z.try_borrow() {
-                    Ok(z) => z.layout(),
+                    Ok(z) => {
+                        z.lage_nachfuehren();
+                        z.layout();
+                    }
                     Err(_) => {
                         // SICHER: eigene Nachricht an das eigene Fenster.
                         let _ =
@@ -546,9 +573,20 @@ unsafe extern "system" fn fensterfunktion(
         }
         WM_LAYOUT => {
             if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow()) {
+                z.lage_nachfuehren();
                 z.layout();
             }
             return LRESULT(0);
+        }
+        WM_MOVE => {
+            match zustand(hwnd).map(|z| z.try_borrow()) {
+                Some(Ok(z)) => z.lage_nachfuehren(),
+                Some(Err(_)) => {
+                    // SICHER: eigene Nachricht an das eigene Fenster.
+                    let _ = unsafe { PostMessageW(Some(hwnd), WM_LAYOUT, WPARAM(0), LPARAM(0)) };
+                }
+                None => {}
+            }
         }
         WM_GETMINMAXINFO => {
             // SICHER: bei WM_GETMINMAXINFO zeigt lparam auf eine gültige MINMAXINFO.
@@ -615,6 +653,16 @@ unsafe extern "system" fn fensterfunktion(
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
+/// Fensterlage mit Monitor in somika.ini schreiben. Fehler werden übergangen: Das Fenster ist
+/// schon zu, und ohne Datei startet somika beim nächsten Mal einfach mittig.
+fn lage_speichern(normal: RECT, maximiert: bool, mut ini: einstellungen::Ini) {
+    let Some(m) = monitor::zu_rechteck(&normal) else {
+        return;
+    };
+    Fensterlage::merken(monitor::rechteck(&normal), maximiert, &m).in_ini(&mut ini);
+    let _ = einstellungen::speichern(&ini);
+}
+
 /// Fehlermeldung als Meldungsfenster (im Fenstermodus gibt es keine Konsole).
 pub fn meldung(text: &str) {
     // SICHER: nullterminierte Texte, kein Elternfenster.
@@ -649,6 +697,32 @@ pub fn starten(version: &str) -> Result<(), String> {
     }
     let titel = format!("somika {version}");
     let stil = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+
+    // Startplatz: gemerkter Monitor und Lage aus somika.ini, sonst Hauptmonitor mittig mit
+    // 1180 × 720 DIP (höchstens 80 % der Arbeitsfläche). Das Fenster wird gleich dort angelegt,
+    // damit es von Anfang an die Skalierung dieses Monitors hat (kein WM_DPICHANGED beim Start).
+    let ini = einstellungen::laden();
+    let gemerkt = Fensterlage::aus_ini(&ini);
+    let standard = |dpi: u32| {
+        let mut r = RECT {
+            left: 0,
+            top: 0,
+            right: layout::px(1180, dpi),
+            bottom: layout::px(720, dpi),
+        };
+        // SICHER: Zeiger auf lokale Struktur.
+        let _ = unsafe { AdjustWindowRectExForDpi(&mut r, stil, false, WS_EX_CONTROLPARENT, dpi) };
+        (r.right - r.left, r.bottom - r.top)
+    };
+    let platz = einstellungen::platzieren(gemerkt.as_ref(), &monitor::alle(), standard);
+    let (px, py, pb, ph) = match platz {
+        Some(p) => (p.rechteck.x, p.rechteck.y, p.rechteck.b, p.rechteck.h),
+        None => {
+            let (b, h) = standard(96);
+            (100, 100, b, h)
+        }
+    };
+    let maximiert = platz.is_some_and(|p| p.maximiert);
     // SICHER: registrierte Klasse, nullterminierte Texte.
     let hwnd = unsafe {
         CreateWindowExW(
@@ -656,10 +730,10 @@ pub fn starten(version: &str) -> Result<(), String> {
             w!("somika.fenster"),
             &hs(&titel),
             stil,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
+            px,
+            py,
+            pb,
+            ph,
             None,
             None,
             Some(instanz.into()),
@@ -739,6 +813,13 @@ pub fn starten(version: &str) -> Result<(), String> {
         aktuell: None,
         pegel: None,
         takt: 0,
+        normal: Cell::new(RECT {
+            left: px,
+            top: py,
+            right: px + pb,
+            bottom: py + ph,
+        }),
+        maximiert: Cell::new(false),
     };
     z.schrift_setzen();
     z.hinweis("Änderungen wirken sofort in Windows.");
@@ -747,42 +828,14 @@ pub fn starten(version: &str) -> Result<(), String> {
     // SICHER: Zeiger bleibt gültig, bis er nach der Nachrichtenschleife wieder übernommen wird.
     unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, zeiger as isize) };
 
-    // Startgröße: 1180 × 720 DIP, höchstens 80 % der Arbeitsfläche, mittig
-    let mut arbeit = RECT::default();
-    // SICHER: Zeiger auf lokale Struktur.
-    let _ = unsafe {
-        SystemParametersInfoW(
-            SPI_GETWORKAREA,
-            0,
-            Some(&mut arbeit as *mut _ as *mut core::ffi::c_void),
-            Default::default(),
-        )
-    };
-    let (ab, ah) = (arbeit.right - arbeit.left, arbeit.bottom - arbeit.top);
-    let mut r = RECT {
-        left: 0,
-        top: 0,
-        right: layout::px(1180, dpi),
-        bottom: layout::px(720, dpi),
-    };
-    // SICHER: Zeiger auf lokale Struktur.
-    let _ = unsafe { AdjustWindowRectExForDpi(&mut r, stil, false, WS_EX_CONTROLPARENT, dpi) };
-    let (fb, fh) = (
-        (r.right - r.left).min(ab * 4 / 5),
-        (r.bottom - r.top).min(ah * 4 / 5),
-    );
     // SICHER: eigenes Fenster; der Zustand ist nicht ausgeliehen.
     unsafe {
-        let _ = SetWindowPos(
-            hwnd,
-            None,
-            arbeit.left + (ab - fb) / 2,
-            arbeit.top + (ah - fh) / 2,
-            fb,
-            fh,
-            SWP_NOZORDER,
-        );
+        // Der erste Aufruf kann von Windows durch die Startangaben des Aufrufers (Explorer,
+        // Verknüpfung) ersetzt werden; Maximieren daher als zweiter Aufruf.
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
+        if maximiert {
+            let _ = ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+        }
         SetTimer(Some(hwnd), TAKT, TAKT_MS, None);
     }
 
@@ -796,7 +849,9 @@ pub fn starten(version: &str) -> Result<(), String> {
             }
         }
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-        drop(Box::from_raw(zeiger));
     }
+    // SICHER: Zeiger aus Box::into_raw oben, das Fenster gibt es nicht mehr.
+    let z = unsafe { Box::from_raw(zeiger) }.into_inner();
+    lage_speichern(z.normal.get(), z.maximiert.get(), ini);
     Ok(())
 }

@@ -70,6 +70,9 @@ jobs:
           & $exe mono | Out-Host
           & $exe ducking | Out-Host
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Einstellungen (somika.ini) nur anzeigen
+          & $exe einstellungen | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           # Manifest eingebettet?
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $exe)))
           if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }

@@ -21,6 +21,8 @@ Ab 0.0.13 ist somika ein **Fensterprogramm**: `somika.exe` ohne Angaben (oder Do
 | `somika kamera-standard <nr> <regler> entfernen` | gespeicherten Standardwert löschen | **ja** |
 | `somika mono [an\|aus]` | Monoaudio anzeigen bzw. umschalten (Test M0-5) | mit `an`/`aus` **ja** (Registry des Benutzers) |
 | `somika ducking [stumm\|80\|50\|nichts\|standard]` | „Kommunikationsaktivität“ anzeigen bzw. ändern (Test M0-5) | mit Wert **ja** (Registry des Benutzers); `standard` löscht den Wert |
+| `somika einstellungen` | Ort und Inhalt von `somika.ini` (Fensterlage und Monitor) | nein |
+| `somika einstellungen zuruecksetzen` | `somika.ini` löschen (Werkseinstellungen); vorher das Fenster schließen, sonst schreibt es sie beim Schließen neu | **ja** (nur die eigene Datei) |
 | `somika version`, `somika hilfe` | Version, Hilfe | nein |
 
 Regler-Namen für `kamera-standard`: `helligkeit`, `kontrast`, `farbton`, `saettigung`, `schaerfe`, `gamma`, `farbe`, `weissabgleich`, `gegenlicht`, `verstaerkung`, `netzfrequenz` (Bildregler) und `schwenken`, `neigen`, `drehen`, `zoom`, `belichtung`, `blende`, `fokus` (Kamerasteuerung). Umlaute dürfen auch geschrieben werden (`sättigung`). Die Kamera-Nummer zeigt `somika kamera-standard` ohne weitere Angaben.
@@ -53,6 +55,8 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | Datei | Inhalt |
 |---|---|
 | `src/main.rs` | Start (Fenster oder Kommandozeile), Prüfung der Windows-Version, Ablauf, Zeitangabe |
+| `src/einstellungen.rs` | `somika.ini`: Leser und Schreiber, Fensterlage merken und wieder platzieren (Monitor wiederfinden, umrechnen, hineinschieben); unter Linux getestet |
+| `src/win/monitor.rs` | Monitore auflisten (Arbeitsfläche, Skalierung, Kennung) |
 | `src/layout.rs` | Layout-Berechnung in DIP nach docs/03 (Spalten, Felder, Umrechnung DIP/Pixel); unter Linux getestet |
 | `src/ausgabe.rs` | Prozent und Balance für den Bereich Ausgabe; unter Linux getestet |
 | `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor) |

@@ -2,6 +2,17 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.14] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Zusätzlich zur Fensterposition und Größe auch den Monitor merken. […] weiter mit M1“. Was: Code, CI, Doku, CRA.
+
+* **Test 0.0.13 auf WOLFI-W1126 bestanden** (alle 9 Prüfpunkte, W-24): neuer Ordner `docs/m1/` mit Bericht.
+* **`somika.ini`** (M1-2, Teil; Wunsch W-25): Das Fenster merkt sich beim Schließen Lage, Größe, „maximiert“ und den **Monitor** und öffnet sich beim nächsten Start wieder dort. Monitor wird an seiner Geräteschnittstelle erkannt, ersatzweise am Anzeige-Namen; fehlt er, mittig auf dem Hauptmonitor. Andere Skalierung: Größe umgerechnet; kleinere Arbeitsfläche: Fenster ganz hineingeschoben. Das Fenster wird gleich am Zielort angelegt und hat so von Anfang an die richtige Skalierung.
+* Ort: neben der exe (portabel), sonst `%APPDATA%\somika\somika.ini`. Schreiben über Zwischendatei. Strenge Prüfung nach R-07 (64 KiB, Zahlenbereiche, keine Steuerzeichen), unbekannte Schlüssel bleiben erhalten.
+* Neue Befehle `somika einstellungen` (Ort und Inhalt) und `somika einstellungen zuruecksetzen` (Werkseinstellungen, CRA A-02). CI ruft `einstellungen` auf.
+* Neu: `src/einstellungen.rs` (7 Tests, jetzt 25), `src/win/monitor.rs`.
+* Doku: `docs/02`, `docs/03`, `docs/04` (Stand, Testanleitung „Lage und Monitor“), `docs/09`; CRA: `cra/02` R-07 umgesetzt, `cra/06` Datenliste.
+
 ## [0.0.13] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „M1 starten“. Was: Code (erstes Fenster), CI, Doku.
@@ -119,6 +130,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.14]: https://github.com/WPreier/somika/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/WPreier/somika/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/WPreier/somika/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/WPreier/somika/compare/v0.0.10...v0.0.11

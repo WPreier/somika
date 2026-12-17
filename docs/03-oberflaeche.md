@@ -57,4 +57,4 @@ Weitere Regeln:
 * **Schrittweite der Regler** aus `GetRange` (Schritt, Standard); Bild-auf/ab = 10 Schritte; Doppelklick auf den Regler = Standardwert.
 * **Bedienung ohne Maus:** Tab-Reihenfolge spaltenweise, Zugriffstasten (Alt+A Ausgabe, Alt+E Eingabe, Alt+K Kamera), alle Felder mit Namen für UI Automation.
 * **Hochkontrast und Dunkelmodus:** Farben nur aus `GetSysColor`/`UISettings`, Titelleiste dunkel per `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`.
-* **Fenstergröße** und Aufteilung werden in `somika.ini` gemerkt; Layout wird nur bei `WM_SIZE`/`WM_DPICHANGED` neu berechnet (ein Durchlauf, `DeferWindowPos`, kein Flackern).
+* **Fensterlage, Fenstergröße, „maximiert“ und der Monitor** werden in `somika.ini` gemerkt (ab 0.0.14, Wunsch W-25). Beim Start erscheint das Fenster auf demselben Monitor an derselben Stelle; fehlt der Monitor, mittig auf dem Hauptmonitor. Andere Skalierung: Größe wird umgerechnet. Kleinere Arbeitsfläche: Fenster wird ganz hineingeschoben, nie halb außerhalb. Das Layout wird nur bei `WM_SIZE`/`WM_DPICHANGED` neu berechnet (ein Durchlauf, `DeferWindowPos`, kein Flackern).

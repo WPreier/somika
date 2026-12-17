@@ -96,9 +96,11 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 ## M1 Gerüst und Ausgabe (0.1.0, 8 PT)
 
-**Stand 0.0.13 (17.12.2026):** erster Schritt gebaut. Ohne Angaben gestartet öffnet `somika.exe` jetzt ein Fenster mit dem Bereich **Ausgabe**: Gerät (nur aktive Geräte), Rolle mit Knopf „Als Standard“, Lautstärke mit Zahl und Stumm, Balance, Format, „In Windows öffnen“, Hinweiszeile. Eingabe und Kamera sind Platzhalter. Layout nach [03](03-oberflaeche.md) mit drei, zwei oder einer Spalte je nach Breite, Systemschrift, DPI je Monitor. Änderungen von außen (z. B. Lautstärketasten) liest das Fenster alle 0,4 s nach.
+**Stand 0.0.13 (17.12.2026):** erster Schritt gebaut. Ohne Angaben gestartet öffnet `somika.exe` jetzt ein Fenster mit dem Bereich **Ausgabe**: Gerät (nur aktive Geräte), Rolle mit Knopf „Als Standard“, Lautstärke mit Zahl und Stumm, Balance, Format, „In Windows öffnen“, Hinweiszeile. Eingabe und Kamera sind Platzhalter. Layout nach [03](03-oberflaeche.md) mit drei, zwei oder einer Spalte je nach Breite, Systemschrift, DPI je Monitor. Änderungen von außen (z. B. Lautstärketasten) liest das Fenster alle 0,4 s nach. **Test auf WOLFI-W1126 bestanden** (alle 9 Punkte, [docs/m1](m1/2026-12-17-wolfi-w1126-fenster.md)).
 
-Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), `somika.ini` für Fenstergröße (M1-2), Testton (M1-3), Benachrichtigungen von Windows statt Nachlesen (M1-4), Tooltip mit vollem Gerätenamen, Zugriffstasten, Release-Workflow (M1-6).
+**Stand 0.0.14 (17.12.2026):** `somika.ini` (M1-2, Teil): Das Fenster merkt sich Lage, Größe, „maximiert“ **und den Monitor** (Wunsch W-25) und öffnet sich beim nächsten Start wieder dort. Neue Befehle `somika einstellungen` und `somika einstellungen zuruecksetzen`.
+
+Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Testton (M1-3), Benachrichtigungen von Windows statt Nachlesen (M1-4), Tooltip mit vollem Gerätenamen, Zugriffstasten, Release-Workflow (M1-6).
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -114,10 +116,20 @@ Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), `somika.ini` für Fenster
 
 Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto: Windows-Taste + Umschalt + S).
 
+### So testest Du das Merken von Lage und Monitor (ab somika 0.0.14)
+
+1. somika 0.0.14 starten. Beim allerersten Start erscheint das Fenster mittig auf dem **Hauptmonitor**.
+2. Fenster auf einen **anderen Monitor** ziehen (gern einen mit anderer Skalierung), Größe ändern, schließen.
+3. Neu starten: Erscheint das Fenster auf **demselben Monitor**, an derselben Stelle und in derselben Größe?
+4. **Maximieren** auf diesem Monitor, schließen, neu starten: Erscheint es dort maximiert? „Verkleinern“ (mittlerer Knopf oben rechts) bringt die Größe von vorher zurück.
+5. Eingabeaufforderung oder PowerShell im Ordner der exe: `.\somika.exe einstellungen | Out-Host` zeigt, wo `somika.ini` liegt (neben der exe, sonst unter `%APPDATA%\somika`) und was darin steht.
+6. **Monitor fehlt:** Fenster auf einem Zweitmonitor schließen, diesen Monitor abstecken (oder in Einstellungen › System › Bildschirm „Nur auf 1 anzeigen“), somika starten: Das Fenster erscheint mittig auf dem Hauptmonitor, nicht unsichtbar daneben. Danach Monitor wieder anschließen.
+7. **Zurücksetzen:** Fenster schließen, `.\somika.exe einstellungen zuruecksetzen | Out-Host`, somika starten: wieder mittig auf dem Hauptmonitor.
+
 | Nr. | Aufgabe |
 |---|---|
 | M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) |
-| M1-2 | `win/system`: COM-Hilfen (RAII), `ms-settings`-Sprünge, `somika.ini` |
+| M1-2 | `win/system`: COM-Hilfen (RAII), `ms-settings`-Sprünge, `somika.ini` (**0.0.14:** `somika.ini` mit Fensterlage und Monitor) |
 | M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) |
 | M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) |
 | M1-5 | Tests: Layout-Berechnung (reine Funktionen, unter Linux und Windows testbar), INI-Leser, Wertumrechnung dB/Skalar (**0.0.13:** Layout und Prozent/Balance getestet) |

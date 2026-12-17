@@ -23,6 +23,6 @@ Entwurf, freiwillig nach Anhang II (CRA für somika nicht verpflichtend, siehe [
 
 | Datei | Inhalt | personenbezogen |
 |---|---|---|
-| `somika.ini` | Fenstergröße/-lage, gewählte Kamera (Geräte-ID), Sprache, Vorschau an/aus | nein |
+| `somika.ini` | Fenstergröße/-lage, „maximiert“, Monitor (technische Kennung des Monitors mit Hersteller- und Modellkürzel und Anzeige-Name, ab 0.0.14), später gewählte Kamera (Geräte-ID), Sprache, Vorschau an/aus | nein |
 | `%APPDATA%\somika\protokoll.txt` (nur ohne Ereignisprotokoll) | Zeit, Administrator-Aktion, Gerät, Ergebnis | nein (Geräte-IDs) |
 | Kamera-Standardwerte | gespeichert von **Windows** (Frame Server), nicht von somika | nein |

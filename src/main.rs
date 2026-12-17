@@ -13,6 +13,7 @@
 
 mod ausgabe;
 mod bericht;
+mod einstellungen;
 mod layout;
 mod steuerung;
 #[cfg(windows)]
@@ -60,6 +61,10 @@ Aufruf:
   somika ducking [stumm|80|50|nichts|standard]
       „Wenn Windows Kommunikationsaktivität erkennt“ anzeigen bzw. ändern (Vorversuch M0-5).
       standard = Wert löschen (Windows-Vorgabe: andere Töne um 80 % verringern).
+
+  somika einstellungen [zuruecksetzen]
+      Zeigt, wo somika.ini liegt und was darin steht (Fensterlage und Monitor), bzw.
+      löscht sie (Werkseinstellungen). Bitte vorher das Fenster schließen.
 
   somika version     Version anzeigen
   somika hilfe       diese Hilfe
@@ -115,6 +120,9 @@ enum Befehl {
     Ducking {
         wert: Option<Option<u32>>,
     },
+    Einstellungen {
+        zuruecksetzen: bool,
+    },
     Version,
     Hilfe,
 }
@@ -156,6 +164,12 @@ fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
             };
             Ok(Befehl::KameraStandard { nr, regler, aktion })
         }
+        ["einstellungen"] => Ok(Befehl::Einstellungen {
+            zuruecksetzen: false,
+        }),
+        ["einstellungen", "zuruecksetzen"] => Ok(Befehl::Einstellungen {
+            zuruecksetzen: true,
+        }),
         ["mono"] => Ok(Befehl::Mono { an: None }),
         ["mono", "an"] => Ok(Befehl::Mono { an: Some(true) }),
         ["mono", "aus"] => Ok(Befehl::Mono { an: Some(false) }),
@@ -186,7 +200,34 @@ fn ausfuehren(a: &[String]) -> Result<(), String> {
         Befehl::KameraStandard { nr, regler, aktion } => kamera_standard(nr, regler, aktion),
         Befehl::Mono { an } => mono(an),
         Befehl::Ducking { wert } => ducking(wert),
+        Befehl::Einstellungen { zuruecksetzen } => einstellungen_befehl(zuruecksetzen),
     }
+}
+
+/// `somika einstellungen [zuruecksetzen]` (plattformunabhängig, nur Dateien).
+fn einstellungen_befehl(zuruecksetzen: bool) -> Result<(), String> {
+    if zuruecksetzen {
+        let weg = einstellungen::zuruecksetzen();
+        if weg.is_empty() {
+            println!("Keine somika.ini vorhanden; somika ist schon auf Werkseinstellungen.");
+        }
+        for p in weg {
+            println!("Gelöscht: {}", p.display());
+        }
+        return Ok(());
+    }
+    match einstellungen::pfad() {
+        Some(p) if p.is_file() => {
+            println!("Datei: {}\n", p.display());
+            print!("{}", einstellungen::laden().text());
+        }
+        Some(p) => println!(
+            "Noch keine somika.ini. Sie entsteht beim Schließen des Fensters, bevorzugt hier:\n{}",
+            p.display()
+        ),
+        None => println!("Kein Ort für somika.ini gefunden."),
+    }
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -424,6 +465,12 @@ mod tests {
     fn befehle() {
         assert_eq!(befehl_lesen(&s(&[])), Ok(Befehl::Fenster));
         assert_eq!(befehl_lesen(&s(&["hilfe"])), Ok(Befehl::Hilfe));
+        assert_eq!(
+            befehl_lesen(&s(&["einstellungen", "zuruecksetzen"])),
+            Ok(Befehl::Einstellungen {
+                zuruecksetzen: true
+            })
+        );
         assert_eq!(
             befehl_lesen(&s(&["probe"])),
             Ok(Befehl::Probe { datei: None })
