@@ -1,6 +1,6 @@
 # 1 Analyse: Die Windows-Dialoge Sound und Kamera
 
-Stand 0.0.1 (16.12.2026). Grundlage: Windows 11 24H2/25H2 (Build 26100/26200); ältere Windows-Versionen unterstützt somika nicht (Vorgabe Hersteller, 16.12.2026), Microsoft-Dokumentation zu Core Audio, Media Foundation und Windows.Media.Devices. Alles mit **„prüfen in M0“** markierte wird im technischen Vorversuch (Meilenstein M0) auf echten Geräten bestätigt (Testgerät mit Windows Studio Effects: Copilot+ PC **WOLFI-W1226** im Netz des Herstellers), bevor es in den Plan zur Umsetzung geht.
+Stand 0.0.1 (16.12.2026). Grundlage: Windows 11 24H2/25H2 (Build 26100/26200); ältere Windows-Versionen unterstützt somika nicht (Vorgabe Hersteller, 16.12.2026), Microsoft-Dokumentation zu Core Audio, Media Foundation und Windows.Media.Devices. Alles mit **„prüfen in M0“** markierte wird im technischen Vorversuch (Meilenstein M0) auf echten Geräten bestätigt (Testgerät mit Windows Studio Effects: Copilot+ PC **WOLFI-W1126** im Netz des Herstellers), bevor es in den Plan zur Umsetzung geht.
 
 ## 1.1 Überblick: Wer spricht mit wem
 
@@ -110,13 +110,24 @@ Wichtig: Microsoft weist darauf hin, dass `IAudioEndpointVolume` die **Endpunkt-
 | Vorschau | `IMFSourceReader` mit `MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING` → RGB32 → Ausgabe per GDI `StretchDIBits` (ab M5 optional D3D11) | ja | Benutzer + Kamerafreigabe für Desktop-Apps |
 | Helligkeit, Kontrast, Sättigung, Schärfe, Gamma, Weißabgleich, Gegenlicht, Netzfrequenz (50/60 Hz) | `IAMVideoProcAmp` (`GetRange`, `Get`, `Set`, Flag Auto/Manuell) über `IMFMediaSource::QueryInterface` | ja (Microsoft empfiehlt für Neues Media Foundation; `IAMVideoProcAmp` ist dort weiter der Weg zu den KS-Eigenschaften) | Benutzer |
 | Belichtung, Fokus, Zoom, Schwenk/Neigung | `IAMCameraControl` (gleiches Muster) | ja | Benutzer |
-| **Standard für alle Apps speichern** (wie Windows) | `MFCreateCameraConfigurationManager` → `IMFCameraConfigurationManager::LoadDefaults` → `IMFCameraControlDefaultsCollection::GetOrAddControl` / `GetOrAddExtendedControl` → `SaveDefaults` (Frame Server wendet sie bei jeder App an) | ja, ab Windows 11 22H2 (SDK 22621) | Benutzer (prüfen in M0) |
+| **Standard für alle Apps speichern** (wie Windows) | `CoCreateInstance(CLSID_CameraConfigurationManager)` → `IMFCameraConfigurationManager::LoadDefaults` (mit dem `IMFActivate` der Kamera) → `IMFCameraControlDefaultsCollection::GetOrAddControl` / `GetOrAddExtendedControl` → `SaveDefaults` (Frame Server wendet sie bei jeder App an) | ja, ab Windows 11 22H2 (SDK 22621) | Benutzer (prüfen in M0; 0.0.4 prüfte falsch, siehe [m0](m0/2026-12-17-wolfi-w1126.md)) |
 | Studio Effects, HDR, Drehung | `IMFExtendedCameraController::GetExtendedCameraControl` mit `KSPROPERTY_CAMERACONTROL_EXTENDED_BACKGROUNDSEGMENTATION`, `_EYEGAZECORRECTION`, `_DIGITALWINDOW` (Auto Framing), `_VIDEOHDR`; Fähigkeiten über `GetCapabilities` | ja (Windows 11) | Benutzer |
 | Kamera aktivieren/deaktivieren | SetupAPI `SetupDiSetClassInstallParamsW` + `DIF_PROPERTYCHANGE` (`DICS_ENABLE/DISABLE`) bzw. CfgMgr `CM_Disable_DevNode` | ja | **Administrator** |
 | Kamera belegt / Zugriff verweigert | `MF_E_HW_MFT_FAILED_START_STREAMING`, `E_ACCESSDENIED` beim Öffnen; Freigabe in `HKCU\…\CapabilityAccessManager\ConsentStore\webcam` (nur lesen, Hinweis an Nutzer) | teils | Benutzer |
 | Sprung in Windows | `ms-settings:camera`, `ms-settings:privacy-webcam`, `ms-settings:privacy-microphone` | ja | Benutzer |
 
 **Wichtig zum Speichern:** Ein Wert, der nur über `IAMVideoProcAmp::Set` gesetzt wird, gilt, solange die Kamera geöffnet ist oder bis eine andere App ihn überschreibt. Windows 11 speichert Helligkeit und Kontrast aus den Einstellungen dagegen **dauerhaft für alle Apps** über den Frame Server. somika macht beides: Vorschau-Wert sofort setzen, und mit der Schaltfläche **„Als Standard für alle Apps“** über `IMFCameraConfigurationManager` dauerhaft speichern (wie Windows).
+
+### Ergebnisse des Vorversuchs M0 (Stand 0.0.5)
+
+Gemessen auf **WOLFI-W1126** (Windows 11 26H2, Build 26300, x64) am 17.12.2026; Einzelheiten und Befunde W-01 bis W-14 in [m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md).
+
+* `IPolicyConfig` funktioniert auf 26H2 (Format aller aktiven Geräte gelesen).
+* Von 21 Audio-Endpunkten sind 5 aktiv; der Rest sind alte Monitore, Docks und Bluetooth-Geräte, oft mit gleichem Namen. Die Oberfläche zeigt nur aktive Geräte.
+* Lautstärkebereiche sind je Gerät sehr verschieden (−45…0 dB in 3-dB-Schritten, −96…0 dB, Webcam-Mikrofon +14…+44 dB). Regler arbeiten in Prozent wie Windows.
+* Sitzungen im Lautstärkemixer haben oft keinen Anzeigenamen; somika nimmt dann den Namen der exe.
+* USB-Kamera Logitech C920: alle ProcAmp- und CameraControl-Regler vorhanden, Netzfrequenz 1 = 50 Hz / 2 = 60 Hz (Gerätestandard 60 Hz, eingestellt 50 Hz). Erweiterte Steuerungen (Studio Effects, HDR) meldet sie nicht; das ist bei USB-Kameras ohne NPU-Anbindung erwartet.
+* Noch offen: Frame-Server-Standardwerte (Prüfung in 0.0.5 korrigiert), Windows Studio Effects auf einer Kamera mit NPU.
 
 ## 1.4 Folgen für somika
 

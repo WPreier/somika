@@ -4,14 +4,14 @@
 //! Betriebssystem: Version, DLL-Suchpfad, Registry-Werte, verfügbare Funktionen.
 
 use crate::bericht::{System, Wert};
-use windows::Win32::Foundation::{ERROR_SUCCESS, FreeLibrary};
+use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::LibraryLoader::{
-    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW, SetDefaultDllDirectories,
+    LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
 };
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
 };
-use windows::core::{HSTRING, PCWSTR, s, w};
+use windows::core::{HSTRING, PCWSTR};
 
 /// Mindest-Build: Windows 11 24H2.
 pub const MINDEST_BUILD: u32 = 26100;
@@ -93,20 +93,6 @@ pub fn build() -> Wert<u32> {
         .map_err(|_| "Build-Nummer nicht lesbar".to_string())
 }
 
-/// Prüft, ob `mfsensorgroup.dll` die Funktion `MFCreateCameraConfigurationManager` anbietet
-/// (Kamera-Standardwerte für alle Apps über den Frame Server).
-fn frame_server_standardwerte() -> Wert<bool> {
-    // SICHER: Laden nur aus System32; Freigabe unten.
-    let modul =
-        unsafe { LoadLibraryExW(w!("mfsensorgroup.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-            .map_err(|e| super::fehler(&e))?;
-    // SICHER: gültiges Modul, nullterminierter Name.
-    let da = unsafe { GetProcAddress(modul, s!("MFCreateCameraConfigurationManager")) }.is_some();
-    // SICHER: Modul stammt aus LoadLibraryExW oben und wird nicht mehr benutzt.
-    let _ = unsafe { FreeLibrary(modul) };
-    Ok(da)
-}
-
 /// Systemangaben für den Bericht.
 pub fn lesen() -> System {
     let anzeige = reg_text(HKEY_LOCAL_MACHINE, NT, "DisplayVersion");
@@ -148,7 +134,8 @@ pub fn lesen() -> System {
         ubr: reg_zahl(HKEY_LOCAL_MACHINE, NT, "UBR"),
         architektur_programm: std::env::consts::ARCH.to_string(),
         architektur_system,
-        frame_server_standardwerte: frame_server_standardwerte(),
+        // braucht Media Foundation; main.rs füllt den Wert mit kamera::konfiguration_pruefen()
+        frame_server_standardwerte: Err("nicht geprüft".into()),
         datenschutz,
         audio_registry,
     }

@@ -31,11 +31,11 @@ Ordner **somika** in Google Drive. Je Version:
 
 ## Versiegelung bei PPC-Seal (seals.ppc.at)
 
-Schritt-für-Schritt-Anleitung mit Einrichtung des Mandanten: [08-ppc-seal.md](08-ppc-seal.md). Kurzfassung:
+Schritt-für-Schritt-Anleitung mit Zugang als externer Benutzer: [08-ppc-seal.md](08-ppc-seal.md). Kurzfassung:
 
 Ziel: nachweisen, dass Plan, Dokumentation, CRA-Unterlagen und Code einer Version zu einem Zeitpunkt in genau dieser Form vorlagen (CRA Art. 13 Abs. 13: Aufbewahrung der technischen Dokumentation 10 Jahre). Es verlassen **nur SHA-256-Hashes** das Haus, nie die Dateien.
 
 1. `bash ci/siegel-liste.sh` erzeugt `siegel/somika-X.Y.Z.json`: SHA-256 jeder versionierten Datei, sortiert, ohne den Ordner `siegel/` selbst. Die Liste wird mit der Version committet. Das Skript in Schritt 2 versiegelt zusätzlich den Hash der Liste und (mit `-Bundle`) den des Git-Bundles.
-2. Mit `ci/siegeln.ps1` (PowerShell 7) die Hashes an `POST https://seals.ppc.at/v1/hashes` senden (`bezug` = `somika-X.Y.Z`), Anmeldung mit dem Mandanten von somika (HMAC, siehe ppc-sealservice `docs/api.md`). Den Schlüssel liest das Skript aus der Umgebungsvariablen `SOMIKA_SEAL_SCHLUESSEL`, nie aus einer Datei im Repository.
+2. Mit `ci/siegeln.ps1` (PowerShell 7) die Hashes an `POST https://seals.ppc.at/v1/hashes` senden (`bezug` = `somika-X.Y.Z`), Anmeldung mit einem normalen Benutzerzugang, kein eigener Mandant für somika (HMAC, siehe ppc-sealservice `docs/api.md`). Den Schlüssel liest das Skript aus der Umgebungsvariablen `SOMIKA_SEAL_SCHLUESSEL`, nie aus einer Datei im Repository.
 3. Nach dem nächsten Checkpoint (≤ 60 s) mit `ci/siegeln.ps1 -Nachweise` je Hash den Nachweis (`ppc-nachweis/1`) abholen; die Nachweise liegen unter `siegel/nachweise/X.Y.Z/` und werden im nächsten Commit mit eingecheckt.
 4. Prüfen ohne PPC: mit `seal-verify` (ppc-sealservice D2), sobald verfügbar.

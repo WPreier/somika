@@ -22,11 +22,11 @@ gantt
 
 Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md](01-windows-analyse.md) auf echten Geräten bestätigen.
 
-**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1226**) stehen aus. M0-4 (Kamera-Standardwerte speichern) und M0-5 (Monoaudio/Ducking ändern) folgen mit 0.0.4, wenn die Berichte zeigen, was die Geräte können.
+**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1126**) stehen aus. **Stand 0.0.5 (17.12.2026):** erster Lauf auf WOLFI-W1126 ausgewertet ([m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md)); Frame-Server-Prüfung korrigiert, Programmnamen im Lautstärkemixer ergänzt; zweiter Lauf mit 0.0.5 und ein Rechner mit Windows Studio Effects stehen aus. M0-4 (Kamera-Standardwerte speichern) und M0-5 (Monoaudio/Ducking ändern) folgen mit 0.0.4, wenn die Berichte zeigen, was die Geräte können.
 
-### So führst Du den Vorversuch auf einem Rechner aus (z. B. WOLFI-W1226)
+### So führst Du den Vorversuch auf einem Rechner aus (z. B. WOLFI-W1126)
 
-1. **Programm holen:** Auf GitHub im Repository `WPreier/somika` → Reiter **Actions** → oberster grüner Lauf „CI“ → unten unter **Artifacts** `somika-x86_64-pc-windows-msvc` (normale PCs) oder `somika-aarch64-pc-windows-msvc` (PCs mit Snapdragon-/ARM-Prozessor, z. B. viele Copilot+ PCs) herunterladen und entpacken. Welche Art WOLFI-W1226 hat: Einstellungen › System › Info › „Systemtyp“ („ARM-basierter Prozessor“ = ARM64).
+1. **Programm holen:** Auf GitHub im Repository `WPreier/somika` → Reiter **Actions** → oberster grüner Lauf „CI“ → unten unter **Artifacts** `somika-x86_64-pc-windows-msvc` (normale PCs) oder `somika-aarch64-pc-windows-msvc` (PCs mit Snapdragon-/ARM-Prozessor, z. B. viele Copilot+ PCs) herunterladen und entpacken. Welche Art WOLFI-W1126 hat: Einstellungen › System › Info › „Systemtyp“ („ARM-basierter Prozessor“ = ARM64).
 2. **Prüfsumme vergleichen** (optional): `Get-FileHash -Algorithm SHA256 .\somika.exe` muss mit `somika.exe.sha256` übereinstimmen.
 3. **Starten:** PowerShell im entpackten Ordner öffnen und eingeben:
    ```powershell
@@ -34,19 +34,19 @@ Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md]
    ```
    Windows zeigt ggf. „Der Computer wurde durch Windows geschützt“, weil das Programm noch nicht signiert ist ([07](07-code-signing.md)): „Weitere Informationen“ → „Trotzdem ausführen“. Die Kamera-Leuchte kann kurz aufleuchten; es wird kein Bild aufgenommen und nichts verändert.
 4. **Vorher am besten:** Headset und Kamera anschließen, und in einer zweiten App (z. B. Browser mit Musik) Ton abspielen, damit der Lautstärkemixer etwas zeigt. Für Windows Studio Effects in Einstellungen › Bluetooth & Geräte › Kameras kurz prüfen, dass sie angeboten werden.
-5. **Ergebnis:** Die Datei `probe-WOLFI-W1226.md` enthält Gerätenamen, Formate, Reglerbereiche und welche Schnittstellen vorhanden sind (keine persönlichen Daten außer dem Rechnernamen und den Gerätenamen). Bitte ins Repository unter `docs/m0/` legen (Übersicht: [m0/README.md](m0/README.md)) (oder mir in den Chat kopieren); ich werte sie aus und trage die Ergebnisse in [01](01-windows-analyse.md) ein.
+5. **Ergebnis:** Die Datei `probe-WOLFI-W1126.md` enthält Gerätenamen, Formate, Reglerbereiche und welche Schnittstellen vorhanden sind (keine persönlichen Daten außer dem Rechnernamen und den Gerätenamen). Bitte ins Repository unter `docs/m0/` legen (Übersicht: [m0/README.md](m0/README.md)) (oder mir in den Chat kopieren); ich werte sie aus und trage die Ergebnisse in [01](01-windows-analyse.md) ein.
 6. **Standardgerät setzen testen (M0-3):** Eine Geräte-ID aus dem Bericht kopieren (Zeile „ID“, z. B. `{0.0.0.00000000}.{…}`) und:
    ```powershell
    .\somika.exe standard "{0.0.0.00000000}.{…}"
    ```
    Danach in Einstellungen › System › Sound nachsehen, ob das Gerät als Ausgabe gewählt ist. Zurückstellen mit der ID des vorherigen Geräts.
 
-Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1226 mit einer Claude-Sitzung verbunden sein (Claude Desktop App auf dem Rechner, oder `claude remote-control` im Projektordner); aus der Cloud-Sitzung ist Dein Netz nicht erreichbar (Frage F-10).
+Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit einer Claude-Sitzung verbunden sein (Claude Desktop App auf dem Rechner, oder `claude remote-control` im Projektordner); aus der Cloud-Sitzung ist Dein Netz nicht erreichbar (Frage F-10).
 
 | Nr. | Aufgabe | Abnahme |
 |---|---|---|
 | M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `deny.toml`, statische C-Laufzeit, CI `windows-2025` (x64, ARM64), SBOM | CI grün, exe < 500 kB · **erledigt 0.0.3**: CI grün, `somika.exe` x64 = 281 kB |
-| M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 2 Rechnern: Windows 11 x64 ohne NPU und **WOLFI-W1226** (Copilot+ PC mit Windows Studio Effects) |
+| M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 2 Rechnern: Windows 11 x64 ohne NPU und **WOLFI-W1126** (Copilot+ PC mit Windows Studio Effects) |
 | M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
 | M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert | Wert bleibt nach Neustart |
 | M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? | dokumentiert |
@@ -90,4 +90,4 @@ Sicherheitsaudit nach [cra/03-grundlegende-anforderungen.md](../cra/03-grundlege
 | `IPolicyConfig` ändert sich in einem Windows-Update | Prüfung beim Start, sonst Funktion aus + Link zu Windows; Test in CI-Matrix mit aktuellen Windows-Images |
 | Kameratreiber liefern falsche Bereiche oder hängen | Zeitlimit 2 s je Aufruf im Vorschau-Thread, Werte auf Bereich begrenzen |
 | Virenscanner melden unsignierte portable exe | Authenticode-Signatur, Einreichung bei Microsoft Defender |
-| Windows Studio Effects nur auf NPU-Geräten testbar | Testgerät **WOLFI-W1226** (Copilot+ PC) im Netz des Herstellers; Probe dort ausführen und Ausgabe ins Repository (`docs/m0/`) |
+| Windows Studio Effects nur auf NPU-Geräten testbar | Testgerät **WOLFI-W1126** (Copilot+ PC) im Netz des Herstellers; Probe dort ausführen und Ausgabe ins Repository (`docs/m0/`) |

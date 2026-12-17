@@ -1,14 +1,14 @@
 # somika
 
-**Version 0.0.4 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
+**Version 0.0.5 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
 
 **So**und, **Mi**krofon, **Ka**mera: Ein kleines Programm, das Lautsprecher/Kopfhörer, Mikrofon und Kamera unter **Windows 11** (ab 24H2) **auf einer einzigen Seite** zeigt und die wichtigsten Einstellungen der Windows-Dialoge „Einstellungen › System › Sound“ und „Einstellungen › Bluetooth & Geräte › Kameras“ zusammenführt. Eine einzelne `somika.exe`, ohne Installation, ohne Laufzeit (.NET, VC++-Redistributable, WebView2), ohne Netzwerkzugriff.
 
 Hersteller: **Wolfgang Preier**, Penguin Power Communication (PPC), Sportplatzgasse 3, 7441 Pilgersdorf, Österreich · <https://www.ppc.at> · [preier@ppc.at](mailto:preier@ppc.at) (siehe [NOTICE](NOTICE)). Mitautor: Claude (Anthropic).
 
-## Stand 0.0.4
+## Stand 0.0.5
 
-Vorversuch **M0** begonnen: Das Prüfprogramm `somika probe` liest unter Windows 11 alle Audio-Geräte, Kameras und die verfügbaren Windows-Schnittstellen und schreibt einen Bericht; `somika standard <id>` testet das Setzen des Standardgeräts. Noch keine Oberfläche; die kommt mit **0.1.0**. Der erste automatische Lauf auf Windows (GitHub-Runner, ohne Geräte) ist erfolgreich; Ergebnisse unter [docs/m0/](docs/m0/README.md). Wie man den Vorversuch ausführt: [Implementierungsplan, Abschnitt M0](docs/04-implementierungsplan.md). Grundlagen: Analyse, Architektur, Oberfläche, CRA-Unterlagen (freiwillig, da Open Source ohne Geschäftstätigkeit), Anleitungen für Code-Signing und PPC-Seal.
+Vorversuch **M0** begonnen: Das Prüfprogramm `somika probe` liest unter Windows 11 alle Audio-Geräte, Kameras und die verfügbaren Windows-Schnittstellen und schreibt einen Bericht; `somika standard <id>` testet das Setzen des Standardgeräts. Noch keine Oberfläche; die kommt mit **0.1.0**. Läufe auf dem GitHub-Runner und auf **WOLFI-W1126** (Windows 11 26H2, echte Geräte) sind ausgewertet; Ergebnisse unter [docs/m0/](docs/m0/README.md). Wie man den Vorversuch ausführt: [Implementierungsplan, Abschnitt M0](docs/04-implementierungsplan.md). Grundlagen: Analyse, Architektur, Oberfläche, CRA-Unterlagen (freiwillig, da Open Source ohne Geschäftstätigkeit), Anleitungen für Code-Signing und PPC-Seal.
 
 **Neu hier? Zuerst lesen:** [docs/00-einfuehrung.md](docs/00-einfuehrung.md) erklärt in einfachen Worten, was somika ist, wie die Unterlagen aufgebaut sind und was die Fachbegriffe bedeuten.
 
@@ -24,7 +24,7 @@ Vorversuch **M0** begonnen: Das Prüfprogramm `somika probe` liest unter Windows
 | [docs/00-einfuehrung.md](docs/00-einfuehrung.md) | **Einführung** in einfachen Worten, Leseplan, Begriffe |
 | [docs/06-fragen-und-vorschlaege.md](docs/06-fragen-und-vorschlaege.md) | Fragen an den Hersteller, Antworten, Änderungsvorschläge |
 | [docs/07-code-signing.md](docs/07-code-signing.md) | **Code-Signing**: warum, welche Anbieter, Schritt für Schritt einrichten |
-| [docs/08-ppc-seal.md](docs/08-ppc-seal.md) | **PPC-Seal**: Mandant anlegen, versiegeln, Nachweise prüfen, Schritt für Schritt |
+| [docs/08-ppc-seal.md](docs/08-ppc-seal.md) | **PPC-Seal**: Zugang als externer Benutzer, versiegeln, Nachweise prüfen, Schritt für Schritt |
 | [docs/09-pruefprogramm.md](docs/09-pruefprogramm.md) | Prüfprogramm `somika probe` (M0): Befehle, Bericht lesen, Aufbau des Codes |
 | [cra/README.md](cra/README.md) | **CRA-Dokumentation** (Verordnung (EU) 2024/2847), **freiwillig** geführt, da Open Source ohne Geschäftstätigkeit: Einstufung, Risikobewertung, Anhang I, Schwachstellenbehandlung, Anhang II, Anhang VII, SBOM, Support-Zeitraum 5 Jahre; Konformitätserklärung nur als Vorlage |
 | [CHANGELOG.md](CHANGELOG.md) | alle Änderungen mit Wer, Was, Wann |

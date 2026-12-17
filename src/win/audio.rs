@@ -8,7 +8,7 @@ use super::com::text_uebernehmen;
 use super::{fehler, wert};
 use crate::bericht::{AudioGeraet, DbBereich, Format, Richtung, Sitzung, Wert};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
-use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Foundation::{CloseHandle, PROPERTYKEY};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
     AudioSessionStateActive, AudioSessionStateExpired, AudioSessionStateInactive, DEVICE_STATE,
@@ -21,8 +21,11 @@ use windows::Win32::System::Com::StructuredStorage::{
     PROPVARIANT, PropVariantToStringAlloc, PropVariantToUInt32,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ};
+use windows::Win32::System::Threading::{
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
 use windows::Win32::System::Variant::VT_BLOB;
-use windows::core::{GUID, Interface, Result};
+use windows::core::{GUID, Interface, PWSTR, Result};
 
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
 const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
@@ -133,6 +136,29 @@ fn systemeffekte_aus(geraet: &IMMDevice) -> Result<bool> {
     Ok(unsafe { PropVariantToUInt32(&pv) }.unwrap_or(0) == 1)
 }
 
+/// Dateiname der exe eines Prozesses (z. B. `msedge.exe`), wie ihn der Lautstärkemixer zeigt.
+/// Nur Leserechte (`PROCESS_QUERY_LIMITED_INFORMATION`).
+fn prozessname(pid: u32) -> Option<String> {
+    // SICHER: Aufruf ohne Zeiger; Handle wird unten geschlossen.
+    let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+    let mut puffer = [0u16; 1024];
+    let mut laenge = puffer.len() as u32;
+    // SICHER: Puffer und Länge passen zusammen.
+    let ok = unsafe {
+        QueryFullProcessImageNameW(
+            h,
+            PROCESS_NAME_WIN32,
+            PWSTR(puffer.as_mut_ptr()),
+            &mut laenge,
+        )
+    };
+    // SICHER: Handle stammt von OpenProcess und wird nicht mehr benutzt.
+    let _ = unsafe { CloseHandle(h) };
+    ok.ok()?;
+    let pfad = String::from_utf16_lossy(&puffer[..(laenge as usize).min(puffer.len())]);
+    pfad.rsplit('\\').next().map(str::to_string)
+}
+
 fn sitzungen(geraet: &IMMDevice) -> Result<Vec<Sitzung>> {
     // SICHER: Activate liefert ein gültiges IAudioSessionManager2.
     let mgr: IAudioSessionManager2 = unsafe { geraet.Activate(CLSCTX_ALL, None)? };
@@ -153,7 +179,10 @@ fn sitzungen(geraet: &IMMDevice) -> Result<Vec<Sitzung>> {
         } else if prozess == 0 {
             "Systemsounds".to_string()
         } else {
-            format!("Prozess {prozess}")
+            match prozessname(prozess) {
+                Some(n) => format!("{n} (Prozess {prozess})"),
+                None => format!("Prozess {prozess}"),
+            }
         };
         let zustand = match unsafe { s2.GetState() } {
             Ok(z) if z == AudioSessionStateActive => "aktiv",

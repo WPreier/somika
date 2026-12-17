@@ -108,6 +108,8 @@ pub struct Kamera {
     pub procamp: Wert<Vec<Regler>>,
     pub camctrl: Wert<Vec<Regler>>,
     pub erweitert: Wert<Vec<Erweitert>>,
+    /// Anzahl gespeicherter Frame-Server-Standardwerte (`LoadDefaults`).
+    pub standardwerte: Wert<u32>,
 }
 
 /// Gesamter Bericht.
@@ -247,7 +249,7 @@ impl Bericht {
         );
         let _ = writeln!(
             m,
-            "| Frame-Server-Standardwerte (`MFCreateCameraConfigurationManager`) | {} |",
+            "| Frame-Server-Standardwerte (`IMFCameraConfigurationManager`) | {} |",
             w(&s.frame_server_standardwerte, |b| if *b {
                 "vorhanden".into()
             } else {
@@ -449,6 +451,11 @@ fn kamera_md(m: &mut String, k: &Kamera) {
     }
     regler_md(m, "Bildregler (`IAMVideoProcAmp`)", &k.procamp);
     regler_md(m, "Kamerasteuerung (`IAMCameraControl`)", &k.camctrl);
+    let _ = writeln!(
+        m,
+        "Gespeicherte Standardwerte (Frame Server): {}\n",
+        w(&k.standardwerte, |n| n.to_string())
+    );
     let _ = writeln!(
         m,
         "Erweiterte Steuerungen (`IMFExtendedCameraController`):\n"

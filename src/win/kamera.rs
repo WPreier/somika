@@ -25,13 +25,14 @@ use windows::Win32::Media::KernelStreaming::{
     KSPROPERTY_CAMERACONTROL_EXTENDED_PROPERTY, KSPROPERTY_CAMERACONTROL_EXTENDED_VIDEOHDR,
 };
 use windows::Win32::Media::MediaFoundation::{
-    IMFActivate, IMFAttributes, IMFExtendedCameraController, IMFGetService, IMFMediaSource,
+    CLSID_CameraConfigurationManager, IMFActivate, IMFAttributes, IMFCameraConfigurationManager,
+    IMFExtendedCameraController, IMFGetService, IMFMediaSource,
     MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MFCreateAttributes,
     MFEnumDeviceSources,
 };
-use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::core::{GUID, Interface, PWSTR, Result};
 
 /// Gilt für das ganze Gerät statt für einen einzelnen Datenstrom (`KSCAMERA_EXTENDEDPROP_FILTERSCOPE`).
@@ -181,6 +182,37 @@ fn erweitert(quelle: &IMFMediaSource) -> Result<Vec<Erweitert>> {
         .collect())
 }
 
+/// Erzeugt den Konfigurationsmanager des Frame Servers (Kamera-Standardwerte für alle Apps).
+/// Braucht gestartetes Media Foundation. Der Aufrufer muss `Shutdown` aufrufen.
+fn konfiguration() -> Result<IMFCameraConfigurationManager> {
+    // SICHER: Aufruf mit Konstante, Ergebnis ist ein gültiges Interface.
+    unsafe {
+        CoCreateInstance(
+            &CLSID_CameraConfigurationManager,
+            None,
+            CLSCTX_INPROC_SERVER,
+        )
+    }
+}
+
+/// Prüft, ob der Frame Server Kamera-Standardwerte anbietet (`IMFCameraConfigurationManager`).
+pub fn konfiguration_pruefen() -> Result<bool> {
+    let k = konfiguration()?;
+    // SICHER: Objekt wird danach nicht mehr benutzt.
+    unsafe { k.Shutdown() };
+    Ok(true)
+}
+
+/// Liest, wie viele Standardwerte für diese Kamera gespeichert sind. Ändert nichts.
+fn standardwerte(a: &IMFActivate) -> Result<u32> {
+    let k = konfiguration()?;
+    // SICHER: das IMFActivate der Kamera dient als Attributspeicher; Aufruf ohne Zeiger.
+    let ergebnis = unsafe { k.LoadDefaults(a) }.map(|liste| unsafe { liste.GetControlCount() });
+    // SICHER: Objekt wird danach nicht mehr benutzt.
+    unsafe { k.Shutdown() };
+    ergebnis
+}
+
 fn kamera(a: &IMFActivate) -> Kamera {
     let name = text_attribut(a, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME)
         .unwrap_or_else(|e| format!("(Name: {})", fehler(&e)));
@@ -197,6 +229,7 @@ fn kamera(a: &IMFActivate) -> Kamera {
             procamp: Err("nicht geöffnet".into()),
             camctrl: Err("nicht geöffnet".into()),
             erweitert: Err("nicht geöffnet".into()),
+            standardwerte: Err("nicht geöffnet".into()),
         },
         Ok(quelle) => {
             let k = Kamera {
@@ -206,6 +239,7 @@ fn kamera(a: &IMFActivate) -> Kamera {
                 procamp: wert(procamp(&quelle)),
                 camctrl: wert(camctrl(&quelle)),
                 erweitert: wert(erweitert(&quelle)),
+                standardwerte: wert(standardwerte(a)),
             };
             // SICHER: Quelle wird danach nicht mehr benutzt.
             let _ = unsafe { quelle.Shutdown() };

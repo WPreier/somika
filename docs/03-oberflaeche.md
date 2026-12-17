@@ -50,6 +50,9 @@ Breites Fenster (≥ 960 DIP): drei Spalten **Ausgabe | Eingabe | Kamera**. Schm
 Weitere Regeln:
 
 * **Nur sinnvolle Felder:** Regler, die die Kamera nicht unterstützt (`GetRange` schlägt fehl), werden nicht angezeigt statt ausgegraut; „Weitere Regler“ klappt die selteneren (Belichtung, Fokus, Zoom, Schärfe, Sättigung, Gamma, Weißabgleich, Gegenlicht, Netzfrequenz) auf.
+* **Welche Audiogeräte erscheinen (Befund M0 W-05):** nur **aktive** Endpunkte. Gekoppelte, aber nicht verbundene Bluetooth-Geräte („nicht angeschlossen“) stehen eingeklappt unter „Gekoppelt, nicht verbunden“; Einträge „nicht vorhanden“ (alte Monitore, Docks) nie. Gleiche Namen werden mit dem Gerätetyp oder der Nummer von Windows unterschieden („2- …“ bleibt sichtbar).
+* **Kamera-Regler nach Art (Befunde W-10 bis W-12):** Bereich 0–1 (Gegenlicht) = **Schalter**; Netzfrequenz = **Auswahl 50 Hz / 60 Hz** (UVC: 1 = 50 Hz, 2 = 60 Hz), wird von „Auf Standard zurücksetzen“ ausgenommen, weil der Gerätestandard oft 60 Hz ist und in Europa Flimmern bringt; Weißabgleich mit Einheit **K**; Belichtung als Zeit (Wert −6 = 1/64 s); Schwenken/Neigen nur aktiv, wenn Zoom über dem Minimum steht.
+* **Lautstärkemixer (W-07):** App-Name aus dem Anzeigenamen der Sitzung, sonst aus dem Namen der exe (ohne „.exe“), sonst „Prozess N“.
 * **Schrittweite der Regler** aus `GetRange` (Schritt, Standard); Bild-auf/ab = 10 Schritte; Doppelklick auf den Regler = Standardwert.
 * **Bedienung ohne Maus:** Tab-Reihenfolge spaltenweise, Zugriffstasten (Alt+A Ausgabe, Alt+E Eingabe, Alt+K Kamera), alle Felder mit Namen für UI Automation.
 * **Hochkontrast und Dunkelmodus:** Farben nur aus `GetSysColor`/`UISettings`, Titelleiste dunkel per `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`.

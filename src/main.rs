@@ -109,16 +109,21 @@ fn vorbereiten() -> Result<win::com::Com, String> {
 fn probe(datei: Option<&str>) -> Result<(), String> {
     let _com = vorbereiten()?;
     let policy = win::policy_config::erzeugen();
+    let mut system = win::system::lesen();
+    let kameras = match win::com::MediaFoundation::starten() {
+        Ok(_mf) => {
+            system.frame_server_standardwerte = win::wert(win::kamera::konfiguration_pruefen());
+            win::wert(win::kamera::lesen())
+        }
+        Err(e) => Err(win::fehler(&e)),
+    };
     let bericht = bericht::Bericht {
         version: VERSION.into(),
         zeit: zeit_jetzt(),
-        system: win::system::lesen(),
+        system,
         policy_config: win::wert(win::policy_config::verfuegbar()),
         audio: win::wert(win::audio::lesen(policy.as_ref().ok())),
-        kameras: match win::com::MediaFoundation::starten() {
-            Ok(_mf) => win::wert(win::kamera::lesen()),
-            Err(e) => Err(win::fehler(&e)),
-        },
+        kameras,
     };
     let md = bericht.markdown();
     match datei {

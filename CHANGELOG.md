@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.5] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Bericht von `somika probe` auf WOLFI-W1126 übergeben (Auswertung und Ablage unter `docs/m0/`); „bitte keinen Mandanten in PPC-Seal anlegen, nur PPC-Seal wie als externe Benutzer benutzen“. Was: M0-Auswertung, Korrekturen im Prüfprogramm, Doku.
+
+* **M0 auf WOLFI-W1126** ausgewertet: `docs/m0/2026-12-17-wolfi-w1126.md` (Befunde W-01 bis W-14, offene Fragen, Bericht unverändert). Ergebnisse in `docs/01`, Folgen für die Oberfläche in `docs/03` (nur aktive Audiogeräte, Netzfrequenz als 50/60 Hz, Gegenlicht als Schalter, Weißabgleich in Kelvin, App-Namen im Mixer).
+* Korrektur Prüfprogramm: Die Frame-Server-Prüfung suchte eine nicht vorhandene Funktion in `mfsensorgroup.dll` und meldete deshalb immer „fehlt“. Jetzt `CoCreateInstance(CLSID_CameraConfigurationManager)`; zusätzlich je Kamera die Anzahl gespeicherter Standardwerte (`LoadDefaults`, nur lesen).
+* Neu: Lautstärkemixer zeigt den Namen der exe, wenn eine Sitzung keinen Anzeigenamen hat (`OpenProcess` nur mit Leserechten, `QueryFullProcessImageNameW`). Neue Funktionsgruppe `Win32_System_Threading` von `windows-rs` (kein neuer Baustein).
+* Korrektur: Der Testrechner heißt **WOLFI-W1126** (bis 0.0.4 stand „WOLFI-W1226“).
+* **PPC-Seal ohne eigenen Mandanten:** `docs/08` 8.2 neu: somika nutzt PPC-Seal wie ein externer Benutzer; was auf PPC-Seal-Seite zu tun ist (Zertifikat von `seals.ppc.at` reparieren, normalen Zugang ausgeben oder vorhandenen weiterbenutzen). `docs/05`, `docs/06` (F-07 geändert), README, `ci/siegeln.ps1` (Kommentar) angepasst.
+
 ## [0.0.4] (16.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Fortsetzung M0). Was: Korrektur im Prüfbericht, erster M0-Lauf dokumentiert.
@@ -46,6 +56,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.5]: https://github.com/WPreier/somika/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/WPreier/somika/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/WPreier/somika/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/WPreier/somika/compare/v0.0.1...v0.0.2

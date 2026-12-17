@@ -2,7 +2,7 @@
 # Versiegelt die Hashes einer somika-Version bei PPC-Seal (https://seals.ppc.at, API v1)
 # und holt die Nachweise ab. PowerShell 7 oder neuer.
 #
-#   $env:SOMIKA_SEAL_CLIENT = "<Mandanten-Kennung>"        # PPC-Client (UUID)
+#   $env:SOMIKA_SEAL_CLIENT = "<Kennung des Zugangs>"      # PPC-Client (UUID)
 #   $env:SOMIKA_SEAL_SCHLUESSEL = "<64 hex>"                # HMAC-Schlüssel, nie in Dateien ablegen
 #   pwsh ci/siegeln.ps1                                     # Hashes der aktuellen VERSION einreichen
 #   pwsh ci/siegeln.ps1 -Bundle ..\somika-0.0.1.bundle      # zusätzlich den Hash des Git-Bundles

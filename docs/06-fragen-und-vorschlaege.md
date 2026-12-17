@@ -11,8 +11,8 @@ Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus fol
 | F-03 | Kontakt für Sicherheitsmeldungen | (offen) | bis auf Weiteres `preier@ppc.at` + GitHub Private Vulnerability Reporting |
 | F-04 | Support-Zeitraum 5 Jahre ab 1.0.0? | **Ja, das reicht.** | [cra/09](../cra/09-support-zeitraum.md) festgelegt |
 | F-05 | Code-Signing-Zertifikat? Let's Encrypt? InterSSL? | **Ja, bitte Anleitung.** | [07-code-signing.md](07-code-signing.md): Let's Encrypt geht nicht; Empfehlung und Schritte dort |
-| F-06 | Testgeräte Copilot+ und Windows 10? | **Kein Windows 10** (dafür wird keine Software bereitgestellt). Copilot+ PC mit Windows Studio Effects: **WOLFI-W1226** im Netz des Herstellers. | Mindestversion **Windows 11 24H2**; Probe M0 läuft auf WOLFI-W1226 (siehe [04](04-implementierungsplan.md), Abschnitt M0) |
-| F-07 | Eigener Mandant „somika“ bei PPC-Seal? | **Ja, bitte.** | Anleitung zum Anlegen in [08-ppc-seal.md](08-ppc-seal.md); anlegen kann ihn nur, wer auf dem Server `seals.ppc.at` angemeldet ist |
+| F-06 | Testgeräte Copilot+ und Windows 10? | **Kein Windows 10** (dafür wird keine Software bereitgestellt). Copilot+ PC mit Windows Studio Effects: **WOLFI-W1126** im Netz des Herstellers. | Mindestversion **Windows 11 24H2**; Probe M0 läuft auf WOLFI-W1126 (siehe [04](04-implementierungsplan.md), Abschnitt M0) |
+| F-07 | Eigener Mandant „somika“ bei PPC-Seal? | 16.12.: ja. **Geändert 17.12.2026: nein, kein eigener Mandant; PPC-Seal wird wie von einem externen Benutzer verwendet.** | Was auf PPC-Seal-Seite zu tun ist (Zertifikat reparieren, normalen Zugang ausgeben oder vorhandenen weiterbenutzen): [08-ppc-seal.md, 8.2](08-ppc-seal.md#82-einmalig-zugang-als-externer-benutzer) |
 | F-08 | Repository öffentlich machen? | (offen) | privat bis 1.0.0; für SignPath (kostenlose Signatur) wäre öffentlich nötig |
 
 ## Neue Fragen
@@ -20,7 +20,7 @@ Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus fol
 | Nr. | Frage | Vorschlag bis zur Antwort |
 |---|---|---|
 | F-09 | Welcher Code-Signing-Weg (siehe [07](07-code-signing.md))? | Empfehlung: Azure Artifact Signing als Organisation PPC, sonst Certum Open Source Code Signing |
-| F-10 | Kann WOLFI-W1226 für Claude erreichbar gemacht werden (Claude Desktop App dort, oder `claude remote-control` im Projektordner)? Sonst führst Du die Probe dort selbst aus und legst die Ausgabe ins Repository. | Du führst `somika.exe probe` aus (Anleitung in [04](04-implementierungsplan.md)) |
+| F-10 | Kann WOLFI-W1126 für Claude erreichbar gemacht werden (Claude Desktop App dort, oder `claude remote-control` im Projektordner)? Sonst führst Du die Probe dort selbst aus und legst die Ausgabe ins Repository. | Du führst `somika.exe probe` aus (Anleitung in [04](04-implementierungsplan.md)) |
 
 ## Änderungsvorschläge
 
