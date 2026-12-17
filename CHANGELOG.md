@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.17] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Bitte mach weiter“ (M1). Was: Code, Doku.
+
+* **Testton** (M1-3): Knopf „▶ Testton“ (Alt + T) neben „In Windows öffnen“. Sinus 440 Hz, 1 s, −12 dBFS, 10 ms ein- und ausgeblendet; bei Stereo erst links, dann rechts; auf dem in somika gewählten Gerät. Eigener Thread mit eigenem COM, `IAudioClient` im gemeinsamen Modus mit dem Mischformat (32 Bit Gleitkomma, 16/24/32 Bit Ganzzahl). Während er spielt, ist der Knopf gesperrt; Ergebnis in der Hinweiszeile.
+* Neu: `src/win/testton.rs`; Tonerzeugung und Umwandlung in `src/ausgabe.rs` mit 2 Tests (jetzt 27). Layout: letzte Zeile der Ausgabe mit zwei Knöpfen (Test in `src/layout.rs` erweitert).
+* Doku: `docs/04` (Stand, Testanleitung „Testton“), `docs/09`.
+
 ## [0.0.16] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Test zeigt alles ok. Bitte mach weiter“. Was: Code, Doku.
@@ -149,6 +157,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.17]: https://github.com/WPreier/somika/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/WPreier/somika/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/WPreier/somika/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/WPreier/somika/compare/v0.0.13...v0.0.14

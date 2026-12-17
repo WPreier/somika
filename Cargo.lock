@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "somika"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "windows",
  "windows-core",

@@ -104,7 +104,9 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 **Stand 0.0.16 (17.12.2026):** **Zugriffstasten** (Alt + unterstrichener Buchstabe): **G**erät, Als **S**tandard, **L**autstärke, St**u**mm, **B**alance, In **W**indows öffnen. **Tooltips** mit vollem Gerätenamen (über der Auswahlliste) und vollem Format, wenn der Text abgeschnitten ist. Gerätenamen und Meldungen mit „&“ werden richtig angezeigt.
 
-Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Testton (M1-3), Release-Workflow (M1-6).
+**Stand 0.0.17 (17.12.2026):** **Testton** (M1-3) über den Knopf „▶ Testton“ (Alt + T): Sinus 440 Hz, 1 Sekunde, leise (−12 dBFS), bei Stereo erst 0,5 s links, dann 0,5 s rechts, auf dem in somika gewählten Gerät (nicht unbedingt dem Standardgerät). Eigener Thread, gemeinsamer Modus mit dem Mischformat des Geräts.
+
+Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Release-Workflow (M1-6).
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -130,6 +132,15 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 6. **Monitor fehlt:** Fenster auf einem Zweitmonitor schließen, diesen Monitor abstecken (oder in Einstellungen › System › Bildschirm „Nur auf 1 anzeigen“), somika starten: Das Fenster erscheint mittig auf dem Hauptmonitor, nicht unsichtbar daneben. Danach Monitor wieder anschließen.
 7. **Zurücksetzen:** Fenster schließen, `.\somika.exe einstellungen zuruecksetzen | Out-Host`, somika starten: wieder mittig auf dem Hauptmonitor.
 
+### So testest Du den Testton (ab somika 0.0.17)
+
+1. somika 0.0.17 starten, Gerät **Teufel CINEBAR ONE** wählen, „▶ Testton“ klicken (oder Alt + T).
+2. Ein kurzer Ton erklingt, **erst links, dann rechts**; während er spielt, ist der Knopf grau. Danach steht in der Hinweiszeile „Testton beendet.“
+3. Ein **anderes Gerät** wählen, das nicht Standard ist (z. B. ein Monitor mit Lautsprecher oder der Urbanista-Kopfhörer): Der Ton kommt dort, nicht auf dem Standardgerät.
+4. **Balance** ganz nach links, Testton: Nur der linke Teil ist zu hören. Balance wieder in die Mitte.
+5. **Stumm** an, Testton: nichts zu hören, aber keine Fehlermeldung.
+6. Vergleich: Einstellungen › System › Sound › Gerät › „Testen“ klingt anders (Windows-Klang), die Lautstärke sollte aber ähnlich sein.
+
 ### So testest Du Zugriffstasten und Tooltips (ab somika 0.0.16)
 
 1. somika 0.0.16 starten, **Alt** drücken und halten: In „Gerät“, „Als Standard“, „Lautstärke“, „Stumm“, „Balance“ und „In Windows öffnen“ ist je ein Buchstabe unterstrichen.
@@ -151,7 +162,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 |---|---|
 | M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) (**0.0.16:** Zugriffstasten, Tooltips) |
 | M1-2 | `win/system`: COM-Hilfen (RAII), `ms-settings`-Sprünge, `somika.ini` (**0.0.14:** `somika.ini` mit Fensterlage und Monitor) |
-| M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) |
+| M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) (**0.0.17:** Testton) |
 | M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) (**0.0.15:** umgesetzt) |
 | M1-5 | Tests: Layout-Berechnung (reine Funktionen, unter Linux und Windows testbar), INI-Leser, Wertumrechnung dB/Skalar (**0.0.13:** Layout und Prozent/Balance getestet) |
 | M1-6 | SBOM, Sicherheitsbericht, Release-Workflow mit `SHA256SUMS` |

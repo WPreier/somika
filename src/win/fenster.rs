@@ -16,6 +16,7 @@ use super::audio::{self, Endpunkt, Pegel};
 use super::fehler;
 use super::melder::{self, GeraeteAnmeldung, PegelAnmeldung, WM_GERAETE, WM_PEGEL};
 use super::monitor;
+use super::testton::{self, WM_TESTTON_ENDE};
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::layout::{self, Masse, Rechteck};
@@ -58,6 +59,7 @@ const ID_GERAET: i32 = 101;
 const ID_ALS_STANDARD: i32 = 102;
 const ID_STUMM: i32 = 103;
 const ID_WINDOWS: i32 = 104;
+const ID_TESTTON: i32 = 105;
 const TAKT: usize = 1;
 /// `TBM_GETPOS` (= `WM_USER`; in windows-rs nicht einzeln angelegt)
 const TBM_GETPOS: u32 = 0x0400;
@@ -92,6 +94,7 @@ struct Steuer {
     balance: HWND,
     format_text: HWND,
     format: HWND,
+    testton: HWND,
     windows: HWND,
     eingabe: HWND,
     kamera: HWND,
@@ -99,7 +102,7 @@ struct Steuer {
 }
 
 impl Steuer {
-    fn alle(&self) -> [HWND; 18] {
+    fn alle(&self) -> [HWND; 19] {
         [
             self.titel,
             self.geraet_text,
@@ -115,6 +118,7 @@ impl Steuer {
             self.balance,
             self.format_text,
             self.format,
+            self.testton,
             self.windows,
             self.eingabe,
             self.kamera,
@@ -137,6 +141,8 @@ struct Zustand {
     /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
     geraete_melder: Option<GeraeteAnmeldung>,
     pegel_melder: Option<PegelAnmeldung>,
+    /// Testton spielt gerade (Knopf gesperrt)
+    testton_laeuft: bool,
     /// Tooltip-Fenster (voller Gerätename, volles Format)
     tipp: Option<HWND>,
     /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
@@ -305,6 +311,7 @@ impl Zustand {
         setzen(s.balance, f.balance, 0);
         setzen(s.format_text, f.format_text, 0);
         setzen(s.format, f.format, 0);
+        setzen(s.testton, f.testton, 0);
         setzen(s.windows, f.windows, 0);
         let titelzeile =
             |r: Rechteck| Rechteck::neu(r.x, r.y, r.b, (2 * m.zeile).min(r.h.max(m.zeile)));
@@ -436,6 +443,10 @@ impl Zustand {
         }
         self.rolle_anzeigen();
         self.anzeigen();
+        aktiv_setzen(
+            self.s.testton,
+            self.aktuell.is_some() && !self.testton_laeuft,
+        );
     }
 
     fn eintrag(&self) -> Option<&audio::Eintrag> {
@@ -523,6 +534,16 @@ impl Zustand {
                     self.hinweis(&format!("Stumm: {}", fehler(&x)));
                 }
                 self.anzeigen();
+            }
+            (ID_TESTTON, _) => {
+                let Some((id, _)) = &self.aktuell else { return };
+                if self.testton_laeuft {
+                    return;
+                }
+                self.testton_laeuft = true;
+                aktiv_setzen(self.s.testton, false);
+                self.hinweis("Testton: 440 Hz, erst links, dann rechts …");
+                testton::starten(id.clone(), self.hwnd);
             }
             (ID_WINDOWS, _) => {
                 // SICHER: feste, nullterminierte Zeichenketten; öffnet die Windows-Einstellungen.
@@ -710,6 +731,22 @@ unsafe extern "system" fn fensterfunktion(
             }
             return LRESULT(0);
         }
+        WM_TESTTON_ENDE => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.testton_laeuft = false;
+                let an = z.aktuell.is_some();
+                aktiv_setzen(z.s.testton, an);
+                if wparam.0 == 0 {
+                    z.hinweis("Testton beendet.");
+                } else {
+                    z.hinweis(&format!(
+                        "Testton nicht möglich: {}",
+                        testton::letzter_fehler()
+                    ));
+                }
+            }
+            return LRESULT(0);
+        }
         WM_TIMER => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 z.takt();
@@ -894,6 +931,14 @@ pub fn starten(version: &str) -> Result<(), String> {
         balance: kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_AUTOTICKS | TBS_BOTH, 0).map_err(e)?,
         format_text: kind(hwnd, statik, "Format", st, 0).map_err(e)?,
         format: kind(hwnd, statik, "", wert | SS_NOTIFY, 0).map_err(e)?,
+        testton: kind(
+            hwnd,
+            knopf,
+            "▶ &Testton",
+            t | BS_PUSHBUTTON as u32,
+            ID_TESTTON,
+        )
+        .map_err(e)?,
         windows: kind(
             hwnd,
             knopf,
@@ -935,6 +980,7 @@ pub fn starten(version: &str) -> Result<(), String> {
             .and_then(|a| GeraeteAnmeldung::neu(a, hwnd))
             .ok(),
         pegel_melder: None,
+        testton_laeuft: false,
         tipp: tooltip(hwnd, &[s_geraet, s_format]),
         normal: Cell::new(RECT {
             left: px,

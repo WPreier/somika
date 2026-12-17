@@ -56,10 +56,11 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 |---|---|
 | `src/main.rs` | Start (Fenster oder Kommandozeile), Prüfung der Windows-Version, Ablauf, Zeitangabe |
 | `src/einstellungen.rs` | `somika.ini`: Leser und Schreiber, Fensterlage merken und wieder platzieren (Monitor wiederfinden, umrechnen, hineinschieben); unter Linux getestet |
+| `src/win/testton.rs` | Testton auf dem gewählten Gerät (eigener Thread, `IAudioClient`, gemeinsamer Modus) |
 | `src/win/melder.rs` | Benachrichtigungen von Windows (Geräte, Standardgerät, Lautstärke) an das Fenster |
 | `src/win/monitor.rs` | Monitore auflisten (Arbeitsfläche, Skalierung, Kennung) |
 | `src/layout.rs` | Layout-Berechnung in DIP nach docs/03 (Spalten, Felder, Umrechnung DIP/Pixel); unter Linux getestet |
-| `src/ausgabe.rs` | Prozent und Balance für den Bereich Ausgabe; unter Linux getestet |
+| `src/ausgabe.rs` | Prozent, Balance und Testton (Sinus, Umwandlung in das Geräteformat) für den Bereich Ausgabe; unter Linux getestet |
 | `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor) |
 | `build.rs`, `res/somika.exe.manifest` | Manifest in die exe einbetten |
 | `src/steuerung.rs` | Namen und Werte der Schreibversuche (Kamera-Regler, Ducking-Stufen); ohne Windows-Code, unter Linux getestet |

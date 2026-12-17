@@ -158,12 +158,14 @@ pub struct AusgabeFelder {
     pub balance: Rechteck,
     pub format_text: Rechteck,
     pub format: Rechteck,
+    pub testton: Rechteck,
     pub windows: Rechteck,
     /// Höhe des ganzen Bereichs
     pub hoehe: i32,
 }
 
-/// Zeilen der Ausgabe: Titel, Gerät, Rolle, Lautstärke, Balance, Format, Knopf „In Windows öffnen“.
+/// Zeilen der Ausgabe: Titel, Gerät, Rolle, Lautstärke, Balance, Format, Knöpfe „Testton“ und
+/// „In Windows öffnen“.
 pub const AUSGABE_ZEILEN: i32 = 7;
 
 pub fn ausgabe_hoehe(zeile: i32) -> i32 {
@@ -183,6 +185,10 @@ pub fn ausgabe(s: Rechteck, m: &Masse) -> AusgabeFelder {
     let laut_zahl = Rechteck::neu(stumm.x - 4 - m.zahl, y(3), m.zahl, z);
     let laut = Rechteck::neu(feld_x, y(3), (laut_zahl.x - 4 - feld_x).max(0), z);
     let knopf = m.knopf.min(feld_b);
+    // letzte Zeile: [Testton] [In Windows öffnen], zusammen höchstens so breit wie der Bereich
+    let tt_b = m.knopf.min((s.b - 8) / 2).max(0);
+    let testton = Rechteck::neu(s.x, y(6), tt_b, z);
+    let win_b = m.knopf.max(160).min(s.b - tt_b - 8).max(0);
     AusgabeFelder {
         titel: Rechteck::neu(s.x, y(0), s.b, z),
         geraet_text: beschriftung(1),
@@ -198,7 +204,8 @@ pub fn ausgabe(s: Rechteck, m: &Masse) -> AusgabeFelder {
         balance: Rechteck::neu(feld_x, y(4), (laut_zahl.rechts() - feld_x).max(0), z),
         format_text: beschriftung(5),
         format: Rechteck::neu(feld_x, y(5), feld_b, z),
-        windows: Rechteck::neu(s.x, y(6), m.knopf.max(160).min(s.b), z),
+        testton,
+        windows: Rechteck::neu(testton.rechts() + 8, y(6), win_b, z),
         hoehe: ausgabe_hoehe(z),
     }
 }
@@ -299,6 +306,7 @@ mod tests {
                 f.balance,
                 f.format_text,
                 f.format,
+                f.testton,
                 f.windows,
             ] {
                 assert!(innerhalb(&r, &s), "{breite}: {r:?}");
@@ -311,6 +319,7 @@ mod tests {
             // Balance genauso breit wie Lautstärke + Zahl
             assert_eq!(f.balance.rechts(), f.laut_zahl.rechts());
             assert_eq!(f.windows.unten(), s.y + f.hoehe);
+            assert!(f.testton.rechts() < f.windows.x && f.testton.b >= 100);
         }
     }
 
