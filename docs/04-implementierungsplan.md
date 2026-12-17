@@ -100,9 +100,11 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 **Stand 0.0.14 (17.12.2026):** `somika.ini` (M1-2, Teil): Das Fenster merkt sich Lage, Größe, „maximiert“ **und den Monitor** (Wunsch W-25) und öffnet sich beim nächsten Start wieder dort. Neue Befehle `somika einstellungen` und `somika einstellungen zuruecksetzen`.
 
-**Stand 0.0.15 (17.12.2026):** Benachrichtigungen von Windows (M1-4): Windows meldet angesteckte oder abgezogene Geräte, einen Wechsel des Standardgeräts, geänderte Formate und jede Änderung von Lautstärke, Stumm und Balance sofort an somika. Das Nachlesen alle 0,4 s entfällt; ein Rückfall-Takt alle 5 s bleibt (und 0,4 s, falls Windows die Anmeldung verweigert).
+**Stand 0.0.15 (17.12.2026):** Benachrichtigungen von Windows (M1-4): Windows meldet angesteckte oder abgezogene Geräte, einen Wechsel des Standardgeräts, geänderte Formate und jede Änderung von Lautstärke, Stumm und Balance sofort an somika. Das Nachlesen alle 0,4 s entfällt; ein Rückfall-Takt alle 5 s bleibt (und 0,4 s, falls Windows die Anmeldung verweigert). **0.0.14 und 0.0.15 auf WOLFI-W1126 bestanden** ([docs/m1](m1/2026-12-17-wolfi-w1126-0.0.15.md)).
 
-Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Testton (M1-3), Tooltip mit vollem Gerätenamen, Zugriffstasten, Release-Workflow (M1-6).
+**Stand 0.0.16 (17.12.2026):** **Zugriffstasten** (Alt + unterstrichener Buchstabe): **G**erät, Als **S**tandard, **L**autstärke, St**u**mm, **B**alance, In **W**indows öffnen. **Tooltips** mit vollem Gerätenamen (über der Auswahlliste) und vollem Format, wenn der Text abgeschnitten ist. Gerätenamen und Meldungen mit „&“ werden richtig angezeigt.
+
+Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Testton (M1-3), Release-Workflow (M1-6).
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -128,6 +130,14 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 6. **Monitor fehlt:** Fenster auf einem Zweitmonitor schließen, diesen Monitor abstecken (oder in Einstellungen › System › Bildschirm „Nur auf 1 anzeigen“), somika starten: Das Fenster erscheint mittig auf dem Hauptmonitor, nicht unsichtbar daneben. Danach Monitor wieder anschließen.
 7. **Zurücksetzen:** Fenster schließen, `.\somika.exe einstellungen zuruecksetzen | Out-Host`, somika starten: wieder mittig auf dem Hauptmonitor.
 
+### So testest Du Zugriffstasten und Tooltips (ab somika 0.0.16)
+
+1. somika 0.0.16 starten, **Alt** drücken und halten: In „Gerät“, „Als Standard“, „Lautstärke“, „Stumm“, „Balance“ und „In Windows öffnen“ ist je ein Buchstabe unterstrichen.
+2. **Alt + L**, dann Pfeiltasten: Der Lautstärke-Regler hat den Fokus und bewegt sich. **Alt + B** genauso für Balance.
+3. **Alt + U** schaltet Stumm ein und aus. **Alt + G** setzt den Fokus in die Geräteliste (Alt + Pfeil nach unten klappt sie auf).
+4. **Alt + W** öffnet die Sound-Einstellungen. **Alt + S** setzt das gewählte Gerät als Standard (nur wenn es das noch nicht ist).
+5. Fenster schmal ziehen, bis der Gerätename abgeschnitten ist („…“), Maus über die Geräteliste halten: Der **Tooltip** zeigt den vollen Namen. Ebenso über dem Format.
+
 ### So testest Du die Benachrichtigungen (ab somika 0.0.15)
 
 1. somika 0.0.15 starten, daneben das Lautstärke-Symbol der Taskleiste.
@@ -139,7 +149,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 | Nr. | Aufgabe |
 |---|---|
-| M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) |
+| M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) (**0.0.16:** Zugriffstasten, Tooltips) |
 | M1-2 | `win/system`: COM-Hilfen (RAII), `ms-settings`-Sprünge, `somika.ini` (**0.0.14:** `somika.ini` mit Fensterlage und Monitor) |
 | M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) |
 | M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) (**0.0.15:** umgesetzt) |

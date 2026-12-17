@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.16] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Test zeigt alles ok. Bitte mach weiter“. Was: Code, Doku.
+
+* **Test 0.0.14 und 0.0.15 auf WOLFI-W1126 bestanden** (W-26, W-27): Bericht in `docs/m1/`.
+* **Zugriffstasten** (M1-1, Bedienbarkeit): Alt + G (Gerät), S (Als Standard), L (Lautstärke), U (Stumm), B (Balance), W (In Windows öffnen).
+* **Tooltips** mit vollem Gerätenamen und vollem Format (für abgeschnittene Texte).
+* Werte-Texte (Rolle, Format, Zahl, Hinweiszeile) zeigen „&“ als Zeichen (`SS_NOPREFIX`), damit Gerätenamen wie „Bang & Olufsen“ richtig erscheinen.
+* Doku: `docs/04` (Stand, Testanleitung „Zugriffstasten und Tooltips“), `docs/m1`.
+
 ## [0.0.15] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „weiter mit M1“. Was: Code, Doku.
@@ -139,6 +149,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.16]: https://github.com/WPreier/somika/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/WPreier/somika/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/WPreier/somika/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/WPreier/somika/compare/v0.0.12...v0.0.13

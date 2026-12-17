@@ -29,7 +29,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::{
     BST_CHECKED, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
     TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN, TBM_SETTICFREQ, TBS_AUTOTICKS,
-    TBS_BOTH, TBS_NOTICKS, TRACKBAR_CLASSW,
+    TBS_BOTH, TBS_NOTICKS, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
+    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_UPDATETIPTEXTW, TTS_ALWAYSTIP, TTS_NOPREFIX, TTTOOLINFOW,
 };
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
@@ -39,17 +40,18 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
     CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CBN_SELCHANGE, CBS_DROPDOWNLIST,
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect, GetMessageW,
-    GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IsDialogMessageW, IsIconic, IsZoomed,
-    KillTimer, LoadCursorW, MB_ICONERROR, MB_OK, MINMAXINFO, MSG, MessageBoxW, MoveWindow,
-    NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassExW, SPI_GETNONCLIENTMETRICS,
-    SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer,
-    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_APP, WM_COMMAND, WM_DESTROY, WM_DPICHANGED, WM_GETMINMAXINFO, WM_HSCROLL,
-    WM_MOVE, WM_SETFONT, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN,
-    WS_EX_CONTROLPARENT, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
+    GetMessageW, GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IsDialogMessageW, IsIconic,
+    IsZoomed, KillTimer, LoadCursorW, MB_ICONERROR, MB_OK, MINMAXINFO, MSG, MessageBoxW,
+    MoveWindow, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassExW,
+    SPI_GETNONCLIENTMETRICS, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER,
+    SendMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
+    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COMMAND, WM_DESTROY, WM_DPICHANGED,
+    WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_CHILD,
+    WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
+    WS_VISIBLE, WS_VSCROLL,
 };
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 // Kennungen der Steuerelemente
 const ID_GERAET: i32 = 101;
@@ -68,6 +70,10 @@ const LISTE_ALLE: u32 = 5;
 const WM_LAYOUT: u32 = WM_APP + 1;
 /// Statische Texte: einzeilig senkrecht mittig, „…“ am Ende (`SS_CENTERIMAGE | SS_ENDELLIPSIS`).
 const SS_ZEILE: u32 = 0x0200 | 0x4000;
+/// `SS_NOPREFIX`: „&“ wird angezeigt statt als Zugriffstaste gelesen.
+const SS_NOPREFIX: u32 = 0x0080;
+/// `SS_NOTIFY`: Text bekommt Mausnachrichten (für den Tooltip).
+const SS_NOTIFY: u32 = 0x0100;
 
 const BESCHRIFTUNGEN: [&str; 5] = ["Gerät", "Rolle", "Lautstärke", "Balance", "Format"];
 
@@ -131,6 +137,8 @@ struct Zustand {
     /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
     geraete_melder: Option<GeraeteAnmeldung>,
     pegel_melder: Option<PegelAnmeldung>,
+    /// Tooltip-Fenster (voller Gerätename, volles Format)
+    tipp: Option<HWND>,
     /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
     normal: Cell<RECT>,
     maximiert: Cell<bool>,
@@ -336,6 +344,27 @@ impl Zustand {
         }
     }
 
+    fn format_setzen(&self, t: &str) {
+        text_setzen(self.s.format, t);
+        self.tipp_setzen(self.s.format, t);
+    }
+
+    /// Tooltip-Text eines Steuerelements ändern (leer: kein Tooltip).
+    fn tipp_setzen(&self, ziel: HWND, t: &str) {
+        let Some(tipp) = self.tipp else { return };
+        let mut text: Vec<u16> = t.encode_utf16().chain([0]).collect();
+        let info = TTTOOLINFOW {
+            cbSize: core::mem::size_of::<TTTOOLINFOW>() as u32,
+            uFlags: TTF_IDISHWND,
+            hwnd: self.hwnd,
+            uId: ziel.0 as usize,
+            lpszText: PWSTR(text.as_mut_ptr()),
+            ..Default::default()
+        };
+        // Der Tooltip kopiert den Text; `text` muss nur während des Aufrufs leben.
+        senden(tipp, TTM_UPDATETIPTEXTW, 0, &info as *const _ as isize);
+    }
+
     fn hinweis(&self, t: &str) {
         text_setzen(self.s.hinweis, t);
     }
@@ -390,7 +419,8 @@ impl Zustand {
         }
         match Endpunkt::oeffnen(&g.id) {
             Ok(e) => {
-                text_setzen(self.s.format, &e.format_text());
+                self.format_setzen(&e.format_text());
+                self.tipp_setzen(self.s.geraet, &g.name);
                 self.pegel_melder = None;
                 if self.geraete_melder.is_some() {
                     self.pegel_melder = PegelAnmeldung::neu(e.lautstaerke(), self.hwnd).ok();
@@ -538,7 +568,8 @@ impl Zustand {
         self.liste_laden();
         self.rolle_anzeigen();
         if let Some((_, e)) = &self.aktuell {
-            text_setzen(self.s.format, &e.format_text());
+            let t = e.format_text();
+            self.format_setzen(&t);
         }
         self.anzeigen();
     }
@@ -699,6 +730,44 @@ unsafe extern "system" fn fensterfunktion(
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
+/// Tooltip-Fenster anlegen und die Steuerelemente anmelden (Text kommt mit `tipp_setzen`).
+fn tooltip(eltern: HWND, ziele: &[HWND]) -> Option<HWND> {
+    // SICHER: Systemklasse, Elternfenster gültig.
+    let tipp = unsafe {
+        CreateWindowExW(
+            WS_EX_TOPMOST,
+            TOOLTIPS_CLASSW,
+            PCWSTR::null(),
+            WINDOW_STYLE(WS_POPUP.0 | TTS_ALWAYSTIP | TTS_NOPREFIX),
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            Some(eltern),
+            None,
+            None,
+            None,
+        )
+    }
+    .ok()?;
+    // SICHER: Aufruf ohne Zeiger.
+    let dpi = unsafe { GetDpiForWindow(eltern) }.max(96);
+    senden(tipp, TTM_SETMAXTIPWIDTH, 0, layout::px(480, dpi) as isize);
+    let mut leer = [0u16];
+    for &ziel in ziele {
+        let info = TTTOOLINFOW {
+            cbSize: core::mem::size_of::<TTTOOLINFOW>() as u32,
+            uFlags: TTF_IDISHWND | TTF_SUBCLASS,
+            hwnd: eltern,
+            uId: ziel.0 as usize,
+            lpszText: PWSTR(leer.as_mut_ptr()),
+            ..Default::default()
+        };
+        senden(tipp, TTM_ADDTOOLW, 0, &info as *const _ as isize);
+    }
+    Some(tipp)
+}
+
 /// Fensterlage mit Monitor in somika.ini schreiben. Fehler werden übergangen: Das Fenster ist
 /// schon zu, und ohne Datei startet somika beim nächsten Mal einfach mittig.
 fn lage_speichern(normal: RECT, maximiert: bool, mut ini: einstellungen::Ini) {
@@ -792,11 +861,13 @@ pub fn starten(version: &str) -> Result<(), String> {
 
     let t = WS_TABSTOP.0;
     let st = SS_ZEILE;
+    // Werte (Gerätenamen, Meldungen): „&“ ist ein Zeichen, kein Zugriffstasten-Zeichen
+    let wert = SS_ZEILE | SS_NOPREFIX;
     let statik = w!("STATIC");
     let knopf = w!("BUTTON");
     let s = Steuer {
         titel: kind(hwnd, statik, "AUSGABE", st, 0).map_err(e)?,
-        geraet_text: kind(hwnd, statik, "Gerät", st, 0).map_err(e)?,
+        geraet_text: kind(hwnd, statik, "&Gerät", st, 0).map_err(e)?,
         geraet: kind(
             hwnd,
             w!("COMBOBOX"),
@@ -806,34 +877,34 @@ pub fn starten(version: &str) -> Result<(), String> {
         )
         .map_err(e)?,
         rolle_text: kind(hwnd, statik, "Rolle", st, 0).map_err(e)?,
-        rolle: kind(hwnd, statik, "", st, 0).map_err(e)?,
+        rolle: kind(hwnd, statik, "", wert, 0).map_err(e)?,
         als_standard: kind(
             hwnd,
             knopf,
-            "Als Standard",
+            "Als &Standard",
             t | BS_PUSHBUTTON as u32,
             ID_ALS_STANDARD,
         )
         .map_err(e)?,
-        laut_text: kind(hwnd, statik, "Lautstärke", st, 0).map_err(e)?,
+        laut_text: kind(hwnd, statik, "&Lautstärke", st, 0).map_err(e)?,
         laut: kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_NOTICKS, 0).map_err(e)?,
-        laut_zahl: kind(hwnd, statik, "", st | 0x0002, 0).map_err(e)?, // SS_RIGHT
-        stumm: kind(hwnd, knopf, "Stumm", t | BS_AUTOCHECKBOX as u32, ID_STUMM).map_err(e)?,
-        balance_text: kind(hwnd, statik, "Balance", st, 0).map_err(e)?,
+        laut_zahl: kind(hwnd, statik, "", wert | 0x0002, 0).map_err(e)?, // SS_RIGHT
+        stumm: kind(hwnd, knopf, "St&umm", t | BS_AUTOCHECKBOX as u32, ID_STUMM).map_err(e)?,
+        balance_text: kind(hwnd, statik, "&Balance", st, 0).map_err(e)?,
         balance: kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_AUTOTICKS | TBS_BOTH, 0).map_err(e)?,
         format_text: kind(hwnd, statik, "Format", st, 0).map_err(e)?,
-        format: kind(hwnd, statik, "", st, 0).map_err(e)?,
+        format: kind(hwnd, statik, "", wert | SS_NOTIFY, 0).map_err(e)?,
         windows: kind(
             hwnd,
             knopf,
-            "In Windows öffnen",
+            "In &Windows öffnen",
             t | BS_PUSHBUTTON as u32,
             ID_WINDOWS,
         )
         .map_err(e)?,
         eingabe: kind(hwnd, statik, "EINGABE\r\nfolgt mit 0.2.0", 0, 0).map_err(e)?,
         kamera: kind(hwnd, statik, "KAMERA\r\nfolgt mit 0.3.0", 0, 0).map_err(e)?,
-        hinweis: kind(hwnd, statik, "", st, 0).map_err(e)?,
+        hinweis: kind(hwnd, statik, "", wert, 0).map_err(e)?,
     };
     senden(s.laut, TBM_SETRANGEMIN, 0, 0);
     senden(s.laut, TBM_SETRANGEMAX, 1, 100);
@@ -843,6 +914,7 @@ pub fn starten(version: &str) -> Result<(), String> {
     senden(s.balance, TBM_SETPAGESIZE, 0, 10);
     senden(s.balance, TBM_SETTICFREQ, 100, 0);
 
+    let (s_geraet, s_format) = (s.geraet, s.format);
     let mut z = Zustand {
         hwnd,
         dpi,
@@ -863,6 +935,7 @@ pub fn starten(version: &str) -> Result<(), String> {
             .and_then(|a| GeraeteAnmeldung::neu(a, hwnd))
             .ok(),
         pegel_melder: None,
+        tipp: tooltip(hwnd, &[s_geraet, s_format]),
         normal: Cell::new(RECT {
             left: px,
             top: py,

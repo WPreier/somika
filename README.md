@@ -1,14 +1,14 @@
 # somika
 
-**Version 0.0.15 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
+**Version 0.0.16 · portable Windows-App · Apache-2.0 (Code und Dokumentation)**
 
 **So**und, **Mi**krofon, **Ka**mera: Ein kleines Programm, das Lautsprecher/Kopfhörer, Mikrofon und Kamera unter **Windows 11** (ab 24H2) **auf einer einzigen Seite** zeigt und die wichtigsten Einstellungen der Windows-Dialoge „Einstellungen › System › Sound“ und „Einstellungen › Bluetooth & Geräte › Kameras“ zusammenführt. Eine einzelne `somika.exe`, ohne Installation, ohne Laufzeit (.NET, VC++-Redistributable, WebView2), ohne Netzwerkzugriff.
 
 Hersteller: **Wolfgang Preier**, Penguin Power Communication (PPC), Sportplatzgasse 3, 7441 Pilgersdorf, Österreich · <https://www.ppc.at> · [preier@ppc.at](mailto:preier@ppc.at) (siehe [NOTICE](NOTICE)). Mitautor: Claude (Anthropic).
 
-## Stand 0.0.15
+## Stand 0.0.16
 
-Vorversuch **M0** abgeschlossen (17.12.2026): Das Prüfprogramm `somika probe` liest unter Windows 11 alle Audio-Geräte, Kameras und die verfügbaren Windows-Schnittstellen und schreibt einen Bericht; `somika standard <id>` testet das Setzen des Standardgeräts, `somika kamera-standard`, `somika mono` und `somika ducking` die Schreibversuche M0-4 und M0-5. **M1 begonnen:** `somika.exe` ohne Angaben öffnet jetzt ein Fenster mit dem Bereich Ausgabe (auf WOLFI-W1126 bestanden, [docs/m1](docs/m1/README.md)) merkt sich Lage, Größe und Monitor in `somika.ini` und folgt Änderungen in Windows sofort (Testanleitung in [docs/04](docs/04-implementierungsplan.md)); Eingabe und Kamera folgen. Läufe auf dem GitHub-Runner und auf **WOLFI-W1126** (Windows 11 26H2, echte Geräte) sind ausgewertet; Ergebnisse unter [docs/m0/](docs/m0/README.md). Wie man den Vorversuch ausführt: [Implementierungsplan, Abschnitt M0](docs/04-implementierungsplan.md). Grundlagen: Analyse, Architektur, Oberfläche, CRA-Unterlagen (freiwillig, da Open Source ohne Geschäftstätigkeit), Anleitungen für Code-Signing und PPC-Seal.
+Vorversuch **M0** abgeschlossen (17.12.2026): Das Prüfprogramm `somika probe` liest unter Windows 11 alle Audio-Geräte, Kameras und die verfügbaren Windows-Schnittstellen und schreibt einen Bericht; `somika standard <id>` testet das Setzen des Standardgeräts, `somika kamera-standard`, `somika mono` und `somika ducking` die Schreibversuche M0-4 und M0-5. **M1 begonnen:** `somika.exe` ohne Angaben öffnet jetzt ein Fenster mit dem Bereich Ausgabe (auf WOLFI-W1126 bestanden bis 0.0.15, [docs/m1](docs/m1/README.md)) merkt sich Lage, Größe und Monitor in `somika.ini` folgt Änderungen in Windows sofort und ist mit der Tastatur bedienbar (Testanleitung in [docs/04](docs/04-implementierungsplan.md)); Eingabe und Kamera folgen. Läufe auf dem GitHub-Runner und auf **WOLFI-W1126** (Windows 11 26H2, echte Geräte) sind ausgewertet; Ergebnisse unter [docs/m0/](docs/m0/README.md). Wie man den Vorversuch ausführt: [Implementierungsplan, Abschnitt M0](docs/04-implementierungsplan.md). Grundlagen: Analyse, Architektur, Oberfläche, CRA-Unterlagen (freiwillig, da Open Source ohne Geschäftstätigkeit), Anleitungen für Code-Signing und PPC-Seal.
 
 **Neu hier? Zuerst lesen:** [docs/00-einfuehrung.md](docs/00-einfuehrung.md) erklärt in einfachen Worten, was somika ist, wie die Unterlagen aufgebaut sind und was die Fachbegriffe bedeuten.
 
