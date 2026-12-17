@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.0.17 (17.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.0.18 (17.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -44,8 +44,9 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.0.13 | **M1 begonnen:** erstes Fenster mit dem Bereich Ausgabe | fertig (17.12.2026), auf WOLFI-W1126 bestanden |
 | 0.0.14 | `somika.ini`: Fenster merkt sich Lage, Größe und Monitor | fertig (17.12.2026), auf WOLFI-W1126 bestanden |
 | 0.0.15 | Benachrichtigungen von Windows statt Nachlesen | fertig (17.12.2026), auf WOLFI-W1126 bestanden |
-| 0.0.16 | Zugriffstasten und Tooltips | fertig (17.12.2026), Test auf WOLFI-W1126 ausstehend |
-| 0.0.17 | Testton | fertig (17.12.2026), Test auf WOLFI-W1126 ausstehend |
+| 0.0.16 | Zugriffstasten und Tooltips | fertig (17.12.2026), auf WOLFI-W1126 bestanden |
+| 0.0.17 | Testton | fertig (17.12.2026), auf WOLFI-W1126 bestanden |
+| 0.0.18 | Dunkelmodus und Hochkontrast | fertig (17.12.2026), Test auf WOLFI-W1126 ausstehend |
 | 0.1.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

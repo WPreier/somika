@@ -104,9 +104,11 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 **Stand 0.0.16 (17.12.2026):** **Zugriffstasten** (Alt + unterstrichener Buchstabe): **G**erät, Als **S**tandard, **L**autstärke, St**u**mm, **B**alance, In **W**indows öffnen. **Tooltips** mit vollem Gerätenamen (über der Auswahlliste) und vollem Format, wenn der Text abgeschnitten ist. Gerätenamen und Meldungen mit „&“ werden richtig angezeigt.
 
-**Stand 0.0.17 (17.12.2026):** **Testton** (M1-3) über den Knopf „▶ Testton“ (Alt + T): Sinus 440 Hz, 1 Sekunde, leise (−12 dBFS), bei Stereo erst 0,5 s links, dann 0,5 s rechts, auf dem in somika gewählten Gerät (nicht unbedingt dem Standardgerät). Eigener Thread, gemeinsamer Modus mit dem Mischformat des Geräts.
+**Stand 0.0.17 (17.12.2026):** **Testton** (M1-3) über den Knopf „▶ Testton“ (Alt + T): Sinus 440 Hz, 1 Sekunde, leise (−12 dBFS), bei Stereo erst 0,5 s links, dann 0,5 s rechts, auf dem in somika gewählten Gerät (nicht unbedingt dem Standardgerät). Eigener Thread, gemeinsamer Modus mit dem Mischformat des Geräts. **0.0.16 und 0.0.17 auf WOLFI-W1126 bestanden** ([docs/m1](m1/2026-12-17-wolfi-w1126-0.0.17.md)).
 
-Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Release-Workflow (M1-6).
+**Stand 0.0.18 (17.12.2026):** **Dunkelmodus und Hochkontrast** (M1-1): somika folgt „Standard-App-Modus“ (Einstellungen › Personalisierung › Farben) und schaltet um, sobald man ihn in Windows ändert, ohne Neustart. Dunkle Titelleiste (`DWMWA_USE_IMMERSIVE_DARK_MODE`), dunkle Knöpfe, Auswahlliste und Tooltips (Windows-Themen `DarkMode_Explorer`, `DarkMode_CFD`), Texte und Hintergrund in den Farben von Windows 11 (#202020, weiß, gesperrt #9D9D9D; Kontrast geprüft). Bei **Hochkontrast** malt somika nichts selbst; alle Farben kommen von Windows.
+
+Noch offen in M1: Release-Workflow (M1-6), danach 0.1.0.
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -131,6 +133,16 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 5. Eingabeaufforderung oder PowerShell im Ordner der exe: `.\somika.exe einstellungen | Out-Host` zeigt, wo `somika.ini` liegt (neben der exe, sonst unter `%APPDATA%\somika`) und was darin steht.
 6. **Monitor fehlt:** Fenster auf einem Zweitmonitor schließen, diesen Monitor abstecken (oder in Einstellungen › System › Bildschirm „Nur auf 1 anzeigen“), somika starten: Das Fenster erscheint mittig auf dem Hauptmonitor, nicht unsichtbar daneben. Danach Monitor wieder anschließen.
 7. **Zurücksetzen:** Fenster schließen, `.\somika.exe einstellungen zuruecksetzen | Out-Host`, somika starten: wieder mittig auf dem Hauptmonitor.
+
+### So testest Du Dunkelmodus und Hochkontrast (ab somika 0.0.18)
+
+1. somika 0.0.18 starten, daneben Einstellungen › Personalisierung › Farben öffnen.
+2. „Standard-App-Modus“ auf **Dunkel**: somika wird sofort dunkel: Titelleiste, Hintergrund, Texte hell, Knöpfe und Geräteliste dunkel. Ist alles gut lesbar? Gibt es weiße Flächen oder schwarze Schrift auf dunklem Grund?
+3. Geräteliste aufklappen: dunkle Liste mit heller Schrift? Maus über einen abgeschnittenen Namen: dunkler Tooltip?
+4. „Stumm“ an und aus: Häkchen und Text gut sichtbar? Gerät ohne Lautstärkeregelung (falls vorhanden): gesperrte Felder grau, aber lesbar.
+5. Fenster neu starten (schließen, öffnen): startet gleich dunkel, ohne helles Aufblitzen?
+6. „Standard-App-Modus“ zurück auf **Hell**: somika wird sofort wieder hell, wie in 0.0.17.
+7. **Hochkontrast:** Einstellungen › Barrierefreiheit › Kontrastdesigns, z. B. „Wüste“ oder „Nachthimmel“ anwenden: somika übernimmt die Farben des Designs (gelbe/grüne Texte usw.). Danach „Keine“ wählen.
 
 ### So testest Du den Testton (ab somika 0.0.17)
 
@@ -160,7 +172,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 | Nr. | Aufgabe |
 |---|---|
-| M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) (**0.0.16:** Zugriffstasten, Tooltips) |
+| M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) (**0.0.16:** Zugriffstasten, Tooltips) (**0.0.18:** Dunkelmodus, Hochkontrast) |
 | M1-2 | `win/system`: COM-Hilfen (RAII), `ms-settings`-Sprünge, `somika.ini` (**0.0.14:** `somika.ini` mit Fensterlage und Monitor) |
 | M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) (**0.0.17:** Testton) |
 | M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) (**0.0.15:** umgesetzt) |

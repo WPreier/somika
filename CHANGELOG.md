@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.18] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Ja Test ist ok, bitte weiter machen“. Was: Code, Doku.
+
+* **Test 0.0.16 und 0.0.17 auf WOLFI-W1126 bestanden** (W-28, W-29): Bericht in `docs/m1/`.
+* **Dunkelmodus** (M1-1): folgt „Standard-App-Modus“ von Windows, umschalten ohne Neustart. Dunkle Titelleiste (`DwmSetWindowAttribute`), Knöpfe, Auswahlliste und Tooltips mit Windows-Themen, eigene Farben für Texte und Hintergrund (Windows-11-Werte, Kontrast nach WCAG getestet).
+* **Hochkontrast**: hat Vorrang; somika malt dann nichts selbst.
+* Neu: `src/farben.rs` (2 Tests, jetzt 29), `system::farbmodus`. Neue Funktionsgruppen von `windows-rs`: `Win32_Graphics_Dwm`, `Win32_UI_Accessibility`; kein neuer Baustein.
+* Doku: `docs/03` (Umsetzung, bekannte Grenze), `docs/04` (Stand, Testanleitung „Dunkelmodus und Hochkontrast“), `docs/09`.
+
 ## [0.0.17] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Bitte mach weiter“ (M1). Was: Code, Doku.
@@ -157,6 +167,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.18]: https://github.com/WPreier/somika/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/WPreier/somika/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/WPreier/somika/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/WPreier/somika/compare/v0.0.14...v0.0.15

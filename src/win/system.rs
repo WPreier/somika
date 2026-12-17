@@ -201,3 +201,32 @@ pub fn lesen() -> System {
         audio_registry,
     }
 }
+
+/// Hell, dunkel oder Hochkontrast, wie in Windows eingestellt (ab 0.0.18, `crate::farben`).
+pub fn farbmodus() -> crate::farben::Modus {
+    use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    };
+    let hell = reg_zahl(
+        HKEY_CURRENT_USER,
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "AppsUseLightTheme",
+    )
+    .ok();
+    let mut hc = HIGHCONTRASTW {
+        cbSize: core::mem::size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    // SICHER: Zeiger auf lokale Struktur mit gesetzter Größe.
+    let ok = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            hc.cbSize,
+            Some(&mut hc as *mut _ as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    }
+    .is_ok();
+    crate::farben::modus(hell, ok && hc.dwFlags.0 & HCF_HIGHCONTRASTON.0 != 0)
+}

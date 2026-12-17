@@ -19,24 +19,31 @@ use super::monitor;
 use super::testton::{self, WM_TESTTON_ENDE};
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
+use crate::farben::{self, Modus};
 use crate::layout::{self, Masse, Rechteck};
 use core::cell::{Cell, RefCell};
+use core::sync::atomic::{AtomicIsize, Ordering};
+use windows::Win32::Foundation::COLORREF;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
-    COLOR_BTNFACE, CreateFontIndirectW, DeleteObject, GetDC, GetSysColorBrush,
-    GetTextExtentPoint32W, HFONT, HGDIOBJ, ReleaseDC, SelectObject,
+    COLOR_BTNFACE, CreateFontIndirectW, CreateSolidBrush, DeleteObject, FillRect, GetDC,
+    GetSysColorBrush, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ, RDW_ALLCHILDREN,
+    RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow, ReleaseDC, SelectObject, SetBkColor,
+    SetTextColor,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::{
     BST_CHECKED, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
-    TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN, TBM_SETTICFREQ, TBS_AUTOTICKS,
-    TBS_BOTH, TBS_NOTICKS, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
-    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_UPDATETIPTEXTW, TTS_ALWAYSTIP, TTS_NOPREFIX, TTTOOLINFOW,
+    SetWindowTheme, TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN, TBM_SETTICFREQ,
+    TBS_AUTOTICKS, TBS_BOTH, TBS_NOTICKS, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
+    TTF_SUBCLASS, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_UPDATETIPTEXTW, TTS_ALWAYSTIP,
+    TTS_NOPREFIX, TTTOOLINFOW,
 };
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture, IsWindowEnabled};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
@@ -47,10 +54,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MoveWindow, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassExW,
     SPI_GETNONCLIENTMETRICS, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER,
     SendMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
-    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COMMAND, WM_DESTROY, WM_DPICHANGED,
-    WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_CHILD,
-    WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
-    WS_VISIBLE, WS_VSCROLL,
+    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CTLCOLORBTN,
+    WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND,
+    WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
+    WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN,
+    WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE,
+    WS_VSCROLL,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
@@ -141,6 +150,8 @@ struct Zustand {
     /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
     geraete_melder: Option<GeraeteAnmeldung>,
     pegel_melder: Option<PegelAnmeldung>,
+    /// Hell, dunkel oder Hochkontrast
+    modus: Modus,
     /// Testton spielt gerade (Knopf gesperrt)
     testton_laeuft: bool,
     /// Tooltip-Fenster (voller Gerätename, volles Format)
@@ -619,6 +630,80 @@ impl Drop for Zustand {
     }
 }
 
+// Dunkle Pinsel für WM_CTLCOLOR*: außerhalb des Zustands, weil Steuerelemente sich auch dann
+// neu malen, wenn der Zustand gerade ausgeliehen ist. 0 = nicht dunkel (Windows malt selbst).
+static PINSEL_HINTERGRUND: AtomicIsize = AtomicIsize::new(0);
+static PINSEL_LISTE: AtomicIsize = AtomicIsize::new(0);
+
+fn dunkler_pinsel(liste: bool) -> Option<HBRUSH> {
+    let p = if liste {
+        &PINSEL_LISTE
+    } else {
+        &PINSEL_HINTERGRUND
+    }
+    .load(Ordering::Relaxed);
+    (p != 0).then_some(HBRUSH(p as *mut core::ffi::c_void))
+}
+
+/// Hell, dunkel oder Hochkontrast anwenden (beim Start und wenn Windows umschaltet).
+fn farben_anwenden(hwnd: HWND, s: &Steuer, tipp: Option<HWND>) -> Modus {
+    let modus = super::system::farbmodus();
+    let dunkel = modus == Modus::Dunkel;
+    for (ziel, farbe) in [
+        (&PINSEL_HINTERGRUND, farben::DUNKEL_HINTERGRUND),
+        (&PINSEL_LISTE, farben::DUNKEL_LISTE),
+    ] {
+        let alt = ziel.swap(0, Ordering::Relaxed);
+        if alt != 0 {
+            // SICHER: eigener Pinsel; nach dem Austausch benutzt ihn kein Zeichnen mehr.
+            let _ = unsafe { DeleteObject(HGDIOBJ(alt as *mut core::ffi::c_void)) };
+        }
+        if dunkel {
+            // SICHER: Aufruf ohne Zeiger.
+            let p = unsafe { CreateSolidBrush(COLORREF(farbe)) };
+            ziel.store(p.0 as isize, Ordering::Relaxed);
+        }
+    }
+    let an = windows::core::BOOL::from(dunkel);
+    // SICHER: eigene Fenster; Zeiger auf lokale Werte; Themenamen sind feste Zeichenketten.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &an as *const _ as *const core::ffi::c_void,
+            core::mem::size_of::<windows::core::BOOL>() as u32,
+        );
+        let thema = |h: HWND, name: PCWSTR| {
+            let _ = if dunkel {
+                SetWindowTheme(h, name, PCWSTR::null())
+            } else {
+                SetWindowTheme(h, PCWSTR::null(), PCWSTR::null())
+            };
+        };
+        for k in [s.als_standard, s.testton, s.windows] {
+            thema(k, w!("DarkMode_Explorer"));
+        }
+        thema(s.geraet, w!("DarkMode_CFD"));
+        if let Some(t) = tipp {
+            thema(t, w!("DarkMode_Explorer"));
+        }
+        // Kontrollkästchen: mit Thema malt Windows den Text immer schwarz; ohne Thema gilt die
+        // Textfarbe aus WM_CTLCOLORSTATIC.
+        let _ = if dunkel {
+            SetWindowTheme(s.stumm, w!(""), w!(""))
+        } else {
+            SetWindowTheme(s.stumm, PCWSTR::null(), PCWSTR::null())
+        };
+        let _ = RedrawWindow(
+            Some(hwnd),
+            None,
+            None,
+            RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME,
+        );
+    }
+    modus
+}
+
 fn zustand(hwnd: HWND) -> Option<&'static RefCell<Zustand>> {
     // SICHER: GWLP_USERDATA enthält entweder 0 oder den Zeiger aus `Box::into_raw` in `starten`,
     // der bis nach dem Ende der Nachrichtenschleife gültig bleibt.
@@ -730,6 +815,47 @@ unsafe extern "system" fn fensterfunktion(
                 None => {}
             }
             return LRESULT(0);
+        }
+        WM_CTLCOLORSTATIC | WM_CTLCOLORBTN | WM_CTLCOLORLISTBOX => {
+            let liste = msg == WM_CTLCOLORLISTBOX;
+            if let Some(p) = dunkler_pinsel(liste) {
+                let hdc = HDC(wparam.0 as *mut core::ffi::c_void);
+                let ctl = HWND(lparam.0 as *mut core::ffi::c_void);
+                // SICHER: Gerätekontext und Steuerelement kommen von Windows für diese Nachricht.
+                unsafe {
+                    let text = if IsWindowEnabled(ctl).as_bool() {
+                        farben::DUNKEL_TEXT
+                    } else {
+                        farben::DUNKEL_TEXT_GESPERRT
+                    };
+                    SetTextColor(hdc, COLORREF(text));
+                    SetBkColor(
+                        hdc,
+                        COLORREF(if liste {
+                            farben::DUNKEL_LISTE
+                        } else {
+                            farben::DUNKEL_HINTERGRUND
+                        }),
+                    );
+                }
+                return LRESULT(p.0 as isize);
+            }
+        }
+        WM_ERASEBKGND => {
+            if let Some(p) = dunkler_pinsel(false) {
+                let mut rc = RECT::default();
+                // SICHER: eigenes Fenster; Gerätekontext kommt von Windows.
+                unsafe {
+                    let _ = GetClientRect(hwnd, &mut rc);
+                    FillRect(HDC(wparam.0 as *mut core::ffi::c_void), &rc, p);
+                }
+                return LRESULT(1);
+            }
+        }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.modus = farben_anwenden(hwnd, &z.s, z.tipp);
+            }
         }
         WM_TESTTON_ENDE => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
@@ -981,6 +1107,7 @@ pub fn starten(version: &str) -> Result<(), String> {
             .ok(),
         pegel_melder: None,
         testton_laeuft: false,
+        modus: Modus::Hell,
         tipp: tooltip(hwnd, &[s_geraet, s_format]),
         normal: Cell::new(RECT {
             left: px,
@@ -991,6 +1118,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         maximiert: Cell::new(false),
     };
     z.schrift_setzen();
+    z.modus = farben_anwenden(hwnd, &z.s, z.tipp);
     z.hinweis("Änderungen wirken sofort in Windows.");
     z.liste_laden();
     let takt_ms = if z.geraete_melder.is_some() {

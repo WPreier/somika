@@ -56,6 +56,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 |---|---|
 | `src/main.rs` | Start (Fenster oder Kommandozeile), Prüfung der Windows-Version, Ablauf, Zeitangabe |
 | `src/einstellungen.rs` | `somika.ini`: Leser und Schreiber, Fensterlage merken und wieder platzieren (Monitor wiederfinden, umrechnen, hineinschieben); unter Linux getestet |
+| `src/farben.rs` | hell, dunkel oder Hochkontrast; dunkle Farben mit Kontrastprüfung; unter Linux getestet |
 | `src/win/testton.rs` | Testton auf dem gewählten Gerät (eigener Thread, `IAudioClient`, gemeinsamer Modus) |
 | `src/win/melder.rs` | Benachrichtigungen von Windows (Geräte, Standardgerät, Lautstärke) an das Fenster |
 | `src/win/monitor.rs` | Monitore auflisten (Arbeitsfläche, Skalierung, Kennung) |

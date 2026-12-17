@@ -14,6 +14,7 @@
 mod ausgabe;
 mod bericht;
 mod einstellungen;
+mod farben;
 mod layout;
 mod steuerung;
 #[cfg(windows)]
