@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.9] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „M0-4 und M0-5 bauen“. Was: Code, CI, Doku.
+
+* **M0-4 `somika kamera-standard`:** zeigt Kameras mit Nummer und gespeicherte Standardwerte für alle Apps; `kamera-standard <nr> <regler> <wert>` speichert einen Regler über den Frame Server (`IMFCameraConfigurationManager`, `GetOrAddControl`, `SaveDefaults`, wie im Microsoft-Beispiel CameraSettingsExternalSettingsApp), vorher Prüfung gegen den Bereich der Kamera; `… entfernen` löscht ihn wieder. 18 Regler (Bild und Kamerasteuerung).
+* **M0-5 `somika mono [an|aus]`** und **`somika ducking [stumm|80|50|nichts|standard]`:** lesen bzw. schreiben nur `AccessibilityMonoMixState` und `UserDuckingPreference` unter `HKCU\Software\Microsoft\Multimedia\Audio`; jede Änderung zeigt vorher/nachher und den Befehl zum Zurückstellen.
+* Neu `src/steuerung.rs` (Regler-Namen, Ducking-Stufen) mit Tests; Tests für die neuen Befehle; jetzt 9 Tests.
+* CI ruft die neuen Befehle nur lesend auf (der Runner hat keine Kamera).
+* Doku: Testanleitung „So testest Du M0-4 und M0-5“ in `docs/04`, Befehle und Funktionsweise in `docs/09`, `docs/m0/README.md`.
+
 ## [0.0.8] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: zweiter Bericht von `somika probe` (0.0.5) auf WOLFI-W1126 übergeben. Was: Doku.
@@ -77,6 +87,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.9]: https://github.com/WPreier/somika/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/WPreier/somika/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/WPreier/somika/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/WPreier/somika/compare/v0.0.5...v0.0.6

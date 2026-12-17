@@ -9,7 +9,8 @@
 
 use super::com::text_uebernehmen;
 use super::{fehler, wert};
-use crate::bericht::{Erweitert, Kamera, Regler};
+use crate::bericht::{Erweitert, Kamera, Regler, Wert};
+use crate::steuerung::{self, Gruppe, KameraRegler, StandardAktion};
 use windows::Win32::Media::DirectShow::{
     CameraControl_Exposure, CameraControl_Flags_Auto, CameraControl_Focus, CameraControl_Iris,
     CameraControl_Pan, CameraControl_Roll, CameraControl_Tilt, CameraControl_Zoom,
@@ -19,16 +20,18 @@ use windows::Win32::Media::DirectShow::{
     VideoProcAmp_WhiteBalance,
 };
 use windows::Win32::Media::KernelStreaming::{
-    KSPROPERTY_CAMERACONTROL_EXTENDED_BACKGROUNDSEGMENTATION,
+    KSIDENTIFIER, KSIDENTIFIER_0_0, KSPROPERTY_CAMERACONTROL_EXTENDED_BACKGROUNDSEGMENTATION,
     KSPROPERTY_CAMERACONTROL_EXTENDED_DIGITALWINDOW,
     KSPROPERTY_CAMERACONTROL_EXTENDED_EYEGAZECORRECTION,
     KSPROPERTY_CAMERACONTROL_EXTENDED_PROPERTY, KSPROPERTY_CAMERACONTROL_EXTENDED_VIDEOHDR,
+    KSPROPERTY_TYPE_SET, KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL, KSPROPERTY_VIDEOPROCAMP_S,
+    PROPSETID_VIDCAP_CAMERACONTROL, PROPSETID_VIDCAP_VIDEOPROCAMP,
 };
 use windows::Win32::Media::MediaFoundation::{
     CLSID_CameraConfigurationManager, IMFActivate, IMFAttributes, IMFCameraConfigurationManager,
     IMFExtendedCameraController, IMFGetService, IMFMediaSource,
-    MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
-    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+    MF_CAMERA_CONTROL_CONFIGURATION_TYPE_POSTSTART, MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME,
+    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MFCreateAttributes,
     MFEnumDeviceSources,
 };
@@ -250,8 +253,9 @@ fn kamera(a: &IMFActivate) -> Kamera {
     }
 }
 
-/// Alle Videoaufnahmegeräte mit Reglerbereichen.
-pub fn lesen() -> Result<Vec<Kamera>> {
+/// Alle Videoaufnahmegeräte in der Reihenfolge von Windows (diese Reihenfolge ergibt die
+/// Kamera-Nummer von `kamera-standard`).
+fn aktivierungen() -> Result<Vec<IMFActivate>> {
     let mut attribute: Option<IMFAttributes> = None;
     // SICHER: Ausgabezeiger auf lokale Variable.
     unsafe { MFCreateAttributes(&mut attribute, 1)? };
@@ -268,18 +272,246 @@ pub fn lesen() -> Result<Vec<Kamera>> {
     let mut anzahl = 0u32;
     // SICHER: Ausgabezeiger auf lokale Variablen.
     unsafe { MFEnumDeviceSources(&attribute, &mut feld, &mut anzahl)? };
-    let mut kameras = Vec::new();
+    let mut liste = Vec::new();
     if !feld.is_null() {
         // SICHER: Windows liefert ein Feld mit `anzahl` Einträgen.
         let eintraege = unsafe { core::slice::from_raw_parts_mut(feld, anzahl as usize) };
         for e in eintraege.iter_mut() {
-            // `take` übernimmt die Referenz, Drop gibt sie frei.
+            // `take` übernimmt die Referenz, Drop gibt sie später frei.
             if let Some(a) = e.take() {
-                kameras.push(kamera(&a));
+                liste.push(a);
             }
         }
-        // SICHER: Feld stammt von Windows (CoTaskMemAlloc), Einträge sind bereits freigegeben.
+        // SICHER: Feld stammt von Windows (CoTaskMemAlloc), Einträge sind übernommen.
         unsafe { CoTaskMemFree(Some(feld as *const _)) };
     }
-    Ok(kameras)
+    Ok(liste)
+}
+
+/// Alle Videoaufnahmegeräte mit Reglerbereichen.
+pub fn lesen() -> Result<Vec<Kamera>> {
+    Ok(aktivierungen()?.iter().map(kamera).collect())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vorversuch M0-4: Standardwerte für alle Apps (Frame Server) schreiben.
+// Vorbild: Microsoft-Beispiel Windows-Camera/Samples/CameraSettingsExternalSettingsApp,
+// DefaultControlHelper.cpp (DefaultControllerVidCapVideoProcAmp).
+// ---------------------------------------------------------------------------------------------
+
+/// Größe von `KSPROPERTY_VIDEOPROCAMP_S` (gleich aufgebaut wie `KSPROPERTY_CAMERACONTROL_S`).
+const GROESSE: u32 = core::mem::size_of::<KSPROPERTY_VIDEOPROCAMP_S>() as u32;
+
+fn satz(g: Gruppe) -> GUID {
+    match g {
+        Gruppe::Bild => PROPSETID_VIDCAP_VIDEOPROCAMP,
+        Gruppe::Kamera => PROPSETID_VIDCAP_CAMERACONTROL,
+    }
+}
+
+/// Liest Satz, Kennung und Wert aus einem gesperrten Steuerungspuffer.
+///
+/// SICHER (Vorbedingung): `zeiger` zeigt auf mindestens `groesse` lesbare Bytes.
+unsafe fn eintrag_lesen(zeiger: *const core::ffi::c_void, groesse: u32) -> String {
+    if zeiger.is_null() || (groesse as usize) < core::mem::size_of::<KSIDENTIFIER>() {
+        return format!("unbekannter Eintrag ({groesse} Bytes)");
+    }
+    // SICHER: Größe oben geprüft; unaligned, weil die Ausrichtung nicht zugesichert ist.
+    let id = unsafe { core::ptr::read_unaligned(zeiger as *const KSIDENTIFIER) };
+    // SICHER: KSIDENTIFIER ist eine Union aus POD-Feldern; jede Bitfolge ist gültig.
+    let kopf = unsafe { id.Anonymous.Anonymous };
+    let gruppe = if kopf.Set == PROPSETID_VIDCAP_VIDEOPROCAMP {
+        Some(Gruppe::Bild)
+    } else if kopf.Set == PROPSETID_VIDCAP_CAMERACONTROL {
+        Some(Gruppe::Kamera)
+    } else {
+        None
+    };
+    match gruppe.and_then(|g| steuerung::regler_zu(g, kopf.Id)) {
+        Some(r) if groesse >= GROESSE => {
+            // SICHER: Größe oben geprüft.
+            let s =
+                unsafe { core::ptr::read_unaligned(zeiger as *const KSPROPERTY_VIDEOPROCAMP_S) };
+            format!("{} = {} (Regler {})", r.name, s.Value, r.schluessel)
+        }
+        _ => format!(
+            "Satz {:?}, Kennung {} (nicht von somika)",
+            kopf.Set, kopf.Id
+        ),
+    }
+}
+
+/// Gespeicherte Standardwerte aller Kameras: (Name, Liste als Text).
+pub fn standardwerte_lesen() -> Result<Vec<(String, Wert<Vec<String>>)>> {
+    let mut ergebnis = Vec::new();
+    for a in aktivierungen()? {
+        let name = text_attribut(&a, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME)
+            .unwrap_or_else(|e| format!("(Name: {})", fehler(&e)));
+        ergebnis.push((name, wert(standardwerte_texte(&a))));
+    }
+    Ok(ergebnis)
+}
+
+fn standardwerte_texte(a: &IMFActivate) -> Result<Vec<String>> {
+    let k = konfiguration()?;
+    let r = (|| {
+        // SICHER: Aufruf ohne Zeiger.
+        let liste = unsafe { k.LoadDefaults(a)? };
+        let mut texte = Vec::new();
+        // SICHER: Aufrufe ohne Zeiger; Index innerhalb der Anzahl.
+        for i in 0..unsafe { liste.GetControlCount() } {
+            let c = unsafe { liste.GetControl(i)? };
+            let (mut z, mut g) = (core::ptr::null_mut(), 0u32);
+            // SICHER: Ausgabezeiger auf lokale Variablen; Unlock folgt direkt danach.
+            unsafe { c.LockControlData(&mut z, &mut g, None, None)? };
+            // SICHER: Windows liefert `g` gültige Bytes ab `z`, solange gesperrt.
+            texte.push(unsafe { eintrag_lesen(z, g) });
+            // SICHER: zu LockControlData oben.
+            unsafe { c.UnlockControlData()? };
+        }
+        Ok(texte)
+    })();
+    // SICHER: Objekt wird danach nicht mehr benutzt.
+    unsafe { k.Shutdown() };
+    r
+}
+
+/// Bereich (Min, Max) eines Reglers direkt von der Kamera; öffnet sie dazu kurz.
+fn bereich(a: &IMFActivate, r: KameraRegler) -> Result<(i32, i32)> {
+    // SICHER: öffnet die Kamera; Shutdown folgt unten in jedem Fall.
+    let quelle = unsafe { a.ActivateObject::<IMFMediaSource>()? };
+    let (mut min, mut max, mut schritt, mut standard, mut flags) = (0, 0, 0, 0, 0);
+    let ergebnis = (|| {
+        match r.gruppe {
+            Gruppe::Bild => {
+                let p: IAMVideoProcAmp = quelle.cast()?;
+                // SICHER: Zeiger auf lokale Variablen.
+                unsafe {
+                    p.GetRange(
+                        r.id as i32,
+                        &mut min,
+                        &mut max,
+                        &mut schritt,
+                        &mut standard,
+                        &mut flags,
+                    )?
+                }
+            }
+            Gruppe::Kamera => {
+                let p: IAMCameraControl = quelle.cast()?;
+                // SICHER: Zeiger auf lokale Variablen.
+                unsafe {
+                    p.GetRange(
+                        r.id as i32,
+                        &mut min,
+                        &mut max,
+                        &mut schritt,
+                        &mut standard,
+                        &mut flags,
+                    )?
+                }
+            }
+        }
+        Ok((min, max))
+    })();
+    // SICHER: Quelle wird danach nicht mehr benutzt.
+    let _ = unsafe { quelle.Shutdown() };
+    // SICHER: gibt die von ActivateObject angelegten Objekte frei.
+    let _ = unsafe { a.ShutdownObject() };
+    ergebnis
+}
+
+/// Setzt oder entfernt einen Standardwert für alle Apps. Liefert eine Meldung für den Nutzer.
+pub fn standardwert_aendern(
+    nr: usize,
+    r: KameraRegler,
+    aktion: StandardAktion,
+) -> core::result::Result<String, String> {
+    let liste = aktivierungen().map_err(|e| fehler(&e))?;
+    let a = liste
+        .get(nr - 1)
+        .ok_or_else(|| format!("Kamera {nr} gibt es nicht ({} gefunden)", liste.len()))?;
+    let name = text_attribut(a, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME).unwrap_or_default();
+    if let StandardAktion::Setzen(w) = aktion {
+        let (min, max) = bereich(a, r)
+            .map_err(|e| format!("{} kann diese Kamera nicht ({})", r.name, fehler(&e)))?;
+        if w < min || w > max {
+            return Err(format!(
+                "{} = {w} liegt außerhalb von {min} bis {max}",
+                r.name
+            ));
+        }
+    }
+    let k = konfiguration().map_err(|e| fehler(&e))?;
+    let set = satz(r.gruppe);
+    let ergebnis = (|| -> Result<()> {
+        // SICHER: Aufruf ohne Zeiger.
+        let sammlung = unsafe { k.LoadDefaults(a)? };
+        match aktion {
+            StandardAktion::Entfernen => {
+                // SICHER: Zeiger auf lokale GUID.
+                unsafe { sammlung.RemoveControl(&set, r.id)? };
+            }
+            StandardAktion::Setzen(w) => {
+                // SICHER: Zeiger auf lokale GUID; Größen wie im Microsoft-Beispiel.
+                let c = unsafe {
+                    sammlung.GetOrAddControl(
+                        MF_CAMERA_CONTROL_CONFIGURATION_TYPE_POSTSTART,
+                        &set,
+                        r.id,
+                        GROESSE,
+                        GROESSE,
+                    )?
+                };
+                let (mut z, mut zg, mut d, mut dg) =
+                    (core::ptr::null_mut(), 0u32, core::ptr::null_mut(), 0u32);
+                // SICHER: Ausgabezeiger auf lokale Variablen; Unlock folgt in jedem Fall.
+                unsafe { c.LockControlData(&mut z, &mut zg, Some(&mut d), Some(&mut dg))? };
+                let geschrieben = if z.is_null() || d.is_null() || zg < GROESSE || dg < GROESSE {
+                    false
+                } else {
+                    let mut s = KSPROPERTY_VIDEOPROCAMP_S::default();
+                    s.Property.Anonymous.Anonymous = KSIDENTIFIER_0_0 {
+                        Set: set,
+                        Id: r.id,
+                        Flags: KSPROPERTY_TYPE_SET,
+                    };
+                    s.Value = w;
+                    // MANUAL hat in beiden Sätzen den Wert 2.
+                    s.Flags = KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL as u32;
+                    // SICHER: beide Puffer sind gesperrt und mindestens GROESSE Bytes groß.
+                    unsafe {
+                        core::ptr::write_unaligned(z as *mut KSPROPERTY_VIDEOPROCAMP_S, s);
+                        core::ptr::write_unaligned(d as *mut KSPROPERTY_VIDEOPROCAMP_S, s);
+                    }
+                    true
+                };
+                // SICHER: zu LockControlData oben.
+                unsafe { c.UnlockControlData()? };
+                if !geschrieben {
+                    return Err(windows::core::Error::from_hresult(
+                        windows::Win32::Foundation::E_UNEXPECTED,
+                    ));
+                }
+            }
+        }
+        // SICHER: Aufruf ohne Zeiger.
+        unsafe { k.SaveDefaults(&sammlung)? };
+        Ok(())
+    })();
+    // SICHER: Objekt wird danach nicht mehr benutzt.
+    unsafe { k.Shutdown() };
+    ergebnis.map_err(|e| fehler(&e))?;
+    Ok(match aktion {
+        StandardAktion::Setzen(w) => format!(
+            "{name}: {} = {w} als Standard für alle Apps gespeichert.\n\
+             Prüfen: Windows-Kamera-App neu öffnen; Einstellungen › Bluetooth und Geräte › Kameras › {name}.\n\
+             Zurück: somika kamera-standard {nr} {} entfernen",
+            r.name, r.schluessel
+        ),
+        StandardAktion::Entfernen => format!(
+            "{name}: Standardwert für {} entfernt (die Kamera nimmt wieder ihren eigenen Wert).",
+            r.name
+        ),
+    })
 }

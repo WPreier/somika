@@ -9,6 +9,7 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 mod bericht;
+mod steuerung;
 #[cfg(windows)]
 mod win;
 
@@ -30,6 +31,25 @@ Aufruf:
       nicht dokumentierte Schnittstelle IPolicyConfig). Die ID steht im Bericht von „probe“.
       Ohne Angabe: alle Rollen.
 
+  somika kamera-standard
+      Zeigt alle Kameras mit Nummer und die gespeicherten „Standardwerte für alle Apps“
+      (Frame Server, wie in den Windows-Einstellungen). Ändert nichts.
+
+  somika kamera-standard <nr> <regler> <wert>
+  somika kamera-standard <nr> <regler> entfernen
+      Speichert einen Regler als Standardwert für alle Apps bzw. entfernt ihn wieder
+      (Vorversuch M0-4). Der Wert muss im Bereich liegen, den „probe“ zeigt.
+      Regler: helligkeit, kontrast, farbton, saettigung, schaerfe, gamma, farbe,
+      weissabgleich, gegenlicht, verstaerkung, netzfrequenz, schwenken, neigen, drehen,
+      zoom, belichtung, blende, fokus.
+
+  somika mono [an|aus]
+      Monoaudio anzeigen bzw. umschalten (Vorversuch M0-5, Registry des Benutzers).
+
+  somika ducking [stumm|80|50|nichts|standard]
+      „Wenn Windows Kommunikationsaktivität erkennt“ anzeigen bzw. ändern (Vorversuch M0-5).
+      standard = Wert löschen (Windows-Vorgabe: andere Töne um 80 % verringern).
+
   somika version     Version anzeigen
   somika hilfe       diese Hilfe
 
@@ -50,8 +70,25 @@ fn main() -> ExitCode {
 /// Befehl aus der Kommandozeile.
 #[derive(Debug, PartialEq, Eq)]
 enum Befehl {
-    Probe { datei: Option<String> },
-    Standard { id: String, rollen: String },
+    Probe {
+        datei: Option<String>,
+    },
+    Standard {
+        id: String,
+        rollen: String,
+    },
+    KameraListe,
+    KameraStandard {
+        nr: usize,
+        regler: steuerung::KameraRegler,
+        aktion: steuerung::StandardAktion,
+    },
+    Mono {
+        an: Option<bool>,
+    },
+    Ducking {
+        wert: Option<Option<u32>>,
+    },
     Version,
     Hilfe,
 }
@@ -73,6 +110,34 @@ fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
             id: (*id).to_string(),
             rollen: (*r).to_string(),
         }),
+        ["kamera-standard"] => Ok(Befehl::KameraListe),
+        ["kamera-standard", nr, regler, wert] => {
+            let nr: usize = nr
+                .parse()
+                .ok()
+                .filter(|n| *n >= 1)
+                .ok_or_else(|| format!("Kamera-Nummer ab 1 erwartet, nicht „{nr}“"))?;
+            let regler = steuerung::regler_finden(regler)
+                .ok_or_else(|| format!("unbekannter Regler „{regler}“ (Liste: somika hilfe)"))?;
+            let aktion = if *wert == "entfernen" {
+                steuerung::StandardAktion::Entfernen
+            } else {
+                steuerung::StandardAktion::Setzen(
+                    wert.parse()
+                        .map_err(|_| format!("Zahl oder „entfernen“ erwartet, nicht „{wert}“"))?,
+                )
+            };
+            Ok(Befehl::KameraStandard { nr, regler, aktion })
+        }
+        ["mono"] => Ok(Befehl::Mono { an: None }),
+        ["mono", "an"] => Ok(Befehl::Mono { an: Some(true) }),
+        ["mono", "aus"] => Ok(Befehl::Mono { an: Some(false) }),
+        ["ducking"] => Ok(Befehl::Ducking { wert: None }),
+        ["ducking", w] => Ok(Befehl::Ducking {
+            wert: Some(steuerung::ducking_wert(w).ok_or_else(|| {
+                format!("stumm, 80, 50, nichts oder standard erwartet, nicht „{w}“")
+            })?),
+        }),
         _ => Err(format!("unbekannter Aufruf: {}\n\n{HILFE}", a.join(" "))),
     }
 }
@@ -89,6 +154,10 @@ fn ausfuehren(a: &[String]) -> Result<(), String> {
         }
         Befehl::Probe { datei } => probe(datei.as_deref()),
         Befehl::Standard { id, rollen } => standard(&id, &rollen),
+        Befehl::KameraListe => kamera_liste(),
+        Befehl::KameraStandard { nr, regler, aktion } => kamera_standard(nr, regler, aktion),
+        Befehl::Mono { an } => mono(an),
+        Befehl::Ducking { wert } => ducking(wert),
     }
 }
 
@@ -148,6 +217,112 @@ fn standard(id: &str, rollen: &str) -> Result<(), String> {
     win::policy_config::standard_setzen(id, r).map_err(|e| win::fehler(&e))?;
     println!("Standardgerät gesetzt ({rollen}): {id}");
     Ok(())
+}
+
+#[cfg(windows)]
+fn kamera_liste() -> Result<(), String> {
+    let _com = vorbereiten()?;
+    let _mf = win::com::MediaFoundation::starten().map_err(|e| win::fehler(&e))?;
+    let kameras = win::kamera::standardwerte_lesen().map_err(|e| win::fehler(&e))?;
+    if kameras.is_empty() {
+        println!("keine Kamera gefunden");
+    }
+    for (i, (name, werte)) in kameras.iter().enumerate() {
+        println!("Kamera {}: {name}", i + 1);
+        match werte {
+            Err(e) => println!("  Standardwerte nicht lesbar: {e}"),
+            Ok(w) if w.is_empty() => println!("  keine Standardwerte gespeichert"),
+            Ok(w) => {
+                for z in w {
+                    println!("  {z}");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn kamera_standard(
+    nr: usize,
+    regler: steuerung::KameraRegler,
+    aktion: steuerung::StandardAktion,
+) -> Result<(), String> {
+    let _com = vorbereiten()?;
+    let _mf = win::com::MediaFoundation::starten().map_err(|e| win::fehler(&e))?;
+    let text = win::kamera::standardwert_aendern(nr, regler, aktion)?;
+    println!("{text}");
+    Ok(())
+}
+
+#[cfg(windows)]
+fn mono(an: Option<bool>) -> Result<(), String> {
+    let _com = vorbereiten()?;
+    let vorher = win::system::audio_zahl(steuerung::MONO)?;
+    let text = |w: Option<u32>| if w.unwrap_or(0) != 0 { "an" } else { "aus" };
+    match an {
+        None => println!("Monoaudio: {} (Registry: {vorher:?})", text(vorher)),
+        Some(an) => {
+            win::system::audio_zahl_setzen(steuerung::MONO, Some(u32::from(an)))?;
+            let nachher = win::system::audio_zahl(steuerung::MONO)?;
+            println!(
+                "Monoaudio: vorher {}, jetzt {} (Registry gelesen: {nachher:?}).\n\
+                 Zurückstellen: somika mono {}",
+                text(vorher),
+                text(nachher),
+                text(vorher)
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn ducking(wert: Option<Option<u32>>) -> Result<(), String> {
+    let _com = vorbereiten()?;
+    let vorher = win::system::audio_zahl(steuerung::DUCKING)?;
+    match wert {
+        None => println!(
+            "Kommunikationsaktivität: {} (Registry: {vorher:?})",
+            steuerung::ducking_text(vorher)
+        ),
+        Some(w) => {
+            win::system::audio_zahl_setzen(steuerung::DUCKING, w)?;
+            let nachher = win::system::audio_zahl(steuerung::DUCKING)?;
+            println!(
+                "Kommunikationsaktivität: vorher „{}“, jetzt „{}“ (Registry gelesen: {nachher:?}).\n\
+                 Zurückstellen: somika ducking {}",
+                steuerung::ducking_text(vorher),
+                steuerung::ducking_text(nachher),
+                steuerung::ducking_wort(vorher)
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn kamera_liste() -> Result<(), String> {
+    Err("somika läuft nur unter Windows 11.".into())
+}
+
+#[cfg(not(windows))]
+fn kamera_standard(
+    _nr: usize,
+    _regler: steuerung::KameraRegler,
+    _aktion: steuerung::StandardAktion,
+) -> Result<(), String> {
+    Err("somika läuft nur unter Windows 11.".into())
+}
+
+#[cfg(not(windows))]
+fn mono(_an: Option<bool>) -> Result<(), String> {
+    Err("somika läuft nur unter Windows 11.".into())
+}
+
+#[cfg(not(windows))]
+fn ducking(_wert: Option<Option<u32>>) -> Result<(), String> {
+    Err("somika läuft nur unter Windows 11.".into())
 }
 
 #[cfg(not(windows))]
@@ -219,6 +394,48 @@ mod tests {
         );
         assert!(befehl_lesen(&s(&["standard", "x", "falsch"])).is_err());
         assert!(befehl_lesen(&s(&["loeschen"])).is_err());
+        assert_eq!(
+            befehl_lesen(&s(&["kamera-standard"])),
+            Ok(Befehl::KameraListe)
+        );
+        assert_eq!(
+            befehl_lesen(&s(&["kamera-standard", "1", "Helligkeit", "160"])),
+            Ok(Befehl::KameraStandard {
+                nr: 1,
+                regler: steuerung::regler_finden("helligkeit").unwrap(),
+                aktion: steuerung::StandardAktion::Setzen(160)
+            })
+        );
+        assert_eq!(
+            befehl_lesen(&s(&["kamera-standard", "2", "belichtung", "-7"])),
+            Ok(Befehl::KameraStandard {
+                nr: 2,
+                regler: steuerung::regler_finden("belichtung").unwrap(),
+                aktion: steuerung::StandardAktion::Setzen(-7)
+            })
+        );
+        assert_eq!(
+            befehl_lesen(&s(&["kamera-standard", "1", "kontrast", "entfernen"])),
+            Ok(Befehl::KameraStandard {
+                nr: 1,
+                regler: steuerung::regler_finden("kontrast").unwrap(),
+                aktion: steuerung::StandardAktion::Entfernen
+            })
+        );
+        assert!(befehl_lesen(&s(&["kamera-standard", "0", "kontrast", "1"])).is_err());
+        assert!(befehl_lesen(&s(&["kamera-standard", "1", "lautstaerke", "1"])).is_err());
+        assert!(befehl_lesen(&s(&["kamera-standard", "1", "kontrast", "x"])).is_err());
+        assert_eq!(
+            befehl_lesen(&s(&["mono", "an"])),
+            Ok(Befehl::Mono { an: Some(true) })
+        );
+        assert_eq!(befehl_lesen(&s(&["mono"])), Ok(Befehl::Mono { an: None }));
+        assert!(befehl_lesen(&s(&["mono", "ja"])).is_err());
+        assert_eq!(
+            befehl_lesen(&s(&["ducking", "standard"])),
+            Ok(Befehl::Ducking { wert: Some(None) })
+        );
+        assert!(befehl_lesen(&s(&["ducking", "70"])).is_err());
     }
 
     #[test]

@@ -13,7 +13,18 @@ Bevor die Oberfläche gebaut wird (ab 0.1.0), prüfen wir auf echten Rechnern, w
 | `somika probe` | Bericht auf dem Bildschirm (Markdown) | nein |
 | `somika probe --datei bericht.md` | Bericht in eine Datei (UTF-8) | nein |
 | `somika standard <ID> [alle\|standard\|kommunikation]` | Standard-Audiogerät setzen (Test M0-3) | **ja**, wie in den Windows-Einstellungen |
+| `somika kamera-standard` | Kameras mit Nummer und ihre gespeicherten „Standardwerte für alle Apps“ (Frame Server) | nein |
+| `somika kamera-standard <nr> <regler> <wert>` | Regler als Standard für alle Apps speichern (Test M0-4); der Wert wird vorher gegen den Bereich der Kamera geprüft | **ja**, wie „Standard“ in den Windows-Kameraeinstellungen; zurück mit `… entfernen` |
+| `somika kamera-standard <nr> <regler> entfernen` | gespeicherten Standardwert löschen | **ja** |
+| `somika mono [an\|aus]` | Monoaudio anzeigen bzw. umschalten (Test M0-5) | mit `an`/`aus` **ja** (Registry des Benutzers) |
+| `somika ducking [stumm\|80\|50\|nichts\|standard]` | „Kommunikationsaktivität“ anzeigen bzw. ändern (Test M0-5) | mit Wert **ja** (Registry des Benutzers); `standard` löscht den Wert |
 | `somika version`, `somika hilfe` | Version, Hilfe | nein |
+
+Regler-Namen für `kamera-standard`: `helligkeit`, `kontrast`, `farbton`, `saettigung`, `schaerfe`, `gamma`, `farbe`, `weissabgleich`, `gegenlicht`, `verstaerkung`, `netzfrequenz` (Bildregler) und `schwenken`, `neigen`, `drehen`, `zoom`, `belichtung`, `blende`, `fokus` (Kamerasteuerung). Umlaute dürfen auch geschrieben werden (`sättigung`). Die Kamera-Nummer zeigt `somika kamera-standard` ohne weitere Angaben.
+
+**Wie das Speichern funktioniert (M0-4):** somika lädt mit `IMFCameraConfigurationManager::LoadDefaults` die gespeicherten Werte der Kamera, legt mit `GetOrAddControl` einen Eintrag für den Regler an (`KSPROPERTY_VIDEOPROCAMP_S` bzw. `KSPROPERTY_CAMERACONTROL_S`, Flag „manuell“), schreibt den Wert und speichert mit `SaveDefaults`. Der Frame Server von Windows setzt den Wert dann bei jeder App, die die Kamera öffnet. Vorbild ist das Microsoft-Beispiel `Windows-Camera/Samples/CameraSettingsExternalSettingsApp`. Es werden keine Administratorrechte gebraucht.
+
+**Was beim Umschalten geändert wird (M0-5):** nur die zwei Werte `AccessibilityMonoMixState` und `UserDuckingPreference` unter `HKCU\Software\Microsoft\Multimedia\Audio`; andere Namen lehnt das Programm ab. Ob Windows die Änderung sofort übernimmt, ist genau die Frage des Vorversuchs.
 
 Das Programm prüft beim Start, dass Windows 11 24H2 (Build 26100) oder neuer läuft, und lädt Systembibliotheken nur aus `System32` (Schutz gegen untergeschobene DLLs, Risikobewertung R-02).
 
@@ -39,12 +50,13 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | Datei | Inhalt |
 |---|---|
 | `src/main.rs` | Kommandozeile, Prüfung der Windows-Version, Ablauf, Zeitangabe |
+| `src/steuerung.rs` | Namen und Werte der Schreibversuche (Kamera-Regler, Ducking-Stufen); ohne Windows-Code, unter Linux getestet |
 | `src/bericht.rs` | Daten des Berichts und Ausgabe als Markdown; ohne Windows-Code, daher auch unter Linux getestet (Prozent, Balance, Formattext, Absichern von Gerätenamen für Tabellen) |
 | `src/win/mod.rs` | Fehlertexte von Windows |
 | `src/win/com.rs` | COM und Media Foundation starten/beenden, Zeichenketten von Windows übernehmen und freigeben |
-| `src/win/system.rs` | DLL-Suchpfad, Windows-Version, Registry, Datenschutz-Freigaben |
+| `src/win/system.rs` | DLL-Suchpfad, Windows-Version, Registry (lesen; schreiben nur Monoaudio und Ducking), Datenschutz-Freigaben |
 | `src/win/audio.rs` | Audio-Endpunkte, Lautstärke, Formate, Lautstärkemixer |
 | `src/win/policy_config.rs` | die nicht dokumentierte Schnittstelle `IPolicyConfig` (Standardgerät, Format) |
-| `src/win/kamera.rs` | Kameras und ihre Regler |
+| `src/win/kamera.rs` | Kameras und ihre Regler; Standardwerte für alle Apps lesen, setzen, entfernen |
 
 Regeln: `unsafe` steht nur unter `src/win/`, jede Stelle mit einem Kommentar `SICHER:`, warum der Aufruf korrekt ist. Werte von Treibern werden nie ungeprüft in Tabellen geschrieben (`bericht::zelle`). Alle Ressourcen von Windows werden über Rust-Werte mit automatischer Freigabe gehalten oder direkt nach Gebrauch freigegeben.

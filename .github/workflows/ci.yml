@@ -62,6 +62,10 @@ jobs:
           & $exe version
           & $exe probe --datei probe-ci.md
           Get-Content probe-ci.md
+          # nur lesende Aufrufe der Schreibversuche M0-4/M0-5 (der Runner hat keine Kamera)
+          & $exe kamera-standard
+          & $exe mono
+          & $exe ducking
       - name: Prüfsumme
         shell: pwsh
         run: |

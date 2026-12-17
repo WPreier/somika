@@ -22,7 +22,7 @@ gantt
 
 Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md](01-windows-analyse.md) auf echten Geräten bestätigen.
 
-**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1126**) stehen aus. **Stand 0.0.5 (17.12.2026):** erster Lauf auf WOLFI-W1126 ausgewertet ([m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md)); Frame-Server-Prüfung korrigiert, Programmnamen im Lautstärkemixer ergänzt; **Zweiter Lauf mit 0.0.5 ausgewertet** ([m0/2026-12-17-wolfi-w1126-0.0.5.md](m0/2026-12-17-wolfi-w1126-0.0.5.md)): Frame Server vorhanden, Programmnamen funktionieren. M0-2 ist damit abgeschlossen; offen sind M0-4 und M0-5. M0-4 (Kamera-Standardwerte speichern) und M0-5 (Monoaudio/Ducking ändern) folgen mit 0.0.4, wenn die Berichte zeigen, was die Geräte können.
+**Stand 0.0.3 (16.12.2026):** M0-1 und M0-2 umgesetzt, M0-3 als Befehl vorbereitet. Das Prüfprogramm `somika probe` ist fertig und wird von der CI für x64 und ARM64 gebaut; die Läufe auf echten Rechnern (insbesondere **WOLFI-W1126**) stehen aus. **Stand 0.0.5 (17.12.2026):** erster Lauf auf WOLFI-W1126 ausgewertet ([m0/2026-12-17-wolfi-w1126.md](m0/2026-12-17-wolfi-w1126.md)); Frame-Server-Prüfung korrigiert, Programmnamen im Lautstärkemixer ergänzt; **Zweiter Lauf mit 0.0.5 ausgewertet** ([m0/2026-12-17-wolfi-w1126-0.0.5.md](m0/2026-12-17-wolfi-w1126-0.0.5.md)): Frame Server vorhanden, Programmnamen funktionieren. M0-2 ist damit abgeschlossen. **Stand 0.0.9 (17.12.2026):** Befehle für **M0-4** (`somika kamera-standard`) und **M0-5** (`somika mono`, `somika ducking`) gebaut; der Test auf WOLFI-W1126 steht aus (Anleitung unten).
 
 ### So führst Du den Vorversuch auf einem Rechner aus (z. B. WOLFI-W1126)
 
@@ -41,6 +41,48 @@ Ziel: alle mit „prüfen in M0“ markierten Punkte aus [01-windows-analyse.md]
    ```
    Danach in Einstellungen › System › Sound nachsehen, ob das Gerät als Ausgabe gewählt ist. Zurückstellen mit der ID des vorherigen Geräts.
 
+### So testest Du M0-4 und M0-5 (ab somika 0.0.9)
+
+Diese Befehle **ändern Einstellungen**. Jeder Befehl zeigt danach an, wie man zurückstellt. Programm holen wie oben (Schritt 1), Version prüfen mit `.\somika.exe version` (mindestens 0.0.9).
+
+**M0-4: Kamera-Standardwert für alle Apps** (wie „Standard“ in den Windows-Kameraeinstellungen)
+
+1. Kameras und gespeicherte Werte anzeigen:
+   ```powershell
+   .\somika.exe kamera-standard
+   ```
+   Erwartet: „Kamera 1: HD Pro Webcam C920 – keine Standardwerte gespeichert“.
+2. Helligkeit deutlich erhöhen (Bereich der C920: 0 bis 255, Vorgabe 128):
+   ```powershell
+   .\somika.exe kamera-standard 1 helligkeit 200
+   ```
+3. **Windows-Kamera-App** öffnen (Start › „Kamera“). Ist das Bild deutlich heller?
+4. **Einstellungen › Bluetooth und Geräte › Kameras › HD Pro Webcam C920**: Steht der Regler „Helligkeit“ bei etwa 200?
+5. Gegenprobe: Dort in den Einstellungen die Helligkeit auf einen anderen Wert schieben, dann noch einmal `.\somika.exe kamera-standard`. Zeigt somika den neuen Wert? (Dann benutzen somika und Windows denselben Speicher.)
+6. Optional: Rechner neu starten und Kamera-App öffnen. Ist das Bild immer noch heller?
+7. Zurückstellen:
+   ```powershell
+   .\somika.exe kamera-standard 1 helligkeit entfernen
+   ```
+   Tipp: Mit `.\somika.exe kamera-standard 1 netzfrequenz 1` speicherst Du 50 Hz dauerhaft für alle Apps; das verhindert Flimmern bei Kunstlicht (Befund W-11).
+
+**M0-5: Monoaudio**
+
+1. Zustand anzeigen: `.\somika.exe mono` (erwartet: aus).
+2. Einschalten: `.\somika.exe mono an`
+3. Hörprobe: Einstellungen › System › Sound › Lautsprecher (Teufel CINEBAR ONE) › **Testen**, oder Musik mit Kopfhörer. Kommt der Ton sofort aus beiden Seiten gleich? Falls nicht: Musik-App neu starten. Falls immer noch nicht: ab- und wieder anmelden.
+4. Einstellungen › Barrierefreiheit › Audio (Seite neu öffnen): Steht „Monoaudio“ auf **Ein**?
+5. Zurückstellen: `.\somika.exe mono aus`
+
+**M0-5: Kommunikationsaktivität (Ducking)**
+
+1. Zustand anzeigen: `.\somika.exe ducking` (erwartet: „andere Töne um 80 % verringern“, Registry nicht gesetzt).
+2. Ändern: `.\somika.exe ducking nichts`
+3. `mmsys.cpl` starten (Windows-Taste + R) › Reiter **Kommunikation**: Ist „Nichts unternehmen“ gewählt?
+4. Zurückstellen: `.\somika.exe ducking standard`
+
+**Bitte melde mir danach** (Text in den Chat genügt), je Punkt ja/nein: M0-4 Schritt 3, 4, 5, 6 · Monoaudio Schritt 3 (sofort / nach App-Neustart / erst nach Anmelden / gar nicht), Schritt 4 · Ducking Schritt 3. Und die Ausgaben der Befehle, falls eine Fehlermeldung kam.
+
 Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit einer Claude-Sitzung verbunden sein (Claude Desktop App auf dem Rechner, oder `claude remote-control` im Projektordner); aus der Cloud-Sitzung ist Dein Netz nicht erreichbar (Frage F-10).
 
 | Nr. | Aufgabe | Abnahme |
@@ -48,8 +90,8 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 | M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `deny.toml`, statische C-Laufzeit, CI `windows-2025` (x64, ARM64), SBOM | CI grün, exe < 500 kB · **erledigt 0.0.3**: CI grün, `somika.exe` x64 = 281 kB |
 | M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf **WOLFI-W1126** (Windows 11 26H2, x64, USB-Kamera, **ohne** Studio Effects; Lauf 17.12.2026). Ein Rechner mit Studio Effects steht nicht zur Verfügung (F-11). |
 | M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
-| M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert | Wert bleibt nach Neustart |
-| M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? | dokumentiert |
+| M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert (**Befehl `kamera-standard` ab 0.0.9**, Test ausstehend) | Wert bleibt nach Neustart |
+| M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? (**Befehle `mono`, `ducking` ab 0.0.9**, Test ausstehend) | dokumentiert |
 | M0-6 | Ergebnis: Analyse aktualisiert, Entscheidungen eingetragen | Doku-Commit |
 
 ## M1 Gerüst und Ausgabe (0.1.0, 8 PT)

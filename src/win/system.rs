@@ -4,12 +4,13 @@
 //! Betriebssystem: Version, DLL-Suchpfad, Registry-Werte, verfügbare Funktionen.
 
 use crate::bericht::{System, Wert};
-use windows::Win32::Foundation::ERROR_SUCCESS;
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows::Win32::System::LibraryLoader::{
     LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
 };
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_DWORD, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+    RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -84,6 +85,50 @@ const NT: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
 const ZUSTIMMUNG: &str =
     r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
 const AUDIO: &str = r"Software\Microsoft\Multimedia\Audio";
+
+/// Zahl unter `HKCU\Software\Microsoft\Multimedia\Audio` lesen; `None` = nicht gesetzt.
+pub fn audio_zahl(name: &str) -> Result<Option<u32>, String> {
+    match reg_zahl(HKEY_CURRENT_USER, AUDIO, name) {
+        Ok(w) => Ok(Some(w)),
+        Err(e) if e == "nicht gesetzt" => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Zahl unter `HKCU\Software\Microsoft\Multimedia\Audio` schreiben (`Some`) oder löschen
+/// (`None`). Nur die beiden Namen aus `steuerung` sind erlaubt (Risikobewertung R-07).
+pub fn audio_zahl_setzen(name: &str, wert: Option<u32>) -> Result<(), String> {
+    if name != crate::steuerung::MONO && name != crate::steuerung::DUCKING {
+        return Err(format!("Registry-Wert {name} wird nicht verändert"));
+    }
+    let (pfad, name_w) = (HSTRING::from(AUDIO), HSTRING::from(name));
+    let r = match wert {
+        // SICHER: Zeiger auf ein lokales u32 mit 4 Bytes; nullterminierte Zeichenketten.
+        Some(w) => unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                PCWSTR(pfad.as_ptr()),
+                PCWSTR(name_w.as_ptr()),
+                REG_DWORD.0,
+                Some((&w as *const u32).cast()),
+                4,
+            )
+        },
+        // SICHER: nullterminierte Zeichenketten.
+        None => unsafe {
+            RegDeleteKeyValueW(
+                HKEY_CURRENT_USER,
+                PCWSTR(pfad.as_ptr()),
+                PCWSTR(name_w.as_ptr()),
+            )
+        },
+    };
+    if r == ERROR_SUCCESS || (wert.is_none() && r == ERROR_FILE_NOT_FOUND) {
+        Ok(())
+    } else {
+        Err(format!("Registry-Fehler {} bei {name}", r.0))
+    }
+}
 
 /// Build-Nummer von Windows (z. B. 26100).
 pub fn build() -> Wert<u32> {
