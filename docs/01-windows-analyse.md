@@ -1,6 +1,6 @@
 # 1 Analyse: Die Windows-Dialoge Sound und Kamera
 
-Stand 0.0.1 (16.12.2026). Grundlage: Windows 11 24H2/25H2 (Build 26100/26200); ältere Windows-Versionen unterstützt somika nicht (Vorgabe Hersteller, 16.12.2026), Microsoft-Dokumentation zu Core Audio, Media Foundation und Windows.Media.Devices. Alles mit **„prüfen in M0“** markierte wird im technischen Vorversuch (Meilenstein M0) auf echten Geräten bestätigt (Testgerät mit Windows Studio Effects: Copilot+ PC **WOLFI-W1126** im Netz des Herstellers), bevor es in den Plan zur Umsetzung geht.
+Stand 0.0.1 (16.12.2026). Grundlage: Windows 11 24H2/25H2 (Build 26100/26200); ältere Windows-Versionen unterstützt somika nicht (Vorgabe Hersteller, 16.12.2026), Microsoft-Dokumentation zu Core Audio, Media Foundation und Windows.Media.Devices. Alles mit **„prüfen in M0“** markierte wird im technischen Vorversuch (Meilenstein M0) auf echten Geräten bestätigt (Testgerät **WOLFI-W1126** im Netz des Herstellers, x64 mit USB-Kamera; Studio Effects gibt es dort nicht, siehe [m0](m0/2026-12-17-wolfi-w1126.md)), bevor es in den Plan zur Umsetzung geht.
 
 ## 1.1 Überblick: Wer spricht mit wem
 
@@ -127,7 +127,8 @@ Gemessen auf **WOLFI-W1126** (Windows 11 26H2, Build 26300, x64) am 17.12.2026; 
 * Lautstärkebereiche sind je Gerät sehr verschieden (−45…0 dB in 3-dB-Schritten, −96…0 dB, Webcam-Mikrofon +14…+44 dB). Regler arbeiten in Prozent wie Windows.
 * Sitzungen im Lautstärkemixer haben oft keinen Anzeigenamen; somika nimmt dann den Namen der exe.
 * USB-Kamera Logitech C920: alle ProcAmp- und CameraControl-Regler vorhanden, Netzfrequenz 1 = 50 Hz / 2 = 60 Hz (Gerätestandard 60 Hz, eingestellt 50 Hz). Erweiterte Steuerungen (Studio Effects, HDR) meldet sie nicht; das ist bei USB-Kameras ohne NPU-Anbindung erwartet.
-* Noch offen: Frame-Server-Standardwerte (Prüfung in 0.0.5 korrigiert), Windows Studio Effects auf einer Kamera mit NPU.
+* Windows Studio Effects: auf WOLFI-W1126 **nicht vorhanden** (in den Einstellungen bestätigt, 17.12.2026). Test braucht ein anderes Gerät (F-11).
+* Noch offen: Frame-Server-Standardwerte (Prüfung in 0.0.5 korrigiert).
 
 ## 1.4 Folgen für somika
 

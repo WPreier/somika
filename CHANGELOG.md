@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.6] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Antwort „Studio Effects fehlen“ (Einstellungen auf WOLFI-W1126 geprüft); „bitte immer alles in den main branch mergen, auf GitHub committen und auf Google Drive sichern“. Was: Doku.
+
+* WOLFI-W1126 ist **kein Testgerät für Windows Studio Effects** (USB-Kamera C920, in den Einstellungen bestätigt). Eingetragen in `docs/m0/2026-12-17-wolfi-w1126.md` (W-13, offene Fragen), `docs/m0/README.md`, `docs/01`, `docs/04` (M0-2, Risiko Studio Effects mit Vorgehen ohne Gerät), `docs/06` (F-06 Nachtrag, neue Frage F-11: Gerät mit Studio Effects).
+* Korrektur: In `docs/m0/README.md` stand in 0.0.5 noch die alte Zeile „WOLFI-W1226, ausstehend“; jetzt der ausgewertete Lauf.
+
 ## [0.0.5] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Bericht von `somika probe` auf WOLFI-W1126 übergeben (Auswertung und Ablage unter `docs/m0/`); „bitte keinen Mandanten in PPC-Seal anlegen, nur PPC-Seal wie als externe Benutzer benutzen“. Was: M0-Auswertung, Korrekturen im Prüfprogramm, Doku.
@@ -56,6 +63,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.6]: https://github.com/WPreier/somika/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/WPreier/somika/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/WPreier/somika/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/WPreier/somika/compare/v0.0.2...v0.0.3

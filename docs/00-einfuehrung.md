@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.0.5 (17.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.0.6 (17.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -34,7 +34,8 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.0.3 | **M0 Vorversuch** begonnen: Prüfprogramm `somika probe`, das auf echten PCs nachsieht, was Windows und die Geräte können | fertig (16.12.2026) |
 | 0.0.4 | Korrekturen im Prüfbericht, erster Lauf auf Windows (GitHub-Runner) | fertig (16.12.2026) |
 | 0.0.5 | Lauf auf WOLFI-W1126 ausgewertet, Prüfprogramm verbessert, PPC-Seal ohne eigenen Mandanten | fertig (17.12.2026) |
-| 0.0.6 bis 0.0.x | M0 abschließen: zweiter Lauf, Studio Effects, Kamera-Standardwerte und Registry-Einstellungen testen | geplant |
+| 0.0.6 | Ergebnis eingetragen: WOLFI-W1126 hat keine Studio Effects | fertig (17.12.2026) |
+| 0.0.7 bis 0.0.x | M0 abschließen: zweiter Lauf, Studio Effects (Gerät gesucht), Kamera-Standardwerte und Registry-Einstellungen testen | geplant |
 | 0.1.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 
