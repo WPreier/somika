@@ -8,6 +8,7 @@ pub mod audio;
 pub mod com;
 pub mod fenster;
 pub mod kamera;
+pub mod melder;
 pub mod monitor;
 pub mod policy_config;
 pub mod system;

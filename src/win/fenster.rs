@@ -6,13 +6,15 @@
 //!
 //! Stand 0.0.13: Bereich **Ausgabe** (Gerät, Standard, Lautstärke, Stumm, Balance, Format,
 //! „In Windows öffnen“). Eingabe und Kamera sind Platzhalter. Änderungen von außen werden
-//! alle 400 ms nachgelesen (Benachrichtigungen von Windows folgen mit M1-4).
+//! alle 400 ms nachgelesen. Ab 0.0.15 meldet Windows Änderungen selbst (`super::melder`, M1-4);
+//! der Takt bleibt nur als Rückfall (alle 5 s, oder 400 ms, falls die Anmeldung scheitert).
 //!
 //! Ab 0.0.14 merkt sich das Fenster Lage, Größe, Maximiert und den Monitor in `somika.ini`
 //! (`crate::einstellungen`, `super::monitor`).
 
 use super::audio::{self, Endpunkt, Pegel};
 use super::fehler;
+use super::melder::{self, GeraeteAnmeldung, PegelAnmeldung, WM_GERAETE, WM_PEGEL};
 use super::monitor;
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
@@ -58,6 +60,8 @@ const TAKT: usize = 1;
 /// `TBM_GETPOS` (= `WM_USER`; in windows-rs nicht einzeln angelegt)
 const TBM_GETPOS: u32 = 0x0400;
 const TAKT_MS: u32 = 400;
+/// Rückfall-Takt, wenn Windows Änderungen selbst meldet
+const TAKT_MELDER_MS: u32 = 5000;
 /// Nach so vielen Takten wird die Geräteliste neu gelesen (2 s).
 const LISTE_ALLE: u32 = 5;
 /// Eigene Nachricht: Layout neu berechnen (wenn WM_SIZE während einer anderen Nachricht kam).
@@ -124,6 +128,9 @@ struct Zustand {
     aktuell: Option<(String, Endpunkt)>,
     pegel: Option<Pegel>,
     takt: u32,
+    /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
+    geraete_melder: Option<GeraeteAnmeldung>,
+    pegel_melder: Option<PegelAnmeldung>,
     /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
     normal: Cell<RECT>,
     maximiert: Cell<bool>,
@@ -384,10 +391,15 @@ impl Zustand {
         match Endpunkt::oeffnen(&g.id) {
             Ok(e) => {
                 text_setzen(self.s.format, &e.format_text());
+                self.pegel_melder = None;
+                if self.geraete_melder.is_some() {
+                    self.pegel_melder = PegelAnmeldung::neu(e.lautstaerke(), self.hwnd).ok();
+                }
                 self.aktuell = Some((g.id.clone(), e));
                 self.pegel = None;
             }
             Err(e) => {
+                self.pegel_melder = None;
                 self.aktuell = None;
                 self.hinweis(&format!("{}: {}", g.name, fehler(&e)));
             }
@@ -521,7 +533,22 @@ impl Zustand {
         }
     }
 
+    /// Windows meldet: Geräte, Standardgerät oder Eigenschaften (z. B. Format) geändert.
+    fn geraete_geaendert(&mut self) {
+        self.liste_laden();
+        self.rolle_anzeigen();
+        if let Some((_, e)) = &self.aktuell {
+            text_setzen(self.s.format, &e.format_text());
+        }
+        self.anzeigen();
+    }
+
     fn takt(&mut self) {
+        if self.geraete_melder.is_some() {
+            // Rückfall: alles nachlesen, falls eine Meldung verloren ging
+            self.geraete_geaendert();
+            return;
+        }
         self.takt = self.takt.wrapping_add(1);
         if self.takt.is_multiple_of(LISTE_ALLE) {
             self.liste_laden();
@@ -630,6 +657,25 @@ unsafe extern "system" fn fensterfunktion(
         WM_HSCROLL => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 z.regler(HWND(lparam.0 as *mut core::ffi::c_void));
+            }
+            return LRESULT(0);
+        }
+        WM_GERAETE | WM_PEGEL => {
+            melder::abgeholt(msg);
+            match zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                Some(Ok(mut z)) => {
+                    if msg == WM_GERAETE {
+                        z.geraete_geaendert();
+                    } else {
+                        z.anzeigen();
+                    }
+                }
+                Some(Err(_)) => {
+                    // gerade beschäftigt (z. B. Regler setzt die Lautstärke): später noch einmal
+                    // SICHER: eigene Nachricht an das eigene Fenster.
+                    let _ = unsafe { PostMessageW(Some(hwnd), msg, WPARAM(0), LPARAM(0)) };
+                }
+                None => {}
             }
             return LRESULT(0);
         }
@@ -813,6 +859,10 @@ pub fn starten(version: &str) -> Result<(), String> {
         aktuell: None,
         pegel: None,
         takt: 0,
+        geraete_melder: audio::geraete_aufzaehler()
+            .and_then(|a| GeraeteAnmeldung::neu(a, hwnd))
+            .ok(),
+        pegel_melder: None,
         normal: Cell::new(RECT {
             left: px,
             top: py,
@@ -824,6 +874,11 @@ pub fn starten(version: &str) -> Result<(), String> {
     z.schrift_setzen();
     z.hinweis("Änderungen wirken sofort in Windows.");
     z.liste_laden();
+    let takt_ms = if z.geraete_melder.is_some() {
+        TAKT_MELDER_MS
+    } else {
+        TAKT_MS
+    };
     let zeiger = Box::into_raw(Box::new(RefCell::new(z)));
     // SICHER: Zeiger bleibt gültig, bis er nach der Nachrichtenschleife wieder übernommen wird.
     unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, zeiger as isize) };
@@ -836,7 +891,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         if maximiert {
             let _ = ShowWindow(hwnd, SW_SHOWMAXIMIZED);
         }
-        SetTimer(Some(hwnd), TAKT, TAKT_MS, None);
+        SetTimer(Some(hwnd), TAKT, takt_ms, None);
     }
 
     let mut msg = MSG::default();

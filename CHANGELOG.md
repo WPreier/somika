@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.15] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „weiter mit M1“. Was: Code, Doku.
+
+* **Benachrichtigungen von Windows** (M1-4): `IMMNotificationClient` (Gerät angesteckt, abgezogen, Zustand, Standardgerät, Eigenschaften wie das Format) und `IAudioEndpointVolumeCallback` (Lautstärke, Stumm, Kanäle des gewählten Geräts). Die Rückrufe schicken dem Fenster nur eine Nachricht; gleichartige Meldungen werden zusammengefasst. Neu: `src/win/melder.rs`.
+* Das Nachlesen alle 0,4 s entfällt; Rückfall-Takt alle 5 s (0,4 s, falls die Anmeldung scheitert). Weniger Prozessorlast, sofortige Anzeige.
+* Kein neuer Baustein: Das Makro `implement` kommt aus `windows-core`, das schon benutzt wird.
+* Doku: `docs/04` (Stand, Testanleitung „Benachrichtigungen“), `docs/09`, `docs/m1`.
+
 ## [0.0.14] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Zusätzlich zur Fensterposition und Größe auch den Monitor merken. […] weiter mit M1“. Was: Code, CI, Doku, CRA.
@@ -130,6 +139,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.15]: https://github.com/WPreier/somika/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/WPreier/somika/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/WPreier/somika/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/WPreier/somika/compare/v0.0.11...v0.0.12

@@ -396,6 +396,11 @@ impl Endpunkt {
         })
     }
 
+    /// Lautstärke-Schnittstelle (für die Benachrichtigung, `super::melder`).
+    pub fn lautstaerke(&self) -> IAudioEndpointVolume {
+        self.lautstaerke.clone()
+    }
+
     pub fn lesen(&self) -> Result<Pegel> {
         let v = &self.lautstaerke;
         // SICHER: Aufrufe ohne Zeiger; Kanalindex innerhalb der Anzahl.

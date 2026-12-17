@@ -100,7 +100,9 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 **Stand 0.0.14 (17.12.2026):** `somika.ini` (M1-2, Teil): Das Fenster merkt sich Lage, Größe, „maximiert“ **und den Monitor** (Wunsch W-25) und öffnet sich beim nächsten Start wieder dort. Neue Befehle `somika einstellungen` und `somika einstellungen zuruecksetzen`.
 
-Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Testton (M1-3), Benachrichtigungen von Windows statt Nachlesen (M1-4), Tooltip mit vollem Gerätenamen, Zugriffstasten, Release-Workflow (M1-6).
+**Stand 0.0.15 (17.12.2026):** Benachrichtigungen von Windows (M1-4): Windows meldet angesteckte oder abgezogene Geräte, einen Wechsel des Standardgeräts, geänderte Formate und jede Änderung von Lautstärke, Stumm und Balance sofort an somika. Das Nachlesen alle 0,4 s entfällt; ein Rückfall-Takt alle 5 s bleibt (und 0,4 s, falls Windows die Anmeldung verweigert).
+
+Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), Testton (M1-3), Tooltip mit vollem Gerätenamen, Zugriffstasten, Release-Workflow (M1-6).
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -126,12 +128,21 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 6. **Monitor fehlt:** Fenster auf einem Zweitmonitor schließen, diesen Monitor abstecken (oder in Einstellungen › System › Bildschirm „Nur auf 1 anzeigen“), somika starten: Das Fenster erscheint mittig auf dem Hauptmonitor, nicht unsichtbar daneben. Danach Monitor wieder anschließen.
 7. **Zurücksetzen:** Fenster schließen, `.\somika.exe einstellungen zuruecksetzen | Out-Host`, somika starten: wieder mittig auf dem Hauptmonitor.
 
+### So testest Du die Benachrichtigungen (ab somika 0.0.15)
+
+1. somika 0.0.15 starten, daneben das Lautstärke-Symbol der Taskleiste.
+2. **Lautstärke** mit den Tasten oder der Taskleiste ändern: Folgen Regler und Zahl in somika **sofort** (ohne spürbare Verzögerung)?
+3. **Stumm** über die Taskleiste: Häkchen in somika sofort gesetzt?
+4. **Gerät anstecken:** Bluetooth-Kopfhörer (z. B. Urbanista) verbinden: Erscheint er innerhalb von 1 bis 2 Sekunden in der Geräteliste? Trennen: Verschwindet er?
+5. **Standardgerät in Windows wechseln** (Einstellungen › System › Sound): Zeigt die Rolle in somika sofort, ob das gewählte Gerät noch Standard ist?
+6. **Gegenprobe ohne Fehler:** somika 2 Minuten offen lassen, Task-Manager › somika: Prozessorlast nahe 0 %.
+
 | Nr. | Aufgabe |
 |---|---|
 | M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) |
 | M1-2 | `win/system`: COM-Hilfen (RAII), `ms-settings`-Sprünge, `somika.ini` (**0.0.14:** `somika.ini` mit Fensterlage und Monitor) |
 | M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) |
-| M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) |
+| M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) (**0.0.15:** umgesetzt) |
 | M1-5 | Tests: Layout-Berechnung (reine Funktionen, unter Linux und Windows testbar), INI-Leser, Wertumrechnung dB/Skalar (**0.0.13:** Layout und Prozent/Balance getestet) |
 | M1-6 | SBOM, Sicherheitsbericht, Release-Workflow mit `SHA256SUMS` |
 
