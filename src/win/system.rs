@@ -14,6 +14,22 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
+/// Kommandozeile im Fensterprogramm: Wenn die Ausgabe nicht umgeleitet ist (keine Datei, keine
+/// Pipe), an die Konsole des aufrufenden Programms anhängen, damit `println!` dort erscheint.
+pub fn konsole_verbinden() {
+    use windows::Win32::System::Console::{
+        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE,
+    };
+    // SICHER: Aufrufe ohne Zeiger.
+    let umgeleitet = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }
+        .map(|h| !h.is_invalid() && !h.0.is_null())
+        .unwrap_or(false);
+    if !umgeleitet {
+        // SICHER: Aufruf ohne Zeiger; ohne aufrufende Konsole schlägt er fehl, das ist in Ordnung.
+        let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    }
+}
+
 /// Mindest-Build: Windows 11 24H2.
 pub const MINDEST_BUILD: u32 = 26100;
 

@@ -96,13 +96,31 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 ## M1 Gerüst und Ausgabe (0.1.0, 8 PT)
 
+**Stand 0.0.13 (17.12.2026):** erster Schritt gebaut. Ohne Angaben gestartet öffnet `somika.exe` jetzt ein Fenster mit dem Bereich **Ausgabe**: Gerät (nur aktive Geräte), Rolle mit Knopf „Als Standard“, Lautstärke mit Zahl und Stumm, Balance, Format, „In Windows öffnen“, Hinweiszeile. Eingabe und Kamera sind Platzhalter. Layout nach [03](03-oberflaeche.md) mit drei, zwei oder einer Spalte je nach Breite, Systemschrift, DPI je Monitor. Änderungen von außen (z. B. Lautstärketasten) liest das Fenster alle 0,4 s nach.
+
+Noch offen in M1: Dunkelmodus und Hochkontrast (M1-1), `somika.ini` für Fenstergröße (M1-2), Testton (M1-3), Benachrichtigungen von Windows statt Nachlesen (M1-4), Tooltip mit vollem Gerätenamen, Zugriffstasten, Release-Workflow (M1-6).
+
+### So testest Du das Fenster (ab somika 0.0.13)
+
+1. exe holen wie bei M0 (GitHub › Actions › neuester Lauf › Artifacts) und **doppelklicken**. Es öffnet sich ein Fenster „somika 0.0.13“, ohne schwarzes Konsolenfenster.
+2. **Gerät:** Die Liste zeigt nur aktive Ausgabegeräte (z. B. Teufel CINEBAR ONE, BenQ, PL3482WQ), das Standardgerät ist gewählt. Rolle: „Standard und Kommunikation“.
+3. **Lautstärke:** Regler bewegen. Ändert sich die Lautstärke hörbar, und zeigt das Lautstärke-Symbol in der Taskleiste denselben Wert? Umgekehrt: Lautstärke mit der Taskleiste oder den Tasten ändern. Folgt der Regler in somika innerhalb einer halben Sekunde?
+4. **Stumm** anklicken und wieder lösen.
+5. **Balance** nach links schieben: Ton nur noch links (Kopfhörer). Wieder in die Mitte.
+6. **Als Standard:** anderes Gerät wählen (z. B. BenQ), „Als Standard“ klicken. Wechselt der Ton dorthin, und zeigt Einstellungen › System › Sound das neue Gerät? Danach Teufel wieder als Standard setzen.
+7. **In Windows öffnen** öffnet die Sound-Einstellungen.
+8. **Fenstergröße:** Fenster schmaler ziehen (unter etwa 960 und unter 640 Punkte Breite): Die Bereiche ordnen sich um, nichts überlappt. Fenster auf einen Monitor mit anderer Skalierung schieben: Schrift und Felder passen sich an.
+9. **Tastatur:** Mit Tab durch die Felder, mit Pfeiltasten Regler bewegen.
+
+Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto: Windows-Taste + Umschalt + S).
+
 | Nr. | Aufgabe |
 |---|---|
-| M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile |
+| M1-1 | Fenster, Manifest, DPI (`PerMonitorV2`), Layout-Engine nach [03-oberflaeche.md](03-oberflaeche.md), Systemschrift, Dunkelmodus, Hinweiszeile (**0.0.13:** alles außer Dunkelmodus) |
 | M1-2 | `win/system`: COM-Hilfen (RAII), `ms-settings`-Sprünge, `somika.ini` |
-| M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton |
+| M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) |
 | M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) |
-| M1-5 | Tests: Layout-Berechnung (reine Funktionen, unter Linux und Windows testbar), INI-Leser, Wertumrechnung dB/Skalar |
+| M1-5 | Tests: Layout-Berechnung (reine Funktionen, unter Linux und Windows testbar), INI-Leser, Wertumrechnung dB/Skalar (**0.0.13:** Layout und Prozent/Balance getestet) |
 | M1-6 | SBOM, Sicherheitsbericht, Release-Workflow mit `SHA256SUMS` |
 
 ## M2 Eingabe und Lautstärkemixer (0.2.0, 6 PT)

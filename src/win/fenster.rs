@@ -1,0 +1,802 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Wolfgang Preier, Penguin Power Communication (PPC). Mitautor: Claude (Anthropic).
+
+//! Das Programmfenster (M1). Native Win32-Oberfläche mit Common Controls 6, Systemschrift,
+//! DPI je Monitor (`PerMonitorV2`). Layout aus `crate::layout` (reine Funktionen, getestet).
+//!
+//! Stand 0.0.13: Bereich **Ausgabe** (Gerät, Standard, Lautstärke, Stumm, Balance, Format,
+//! „In Windows öffnen“). Eingabe und Kamera sind Platzhalter. Änderungen von außen werden
+//! alle 400 ms nachgelesen (Benachrichtigungen von Windows folgen mit M1-4).
+
+use super::audio::{self, Endpunkt, Pegel};
+use super::fehler;
+use crate::ausgabe;
+use crate::layout::{self, Masse, Rechteck};
+use core::cell::RefCell;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    COLOR_BTNFACE, CreateFontIndirectW, DeleteObject, GetDC, GetSysColorBrush,
+    GetTextExtentPoint32W, HFONT, HGDIOBJ, ReleaseDC, SelectObject,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Controls::{
+    BST_CHECKED, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
+    TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN, TBM_SETTICFREQ, TBS_AUTOTICKS,
+    TBS_BOTH, TBS_NOTICKS, TRACKBAR_CLASSW,
+};
+use windows::Win32::UI::HiDpi::{
+    AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
+    CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CBN_SELCHANGE, CBS_DROPDOWNLIST,
+    CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
+    GetMessageW, GetWindowLongPtrW, HMENU, IDC_ARROW, IsDialogMessageW, KillTimer, LoadCursorW,
+    MB_ICONERROR, MB_OK, MINMAXINFO, MSG, MessageBoxW, MoveWindow, NONCLIENTMETRICSW, PostMessageW,
+    PostQuitMessage, RegisterClassExW, SPI_GETNONCLIENTMETRICS, SPI_GETWORKAREA, SW_SHOWNORMAL,
+    SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos,
+    SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_APP, WM_COMMAND, WM_DESTROY, WM_DPICHANGED, WM_GETMINMAXINFO, WM_HSCROLL,
+    WM_SETFONT, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_EX_CONTROLPARENT,
+    WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+};
+use windows::core::{HSTRING, PCWSTR, w};
+
+// Kennungen der Steuerelemente
+const ID_GERAET: i32 = 101;
+const ID_ALS_STANDARD: i32 = 102;
+const ID_STUMM: i32 = 103;
+const ID_WINDOWS: i32 = 104;
+const TAKT: usize = 1;
+/// `TBM_GETPOS` (= `WM_USER`; in windows-rs nicht einzeln angelegt)
+const TBM_GETPOS: u32 = 0x0400;
+const TAKT_MS: u32 = 400;
+/// Nach so vielen Takten wird die Geräteliste neu gelesen (2 s).
+const LISTE_ALLE: u32 = 5;
+/// Eigene Nachricht: Layout neu berechnen (wenn WM_SIZE während einer anderen Nachricht kam).
+const WM_LAYOUT: u32 = WM_APP + 1;
+/// Statische Texte: einzeilig senkrecht mittig, „…“ am Ende (`SS_CENTERIMAGE | SS_ENDELLIPSIS`).
+const SS_ZEILE: u32 = 0x0200 | 0x4000;
+
+const BESCHRIFTUNGEN: [&str; 5] = ["Gerät", "Rolle", "Lautstärke", "Balance", "Format"];
+
+struct Steuer {
+    titel: HWND,
+    geraet_text: HWND,
+    geraet: HWND,
+    rolle_text: HWND,
+    rolle: HWND,
+    als_standard: HWND,
+    laut_text: HWND,
+    laut: HWND,
+    laut_zahl: HWND,
+    stumm: HWND,
+    balance_text: HWND,
+    balance: HWND,
+    format_text: HWND,
+    format: HWND,
+    windows: HWND,
+    eingabe: HWND,
+    kamera: HWND,
+    hinweis: HWND,
+}
+
+impl Steuer {
+    fn alle(&self) -> [HWND; 18] {
+        [
+            self.titel,
+            self.geraet_text,
+            self.geraet,
+            self.rolle_text,
+            self.rolle,
+            self.als_standard,
+            self.laut_text,
+            self.laut,
+            self.laut_zahl,
+            self.stumm,
+            self.balance_text,
+            self.balance,
+            self.format_text,
+            self.format,
+            self.windows,
+            self.eingabe,
+            self.kamera,
+            self.hinweis,
+        ]
+    }
+}
+
+struct Zustand {
+    hwnd: HWND,
+    dpi: u32,
+    schrift: HFONT,
+    masse: Masse,
+    s: Steuer,
+    geraete: Vec<audio::Eintrag>,
+    /// Gewähltes Gerät (ID) und sein geöffneter Endpunkt
+    aktuell: Option<(String, Endpunkt)>,
+    pegel: Option<Pegel>,
+    takt: u32,
+}
+
+fn hs(t: &str) -> HSTRING {
+    HSTRING::from(t)
+}
+
+fn text_setzen(h: HWND, t: &str) {
+    // SICHER: gültiges Fenster, nullterminierter Text.
+    let _ = unsafe { SetWindowTextW(h, &hs(t)) };
+}
+
+fn senden(h: HWND, msg: u32, w: usize, l: isize) -> isize {
+    // SICHER: Nachrichten an eigene Steuerelemente mit Zahlenwerten bzw. gültigen Zeigern.
+    unsafe { SendMessageW(h, msg, Some(WPARAM(w)), Some(LPARAM(l))) }.0
+}
+
+fn aktiv_setzen(h: HWND, an: bool) {
+    // SICHER: gültiges Fenster.
+    let _ = unsafe { EnableWindow(h, an) };
+}
+
+fn kind(
+    eltern: HWND,
+    klasse: PCWSTR,
+    text: &str,
+    stil: u32,
+    id: i32,
+) -> windows::core::Result<HWND> {
+    // SICHER: gültiges Elternfenster, Klasse und Text nullterminiert; die Kennung ist eine Zahl
+    // (bei Kindfenstern steht in `hmenu` die Kennung, kein Menü).
+    unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            klasse,
+            &hs(text),
+            WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | stil),
+            0,
+            0,
+            0,
+            0,
+            Some(eltern),
+            Some(HMENU(id as isize as *mut core::ffi::c_void)),
+            None,
+            None,
+        )
+    }
+}
+
+/// Systemschrift (Meldungsschrift) für diese DPI.
+fn schrift_fuer(dpi: u32) -> HFONT {
+    let mut ncm = NONCLIENTMETRICSW {
+        cbSize: core::mem::size_of::<NONCLIENTMETRICSW>() as u32,
+        ..Default::default()
+    };
+    // SICHER: Zeiger auf lokale Struktur mit richtiger Größe.
+    let ok = unsafe {
+        SystemParametersInfoForDpi(
+            SPI_GETNONCLIENTMETRICS.0,
+            ncm.cbSize,
+            Some(&mut ncm as *mut _ as *mut core::ffi::c_void),
+            0,
+            dpi,
+        )
+    };
+    if ok.is_err() {
+        return HFONT::default();
+    }
+    // SICHER: gültige LOGFONT aus Windows; Freigabe mit DeleteObject in `Drop`/DPI-Wechsel.
+    unsafe { CreateFontIndirectW(&ncm.lfMessageFont) }
+}
+
+/// Textbreiten und -höhe in Pixeln mit der Schrift `schrift`.
+fn messen(hwnd: HWND, schrift: HFONT, texte: &[&str]) -> Vec<SIZE> {
+    // SICHER: DC des eigenen Fensters, wird unten freigegeben; alte Schrift wird zurückgesetzt.
+    unsafe {
+        let dc = GetDC(Some(hwnd));
+        let alt = SelectObject(dc, HGDIOBJ(schrift.0));
+        let ergebnis = texte
+            .iter()
+            .map(|t| {
+                let w: Vec<u16> = t.encode_utf16().collect();
+                let mut s = SIZE::default();
+                let _ = GetTextExtentPoint32W(dc, &w, &mut s);
+                s
+            })
+            .collect();
+        SelectObject(dc, alt);
+        ReleaseDC(Some(hwnd), dc);
+        ergebnis
+    }
+}
+
+impl Zustand {
+    fn masse_berechnen(&mut self) {
+        let dpi = self.dpi;
+        let mut texte: Vec<&str> = BESCHRIFTUNGEN.to_vec();
+        texte.extend(["100", "Stumm", "Als Standard", "In Windows öffnen", "Ag"]);
+        let g = messen(self.hwnd, self.schrift, &texte);
+        let d = |px: i32| layout::dip(px, dpi);
+        let n = BESCHRIFTUNGEN.len();
+        let beschriftung = g[..n].iter().map(|s| d(s.cx)).max().unwrap_or(60) + 8;
+        self.masse = Masse {
+            zeile: layout::zeilenhoehe(d(g[n + 4].cy)),
+            beschriftung: beschriftung.max(64),
+            zahl: (d(g[n].cx) + 6).clamp(28, 64),
+            stumm: d(g[n + 1].cx) + 26,
+            knopf: d(g[n + 2].cx.max(g[n + 3].cx)) + 24,
+        };
+    }
+
+    fn schrift_setzen(&mut self) {
+        let neu = schrift_fuer(self.dpi);
+        for h in self.s.alle() {
+            senden(h, WM_SETFONT, neu.0 as usize, 1);
+        }
+        if !self.schrift.is_invalid() {
+            // SICHER: alte Schrift wird von keinem Steuerelement mehr benutzt.
+            let _ = unsafe { DeleteObject(HGDIOBJ(self.schrift.0)) };
+        }
+        self.schrift = neu;
+        self.masse_berechnen();
+    }
+
+    fn layout(&self) {
+        let mut rc = RECT::default();
+        // SICHER: Zeiger auf lokale Struktur.
+        if unsafe { GetClientRect(self.hwnd, &mut rc) }.is_err() {
+            return;
+        }
+        let dpi = self.dpi;
+        let (b, h) = (layout::dip(rc.right, dpi), layout::dip(rc.bottom, dpi));
+        let m = &self.masse;
+        let ber = layout::bereiche(b, h, m.zeile, layout::ausgabe_hoehe(m.zeile));
+        let f = layout::ausgabe(ber.ausgabe, m);
+        let setzen = |hw: HWND, r: Rechteck, extra_h: i32| {
+            // SICHER: eigenes Steuerelement.
+            let _ = unsafe {
+                MoveWindow(
+                    hw,
+                    layout::px(r.x, dpi),
+                    layout::px(r.y, dpi),
+                    layout::px(r.b, dpi),
+                    layout::px(r.h + extra_h, dpi),
+                    true,
+                )
+            };
+        };
+        let s = &self.s;
+        setzen(s.titel, f.titel, 0);
+        setzen(s.geraet_text, f.geraet_text, 0);
+        // Auswahlliste: Höhe schließt die aufgeklappte Liste ein (bis zu 10 Einträge)
+        setzen(s.geraet, f.geraet, 10 * m.zeile);
+        setzen(s.rolle_text, f.rolle_text, 0);
+        setzen(s.rolle, f.rolle, 0);
+        setzen(s.als_standard, f.als_standard, 0);
+        setzen(s.laut_text, f.laut_text, 0);
+        setzen(s.laut, f.laut, 0);
+        setzen(s.laut_zahl, f.laut_zahl, 0);
+        setzen(s.stumm, f.stumm, 0);
+        setzen(s.balance_text, f.balance_text, 0);
+        setzen(s.balance, f.balance, 0);
+        setzen(s.format_text, f.format_text, 0);
+        setzen(s.format, f.format, 0);
+        setzen(s.windows, f.windows, 0);
+        let titelzeile =
+            |r: Rechteck| Rechteck::neu(r.x, r.y, r.b, (2 * m.zeile).min(r.h.max(m.zeile)));
+        setzen(s.eingabe, titelzeile(ber.eingabe), 0);
+        setzen(s.kamera, titelzeile(ber.kamera), 0);
+        setzen(s.hinweis, ber.hinweis, 0);
+        // Aufgeklappte Liste so breit wie der längste Name, höchstens doppelte Feldbreite
+        let namen: Vec<&str> = self.geraete.iter().map(|g| g.name.as_str()).collect();
+        let breit = messen(self.hwnd, self.schrift, &namen)
+            .iter()
+            .map(|s| s.cx)
+            .max()
+            .unwrap_or(0)
+            + layout::px(24, dpi);
+        let feld = layout::px(f.geraet.b, dpi);
+        senden(
+            s.geraet,
+            CB_SETDROPPEDWIDTH,
+            breit.clamp(feld, 2 * feld) as usize,
+            0,
+        );
+    }
+
+    fn hinweis(&self, t: &str) {
+        text_setzen(self.s.hinweis, t);
+    }
+
+    /// Geräteliste neu lesen; bei Änderung Auswahlliste neu füllen.
+    fn liste_laden(&mut self) {
+        let neu = match audio::aktive_geraete(true) {
+            Ok(l) => l,
+            Err(e) => {
+                self.hinweis(&format!("Geräte nicht lesbar: {}", fehler(&e)));
+                return;
+            }
+        };
+        if neu == self.geraete && self.aktuell.is_some() {
+            return;
+        }
+        let gewaehlt = self.aktuell.as_ref().map(|(id, _)| id.clone());
+        self.geraete = neu;
+        senden(self.s.geraet, CB_RESETCONTENT, 0, 0);
+        for g in &self.geraete {
+            let t = hs(&g.name);
+            senden(self.s.geraet, CB_ADDSTRING, 0, t.as_ptr() as isize);
+        }
+        // bisher gewähltes Gerät behalten, sonst das Standardgerät
+        let index = gewaehlt
+            .and_then(|id| self.geraete.iter().position(|g| g.id == id))
+            .or_else(|| self.geraete.iter().position(|g| g.standard))
+            .or(if self.geraete.is_empty() {
+                None
+            } else {
+                Some(0)
+            });
+        match index {
+            Some(i) => {
+                senden(self.s.geraet, CB_SETCURSEL, i, 0);
+                self.geraet_waehlen(i);
+            }
+            None => {
+                self.aktuell = None;
+                self.hinweis("Kein aktives Ausgabegerät gefunden.");
+                self.anzeigen();
+            }
+        }
+        self.layout();
+    }
+
+    fn geraet_waehlen(&mut self, i: usize) {
+        let Some(g) = self.geraete.get(i) else { return };
+        if self.aktuell.as_ref().is_some_and(|(id, _)| *id == g.id) {
+            self.rolle_anzeigen();
+            return;
+        }
+        match Endpunkt::oeffnen(&g.id) {
+            Ok(e) => {
+                text_setzen(self.s.format, &e.format_text());
+                self.aktuell = Some((g.id.clone(), e));
+                self.pegel = None;
+            }
+            Err(e) => {
+                self.aktuell = None;
+                self.hinweis(&format!("{}: {}", g.name, fehler(&e)));
+            }
+        }
+        self.rolle_anzeigen();
+        self.anzeigen();
+    }
+
+    fn eintrag(&self) -> Option<&audio::Eintrag> {
+        let id = &self.aktuell.as_ref()?.0;
+        self.geraete.iter().find(|g| g.id == *id)
+    }
+
+    fn rolle_anzeigen(&self) {
+        let (t, beides) = match self.eintrag() {
+            Some(g) if g.standard && g.kommunikation => ("Standard und Kommunikation", true),
+            Some(g) if g.standard => ("Standard", false),
+            Some(g) if g.kommunikation => ("Kommunikation", false),
+            Some(_) => ("–", false),
+            None => ("", true),
+        };
+        text_setzen(self.s.rolle, t);
+        aktiv_setzen(self.s.als_standard, !beides);
+    }
+
+    /// Lautstärke, Stumm und Balance vom Gerät lesen und anzeigen (wenn sich etwas geändert hat).
+    fn anzeigen(&mut self) {
+        let neu = self.aktuell.as_ref().and_then(|(_, e)| e.lesen().ok());
+        if neu == self.pegel {
+            return;
+        }
+        let s = &self.s;
+        let an = neu.is_some();
+        for h in [s.laut, s.stumm, s.balance] {
+            aktiv_setzen(h, an);
+        }
+        if let Some(p) = &neu {
+            // SICHER: Aufruf ohne Zeiger.
+            let gezogen = unsafe { GetCapture() };
+            let proz = ausgabe::prozent(p.gesamt);
+            if gezogen != s.laut {
+                senden(s.laut, TBM_SETPOS, 1, proz as isize);
+            }
+            text_setzen(s.laut_zahl, &proz.to_string());
+            senden(
+                s.stumm,
+                BM_SETCHECK,
+                if p.stumm { BST_CHECKED.0 as usize } else { 0 },
+                0,
+            );
+            let zwei = p.kanaele.len() == 2;
+            aktiv_setzen(s.balance, zwei);
+            if zwei && gezogen != s.balance {
+                let b = ausgabe::balance(p.kanaele[0], p.kanaele[1]);
+                senden(s.balance, TBM_SETPOS, 1, b as isize);
+            }
+        } else {
+            text_setzen(s.laut_zahl, "");
+            text_setzen(s.format, "");
+        }
+        self.pegel = neu;
+    }
+
+    fn befehl(&mut self, id: i32, code: u32) {
+        match (id, code) {
+            (ID_GERAET, CBN_SELCHANGE) => {
+                let i = senden(self.s.geraet, CB_GETCURSEL, 0, 0);
+                if i >= 0 {
+                    self.geraet_waehlen(i as usize);
+                }
+            }
+            (ID_ALS_STANDARD, _) => {
+                let Some((id, _)) = &self.aktuell else { return };
+                match super::policy_config::standard_setzen(id, super::policy_config::Rollen::Alle)
+                {
+                    Ok(()) => {
+                        self.hinweis("Als Standardgerät festgelegt (Standard und Kommunikation).");
+                        self.geraete.clear(); // erzwingt Neuladen
+                        self.liste_laden();
+                    }
+                    Err(e) => {
+                        self.hinweis(&format!("Standard setzen nicht möglich: {}", fehler(&e)))
+                    }
+                }
+            }
+            (ID_STUMM, _) => {
+                let an = senden(self.s.stumm, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+                if let Some((_, e)) = &self.aktuell
+                    && let Err(x) = e.stumm_setzen(an)
+                {
+                    self.hinweis(&format!("Stumm: {}", fehler(&x)));
+                }
+                self.anzeigen();
+            }
+            (ID_WINDOWS, _) => {
+                // SICHER: feste, nullterminierte Zeichenketten; öffnet die Windows-Einstellungen.
+                unsafe {
+                    ShellExecuteW(
+                        Some(self.hwnd),
+                        w!("open"),
+                        w!("ms-settings:sound"),
+                        PCWSTR::null(),
+                        PCWSTR::null(),
+                        SW_SHOWNORMAL,
+                    )
+                };
+            }
+            _ => {}
+        }
+    }
+
+    fn regler(&mut self, h: HWND) {
+        let Some((_, e)) = &self.aktuell else { return };
+        let pos = senden(h, TBM_GETPOS, 0, 0) as i32;
+        let r = if h == self.s.laut {
+            text_setzen(self.s.laut_zahl, &pos.to_string());
+            e.gesamt_setzen(ausgabe::skalar(pos))
+        } else if h == self.s.balance {
+            let gesamt = self
+                .pegel
+                .as_ref()
+                .map(|p| p.kanaele.iter().copied().fold(0.0f32, f32::max))
+                .unwrap_or(1.0);
+            let (l, r) = ausgabe::kanaele(gesamt, pos);
+            e.kanal_setzen(0, l).and_then(|_| e.kanal_setzen(1, r))
+        } else {
+            return;
+        };
+        if let Err(x) = r {
+            self.hinweis(&format!("Lautstärke: {}", fehler(&x)));
+        }
+    }
+
+    fn takt(&mut self) {
+        self.takt = self.takt.wrapping_add(1);
+        if self.takt.is_multiple_of(LISTE_ALLE) {
+            self.liste_laden();
+            self.rolle_anzeigen();
+        }
+        self.anzeigen();
+    }
+}
+
+impl Drop for Zustand {
+    fn drop(&mut self) {
+        if !self.schrift.is_invalid() {
+            // SICHER: Fenster ist zerstört, die Schrift wird nicht mehr benutzt.
+            let _ = unsafe { DeleteObject(HGDIOBJ(self.schrift.0)) };
+        }
+    }
+}
+
+fn zustand(hwnd: HWND) -> Option<&'static RefCell<Zustand>> {
+    // SICHER: GWLP_USERDATA enthält entweder 0 oder den Zeiger aus `Box::into_raw` in `starten`,
+    // der bis nach dem Ende der Nachrichtenschleife gültig bleibt.
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const RefCell<Zustand>;
+    // SICHER: siehe oben.
+    unsafe { p.as_ref() }
+}
+
+unsafe extern "system" fn fensterfunktion(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        WM_SIZE => {
+            if let Some(z) = zustand(hwnd) {
+                match z.try_borrow() {
+                    Ok(z) => z.layout(),
+                    Err(_) => {
+                        // SICHER: eigene Nachricht an das eigene Fenster.
+                        let _ =
+                            unsafe { PostMessageW(Some(hwnd), WM_LAYOUT, WPARAM(0), LPARAM(0)) };
+                    }
+                }
+            }
+            return LRESULT(0);
+        }
+        WM_LAYOUT => {
+            if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow()) {
+                z.layout();
+            }
+            return LRESULT(0);
+        }
+        WM_GETMINMAXINFO => {
+            // SICHER: bei WM_GETMINMAXINFO zeigt lparam auf eine gültige MINMAXINFO.
+            let mmi = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
+            // SICHER: Aufruf ohne Zeiger.
+            let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+            mmi.ptMinTrackSize.x = layout::px(layout::MIN_FENSTER.0, dpi);
+            mmi.ptMinTrackSize.y = layout::px(layout::MIN_FENSTER.1, dpi);
+            return LRESULT(0);
+        }
+        WM_DPICHANGED => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.dpi = ((wparam.0 >> 16) & 0xFFFF) as u32;
+                z.schrift_setzen();
+            }
+            // SICHER: bei WM_DPICHANGED zeigt lparam auf das von Windows vorgeschlagene Rechteck.
+            let r = unsafe { *(lparam.0 as *const RECT) };
+            // SICHER: eigenes Fenster; löst WM_SIZE aus (Zustand ist hier nicht ausgeliehen).
+            let _ = unsafe {
+                SetWindowPos(
+                    hwnd,
+                    None,
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                )
+            };
+            return LRESULT(0);
+        }
+        WM_COMMAND => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.befehl(
+                    (wparam.0 & 0xFFFF) as i32,
+                    ((wparam.0 >> 16) & 0xFFFF) as u32,
+                );
+            }
+            return LRESULT(0);
+        }
+        WM_HSCROLL => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.regler(HWND(lparam.0 as *mut core::ffi::c_void));
+            }
+            return LRESULT(0);
+        }
+        WM_TIMER => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.takt();
+            }
+            return LRESULT(0);
+        }
+        WM_DESTROY => {
+            // SICHER: eigenes Fenster und eigener Takt.
+            unsafe {
+                let _ = KillTimer(Some(hwnd), TAKT);
+                PostQuitMessage(0);
+            }
+            return LRESULT(0);
+        }
+        _ => {}
+    }
+    // SICHER: Standardbehandlung von Windows.
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+}
+
+/// Fehlermeldung als Meldungsfenster (im Fenstermodus gibt es keine Konsole).
+pub fn meldung(text: &str) {
+    // SICHER: nullterminierte Texte, kein Elternfenster.
+    unsafe { MessageBoxW(None, &hs(text), w!("somika"), MB_OK | MB_ICONERROR) };
+}
+
+/// Fenster öffnen und die Nachrichtenschleife bis zum Schließen ausführen.
+pub fn starten(version: &str) -> Result<(), String> {
+    let e = |x: windows::core::Error| fehler(&x);
+    let icc = INITCOMMONCONTROLSEX {
+        dwSize: core::mem::size_of::<INITCOMMONCONTROLSEX>() as u32,
+        dwICC: ICC_BAR_CLASSES | ICC_STANDARD_CLASSES,
+    };
+    // SICHER: Zeiger auf lokale Struktur.
+    let _ = unsafe { InitCommonControlsEx(&icc) };
+    // SICHER: Modul der eigenen exe.
+    let instanz = unsafe { GetModuleHandleW(None) }.map_err(e)?;
+    let klasse = WNDCLASSEXW {
+        cbSize: core::mem::size_of::<WNDCLASSEXW>() as u32,
+        lpfnWndProc: Some(fensterfunktion),
+        hInstance: instanz.into(),
+        // SICHER: Systemcursor.
+        hCursor: unsafe { LoadCursorW(None, IDC_ARROW) }.map_err(e)?,
+        // SICHER: Systemfarbe, gehört Windows.
+        hbrBackground: unsafe { GetSysColorBrush(COLOR_BTNFACE) },
+        lpszClassName: w!("somika.fenster"),
+        ..Default::default()
+    };
+    // SICHER: Zeiger auf lokale, vollständig gefüllte Struktur.
+    if unsafe { RegisterClassExW(&klasse) } == 0 {
+        return Err(e(windows::core::Error::from_thread()));
+    }
+    let titel = format!("somika {version}");
+    let stil = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    // SICHER: registrierte Klasse, nullterminierte Texte.
+    let hwnd = unsafe {
+        CreateWindowExW(
+            WS_EX_CONTROLPARENT,
+            w!("somika.fenster"),
+            &hs(&titel),
+            stil,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            None,
+            None,
+            Some(instanz.into()),
+            None,
+        )
+    }
+    .map_err(e)?;
+    // SICHER: Aufruf ohne Zeiger.
+    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+
+    let t = WS_TABSTOP.0;
+    let st = SS_ZEILE;
+    let statik = w!("STATIC");
+    let knopf = w!("BUTTON");
+    let s = Steuer {
+        titel: kind(hwnd, statik, "AUSGABE", st, 0).map_err(e)?,
+        geraet_text: kind(hwnd, statik, "Gerät", st, 0).map_err(e)?,
+        geraet: kind(
+            hwnd,
+            w!("COMBOBOX"),
+            "",
+            t | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
+            ID_GERAET,
+        )
+        .map_err(e)?,
+        rolle_text: kind(hwnd, statik, "Rolle", st, 0).map_err(e)?,
+        rolle: kind(hwnd, statik, "", st, 0).map_err(e)?,
+        als_standard: kind(
+            hwnd,
+            knopf,
+            "Als Standard",
+            t | BS_PUSHBUTTON as u32,
+            ID_ALS_STANDARD,
+        )
+        .map_err(e)?,
+        laut_text: kind(hwnd, statik, "Lautstärke", st, 0).map_err(e)?,
+        laut: kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_NOTICKS, 0).map_err(e)?,
+        laut_zahl: kind(hwnd, statik, "", st | 0x0002, 0).map_err(e)?, // SS_RIGHT
+        stumm: kind(hwnd, knopf, "Stumm", t | BS_AUTOCHECKBOX as u32, ID_STUMM).map_err(e)?,
+        balance_text: kind(hwnd, statik, "Balance", st, 0).map_err(e)?,
+        balance: kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_AUTOTICKS | TBS_BOTH, 0).map_err(e)?,
+        format_text: kind(hwnd, statik, "Format", st, 0).map_err(e)?,
+        format: kind(hwnd, statik, "", st, 0).map_err(e)?,
+        windows: kind(
+            hwnd,
+            knopf,
+            "In Windows öffnen",
+            t | BS_PUSHBUTTON as u32,
+            ID_WINDOWS,
+        )
+        .map_err(e)?,
+        eingabe: kind(hwnd, statik, "EINGABE\r\nfolgt mit 0.2.0", 0, 0).map_err(e)?,
+        kamera: kind(hwnd, statik, "KAMERA\r\nfolgt mit 0.3.0", 0, 0).map_err(e)?,
+        hinweis: kind(hwnd, statik, "", st, 0).map_err(e)?,
+    };
+    senden(s.laut, TBM_SETRANGEMIN, 0, 0);
+    senden(s.laut, TBM_SETRANGEMAX, 1, 100);
+    senden(s.laut, TBM_SETPAGESIZE, 0, 10);
+    senden(s.balance, TBM_SETRANGEMIN, 0, -100);
+    senden(s.balance, TBM_SETRANGEMAX, 1, 100);
+    senden(s.balance, TBM_SETPAGESIZE, 0, 10);
+    senden(s.balance, TBM_SETTICFREQ, 100, 0);
+
+    let mut z = Zustand {
+        hwnd,
+        dpi,
+        schrift: HFONT::default(),
+        masse: Masse {
+            zeile: 28,
+            beschriftung: 80,
+            zahl: 28,
+            stumm: 64,
+            knopf: 120,
+        },
+        s,
+        geraete: Vec::new(),
+        aktuell: None,
+        pegel: None,
+        takt: 0,
+    };
+    z.schrift_setzen();
+    z.hinweis("Änderungen wirken sofort in Windows.");
+    z.liste_laden();
+    let zeiger = Box::into_raw(Box::new(RefCell::new(z)));
+    // SICHER: Zeiger bleibt gültig, bis er nach der Nachrichtenschleife wieder übernommen wird.
+    unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, zeiger as isize) };
+
+    // Startgröße: 1180 × 720 DIP, höchstens 80 % der Arbeitsfläche, mittig
+    let mut arbeit = RECT::default();
+    // SICHER: Zeiger auf lokale Struktur.
+    let _ = unsafe {
+        SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(&mut arbeit as *mut _ as *mut core::ffi::c_void),
+            Default::default(),
+        )
+    };
+    let (ab, ah) = (arbeit.right - arbeit.left, arbeit.bottom - arbeit.top);
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: layout::px(1180, dpi),
+        bottom: layout::px(720, dpi),
+    };
+    // SICHER: Zeiger auf lokale Struktur.
+    let _ = unsafe { AdjustWindowRectExForDpi(&mut r, stil, false, WS_EX_CONTROLPARENT, dpi) };
+    let (fb, fh) = (
+        (r.right - r.left).min(ab * 4 / 5),
+        (r.bottom - r.top).min(ah * 4 / 5),
+    );
+    // SICHER: eigenes Fenster; der Zustand ist nicht ausgeliehen.
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            arbeit.left + (ab - fb) / 2,
+            arbeit.top + (ah - fh) / 2,
+            fb,
+            fh,
+            SWP_NOZORDER,
+        );
+        let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
+        SetTimer(Some(hwnd), TAKT, TAKT_MS, None);
+    }
+
+    let mut msg = MSG::default();
+    // SICHER: Standard-Nachrichtenschleife; IsDialogMessageW für Tab-Taste und Zugriffstasten.
+    unsafe {
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            if !IsDialogMessageW(hwnd, &msg).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        drop(Box::from_raw(zeiger));
+    }
+    Ok(())
+}

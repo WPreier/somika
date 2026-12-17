@@ -54,7 +54,9 @@ flowchart TB
 
 * Einstellungen von somika selbst (Fenstergröße, gewählte Kamera, Sprache, Vorschau an/aus): `somika.ini` **neben der exe**, wenn das Verzeichnis beschreibbar ist (USB-Stick), sonst `%APPDATA%\somika\somika.ini`. Format INI, eigener Leser (~100 Zeilen), keine Bibliothek.
 * Kein Eintrag in Autostart, Uninstall, Dateizuordnungen. Löschen der exe (und ggf. `%APPDATA%\somika`) entfernt alles (CRA Anhang II 8 d).
-* Manifest eingebettet: `asInvoker`, `PerMonitorV2`, Common Controls 6, `longPathAware`, UTF-8-Codepage, `supportedOS` Windows 10/11 (gleiche GUID; Windows 11 hat keine eigene), dazu Prüfung beim Start: Build < 26100 → Hinweis „somika braucht Windows 11 24H2 oder neuer“ und Ende.
+* Manifest eingebettet: `asInvoker`, `PerMonitorV2`, Common Controls 6, `longPathAware`, UTF-8-Codepage, `supportedOS` Windows 10/11 (gleiche GUID; Windows 11 hat keine eigene), dazu Prüfung beim Start: Build < 26100 → Hinweis „somika braucht Windows 11 24H2 oder neuer“ und Ende. **Umsetzung (0.0.13):** Datei `res/somika.exe.manifest`; `build.rs` übergibt sie dem Microsoft-Linker (`/MANIFEST:EMBED /MANIFESTINPUT:`), also ohne Ressourcen-Compiler und ohne zusätzliche Bibliothek. Die CI prüft, dass das Manifest in der exe steckt.
+* **Fensterprogramm** (`windows_subsystem = "windows"`, ab 0.0.13): Doppelklick öffnet nur das Fenster, keine Konsole. Die Befehle der Kommandozeile (`probe`, `standard` …) hängen sich an die Konsole des Aufrufers an (`AttachConsole`); in PowerShell `| Out-Host` anhängen, damit PowerShell auf das Ende wartet.
+* **Threads:** Das Fenster läuft im Haupt-Thread mit COM im Single-Thread-Apartment; die Kommandozeile im Multi-Thread-Apartment wie bisher.
 * Sprachen: Deutsch und Englisch als Zeichenketten-Tabellen im Programm; Auswahl nach `GetUserDefaultUILanguage`.
 
 ## 2.5 Mindestanforderungen

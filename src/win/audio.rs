@@ -329,3 +329,117 @@ pub fn lesen(
     }
     Ok(geraete)
 }
+
+// ---------------------------------------------------------------------------------------------
+// Für das Fenster (M1): aktive Ausgabegeräte, Lautstärke lesen und setzen.
+// ---------------------------------------------------------------------------------------------
+
+/// Ein aktives Ausgabegerät für die Auswahlliste.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Eintrag {
+    pub id: String,
+    pub name: String,
+    pub standard: bool,
+    pub kommunikation: bool,
+}
+
+/// Alle **aktiven** Geräte einer Richtung (Befund M0 W-05: nur aktive anzeigen).
+pub fn aktive_geraete(ausgabe: bool) -> Result<Vec<Eintrag>> {
+    let fluss = if ausgabe { eRender } else { eCapture };
+    let aufz = geraete_aufzaehler()?;
+    let std_konsole = standard_id(&aufz, fluss, eConsole);
+    let std_komm = standard_id(&aufz, fluss, eCommunications);
+    // SICHER: Aufruf ohne Zeiger.
+    let sammlung = unsafe { aufz.EnumAudioEndpoints(fluss, DEVICE_STATE_ACTIVE)? };
+    // SICHER: Aufruf ohne Zeiger.
+    let anzahl = unsafe { sammlung.GetCount()? };
+    let mut liste = Vec::new();
+    for i in 0..anzahl {
+        // SICHER: Index innerhalb der Anzahl; GetId wird übernommen.
+        let g = unsafe { sammlung.Item(i)? };
+        let id = unsafe { text_uebernehmen(g.GetId()?) };
+        liste.push(Eintrag {
+            name: name(&g).unwrap_or_else(|_| id.clone()),
+            standard: std_konsole.as_deref() == Some(id.as_str()),
+            kommunikation: std_komm.as_deref() == Some(id.as_str()),
+            id,
+        });
+    }
+    Ok(liste)
+}
+
+/// Aktueller Zustand eines Endpunkts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pegel {
+    pub gesamt: f32,
+    pub stumm: bool,
+    pub kanaele: Vec<f32>,
+}
+
+/// Ein geöffnetes Gerät mit Lautstärkesteuerung.
+pub struct Endpunkt {
+    geraet: IMMDevice,
+    lautstaerke: IAudioEndpointVolume,
+}
+
+impl Endpunkt {
+    pub fn oeffnen(id: &str) -> Result<Self> {
+        let aufz = geraete_aufzaehler()?;
+        let id = windows::core::HSTRING::from(id);
+        // SICHER: nullterminierte ID.
+        let geraet = unsafe { aufz.GetDevice(windows::core::PCWSTR(id.as_ptr()))? };
+        // SICHER: Activate liefert ein gültiges IAudioEndpointVolume.
+        let lautstaerke = unsafe { geraet.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)? };
+        Ok(Self {
+            geraet,
+            lautstaerke,
+        })
+    }
+
+    pub fn lesen(&self) -> Result<Pegel> {
+        let v = &self.lautstaerke;
+        // SICHER: Aufrufe ohne Zeiger; Kanalindex innerhalb der Anzahl.
+        unsafe {
+            let n = v.GetChannelCount()?;
+            Ok(Pegel {
+                gesamt: v.GetMasterVolumeLevelScalar()?,
+                stumm: v.GetMute()?.as_bool(),
+                kanaele: (0..n)
+                    .map(|k| v.GetChannelVolumeLevelScalar(k))
+                    .collect::<Result<_>>()?,
+            })
+        }
+    }
+
+    pub fn gesamt_setzen(&self, wert: f32) -> Result<()> {
+        // SICHER: Wert begrenzt; kein Ereigniskontext.
+        unsafe {
+            self.lautstaerke
+                .SetMasterVolumeLevelScalar(wert.clamp(0.0, 1.0), core::ptr::null())
+        }
+    }
+
+    pub fn stumm_setzen(&self, stumm: bool) -> Result<()> {
+        // SICHER: kein Ereigniskontext.
+        unsafe { self.lautstaerke.SetMute(stumm, core::ptr::null()) }
+    }
+
+    pub fn kanal_setzen(&self, kanal: u32, wert: f32) -> Result<()> {
+        // SICHER: Wert begrenzt; ein falscher Kanal liefert einen Fehler von Windows.
+        unsafe {
+            self.lautstaerke.SetChannelVolumeLevelScalar(
+                kanal,
+                wert.clamp(0.0, 1.0),
+                core::ptr::null(),
+            )
+        }
+    }
+
+    /// Format aus den Einstellungen als Text, z. B. „2 Kanäle, 16 Bit, 48000 Hz“.
+    pub fn format_text(&self) -> String {
+        match geraeteformat(&self.geraet) {
+            Ok(f) => crate::bericht::format_text(&f),
+            Err(e) => format!("– ({})", fehler(&e)),
+        }
+    }
+}

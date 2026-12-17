@@ -2,6 +2,17 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.13] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „M1 starten“. Was: Code (erstes Fenster), CI, Doku.
+
+* **Erstes Programmfenster** (M1-1, M1-3 teilweise): `somika.exe` ohne Angaben öffnet ein Fenster mit dem Bereich **Ausgabe**: nur aktive Geräte, Rolle und „Als Standard“ (`IPolicyConfig`), Lautstärke mit Zahl, Stumm, Balance (zwei Kanäle), Format, „In Windows öffnen“ (`ms-settings:sound`), Hinweiszeile. Eingabe und Kamera als Platzhalter. Änderungen von außen werden alle 0,4 s nachgelesen.
+* Layout nach `docs/03` in `src/layout.rs` (drei/zwei/eine Spalte, Feldregeln, DIP↔Pixel) mit Tests; Systemschrift je DPI, Neuberechnung bei `WM_DPICHANGED`, Mindestgröße 480 × 400 DIP, Startgröße 1180 × 720 DIP (höchstens 80 % der Arbeitsfläche), Tab-Taste zwischen den Feldern.
+* **Manifest** (`res/somika.exe.manifest`: `asInvoker`, `PerMonitorV2`, Common Controls 6, UTF-8, `longPathAware`), eingebettet durch `build.rs` über den Microsoft-Linker, ohne zusätzliche Bibliothek. CI prüft das.
+* **Fensterprogramm:** keine Konsole beim Doppelklick; Kommandozeilen-Befehle hängen sich an die aufrufende Konsole an (in PowerShell `| Out-Host`). CI entsprechend angepasst.
+* `src/ausgabe.rs` (Prozent, Balance) mit Tests; jetzt 18 Tests. Neue Funktionsgruppen von `windows-rs` (Gdi, Controls, HiDpi, Shell, WindowsAndMessaging, Console); kein neuer Baustein.
+* Doku: `docs/04` (Stand M1, Testanleitung für das Fenster), `docs/02` (Manifest, Fensterprogramm, Threads), `docs/09` (Hinweis `| Out-Host`, Code-Aufbau).
+
 ## [0.0.12] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Antwort auf F-12 „Variante a nehmen“. Was: Doku.
@@ -108,6 +119,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.13]: https://github.com/WPreier/somika/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/WPreier/somika/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/WPreier/somika/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/WPreier/somika/compare/v0.0.9...v0.0.10

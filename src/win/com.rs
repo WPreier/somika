@@ -7,7 +7,8 @@ use windows::Win32::Media::MediaFoundation::{
     MF_VERSION, MFSTARTUP_NOSOCKET, MFShutdown, MFStartup,
 };
 use windows::Win32::System::Com::{
-    COINIT_MULTITHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoInitializeEx,
+    CoTaskMemFree, CoUninitialize,
 };
 use windows::core::{PWSTR, Result};
 
@@ -18,6 +19,13 @@ impl Com {
     pub fn starten() -> Result<Com> {
         // SICHER: Aufruf ohne Zeiger; das passende CoUninitialize macht Drop genau einmal.
         unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok()? };
+        Ok(Com(()))
+    }
+
+    /// Für den Fenster-Thread: Single-Thread-Apartment (Voraussetzung für Shell-Aufrufe).
+    pub fn starten_sta() -> Result<Com> {
+        // SICHER: Aufruf ohne Zeiger; das passende CoUninitialize macht Drop genau einmal.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()? };
         Ok(Com(()))
     }
 }

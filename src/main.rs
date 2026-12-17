@@ -3,12 +3,17 @@
 
 //! somika – Sound, Mikrofon und Kamera unter Windows 11 auf einer Seite.
 //!
-//! Stand M0 (Vorversuch): nur die Kommandozeile. Die Oberfläche folgt mit 0.1.0.
+//! Ohne Angaben öffnet sich das Fenster (M1, ab 0.0.13); mit Befehl arbeitet es auf der Kommandozeile.
 
 // Unter Linux wird nur die plattformunabhängige Logik gebaut und getestet.
 #![cfg_attr(not(windows), allow(dead_code))]
+// Fensterprogramm: beim Doppelklick öffnet sich keine Konsole. Die Befehle der Kommandozeile
+// schreiben in die Konsole, aus der sie gestartet wurden (siehe `konsole_verbinden`).
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
+mod ausgabe;
 mod bericht;
+mod layout;
 mod steuerung;
 #[cfg(windows)]
 mod win;
@@ -21,6 +26,12 @@ const HILFE: &str = "\
 somika – Sound, Mikrofon und Kamera auf einer Seite (Vorversuch M0)
 
 Aufruf:
+  somika
+      Öffnet das Fenster (Bereich Ausgabe; Eingabe und Kamera folgen).
+
+  In PowerShell bitte „| Out-Host“ anhängen, damit PowerShell auf die Ausgabe wartet,
+  z. B.: .\\somika.exe probe | Out-Host
+
   somika probe [--datei <pfad.md>]
       Liest Audio-Geräte, Kameras und verfügbare Windows-Schnittstellen und gibt einen
       Bericht als Markdown aus (ohne --datei auf dem Bildschirm). Ändert nichts.
@@ -58,6 +69,20 @@ Lizenz: Apache-2.0. Mitautor: Claude (Anthropic).";
 
 fn main() -> ExitCode {
     let argumente: Vec<String> = std::env::args().skip(1).collect();
+    if argumente.is_empty() {
+        return match fenster() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(text) => {
+                #[cfg(windows)]
+                win::fenster::meldung(&text);
+                #[cfg(not(windows))]
+                eprintln!("Fehler: {text}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    #[cfg(windows)]
+    win::system::konsole_verbinden();
     match ausfuehren(&argumente) {
         Ok(()) => ExitCode::SUCCESS,
         Err(text) => {
@@ -70,6 +95,7 @@ fn main() -> ExitCode {
 /// Befehl aus der Kommandozeile.
 #[derive(Debug, PartialEq, Eq)]
 enum Befehl {
+    Fenster,
     Probe {
         datei: Option<String>,
     },
@@ -96,7 +122,8 @@ enum Befehl {
 fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
     let a: Vec<&str> = a.iter().map(String::as_str).collect();
     match a.as_slice() {
-        [] | ["hilfe"] | ["--help"] | ["-h"] | ["/?"] => Ok(Befehl::Hilfe),
+        [] => Ok(Befehl::Fenster),
+        ["hilfe"] | ["--help"] | ["-h"] | ["/?"] => Ok(Befehl::Hilfe),
         ["version"] | ["--version"] => Ok(Befehl::Version),
         ["probe"] => Ok(Befehl::Probe { datei: None }),
         ["probe", "--datei", pfad] => Ok(Befehl::Probe {
@@ -144,6 +171,7 @@ fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
 
 fn ausfuehren(a: &[String]) -> Result<(), String> {
     match befehl_lesen(a)? {
+        Befehl::Fenster => fenster(),
         Befehl::Hilfe => {
             println!("{HILFE}");
             Ok(())
@@ -217,6 +245,26 @@ fn standard(id: &str, rollen: &str) -> Result<(), String> {
     win::policy_config::standard_setzen(id, r).map_err(|e| win::fehler(&e))?;
     println!("Standardgerät gesetzt ({rollen}): {id}");
     Ok(())
+}
+
+/// Fenster: wie `vorbereiten`, aber COM im Single-Thread-Apartment (für die Oberfläche).
+#[cfg(windows)]
+fn fenster() -> Result<(), String> {
+    win::system::dll_suchpfad_haerten().map_err(|e| win::fehler(&e))?;
+    let build = win::system::build()?;
+    if build < win::system::MINDEST_BUILD {
+        return Err(format!(
+            "somika braucht Windows 11 24H2 (Build {}) oder neuer; gefunden: Build {build}.",
+            win::system::MINDEST_BUILD
+        ));
+    }
+    let _com = win::com::Com::starten_sta().map_err(|e| win::fehler(&e))?;
+    win::fenster::starten(VERSION)
+}
+
+#[cfg(not(windows))]
+fn fenster() -> Result<(), String> {
+    Err("somika läuft nur unter Windows 11.".into())
 }
 
 #[cfg(windows)]
@@ -374,7 +422,8 @@ mod tests {
 
     #[test]
     fn befehle() {
-        assert_eq!(befehl_lesen(&s(&[])), Ok(Befehl::Hilfe));
+        assert_eq!(befehl_lesen(&s(&[])), Ok(Befehl::Fenster));
+        assert_eq!(befehl_lesen(&s(&["hilfe"])), Ok(Befehl::Hilfe));
         assert_eq!(
             befehl_lesen(&s(&["probe"])),
             Ok(Befehl::Probe { datei: None })

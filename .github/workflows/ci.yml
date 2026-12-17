@@ -59,13 +59,21 @@ jobs:
         run: |
           cargo test --locked --target ${{ matrix.ziel }}
           $exe = "target/${{ matrix.ziel }}/release/somika.exe"
-          & $exe version
-          & $exe probe --datei probe-ci.md
+          # somika ist ab 0.0.13 ein Fensterprogramm: „| Out-Host“ lässt PowerShell auf das Ende warten
+          & $exe version | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $exe probe --datei probe-ci.md | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-Content probe-ci.md
           # nur lesende Aufrufe der Schreibversuche M0-4/M0-5 (der Runner hat keine Kamera)
-          & $exe kamera-standard
-          & $exe mono
-          & $exe ducking
+          & $exe kamera-standard | Out-Host
+          & $exe mono | Out-Host
+          & $exe ducking | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Manifest eingebettet?
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $exe)))
+          if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }
+          Write-Host 'Manifest eingebettet (PerMonitorV2, Common Controls 6, asInvoker)'
       - name: Prüfsumme
         shell: pwsh
         run: |

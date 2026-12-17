@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Wolfgang Preier, Penguin Power Communication (PPC). Mitautor: Claude (Anthropic).
+
+//! Layout-Berechnung nach docs/03-oberflaeche.md. Reine Funktionen in DIP (96 DPI = 100 %),
+//! ohne Windows-Code, daher unter Linux getestet. Das Fenster rechnet das Ergebnis mit der
+//! DPI des Monitors in Pixel um.
+
+/// Rechteck in DIP.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Rechteck {
+    pub x: i32,
+    pub y: i32,
+    pub b: i32,
+    pub h: i32,
+}
+
+impl Rechteck {
+    pub const fn neu(x: i32, y: i32, b: i32, h: i32) -> Self {
+        Self { x, y, b, h }
+    }
+    pub const fn rechts(&self) -> i32 {
+        self.x + self.b
+    }
+    #[cfg(test)]
+    pub const fn unten(&self) -> i32 {
+        self.y + self.h
+    }
+}
+
+pub const RAND: i32 = 12;
+pub const ZEILENABSTAND: i32 = 6;
+pub const SPALTENABSTAND: i32 = 16;
+pub const MIN_FENSTER: (i32, i32) = (480, 400);
+pub const AUDIO_MIN: i32 = 280;
+pub const AUDIO_MAX: i32 = 420;
+pub const KAMERA_MIN: i32 = 320;
+
+/// Wie die drei Bereiche angeordnet sind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anordnung {
+    /// ≥ 960 DIP: Ausgabe | Eingabe | Kamera
+    DreiSpalten,
+    /// 640 bis 959 DIP: Ausgabe und Eingabe links untereinander, Kamera rechts
+    ZweiSpalten,
+    /// < 640 DIP: alles untereinander
+    EineSpalte,
+}
+
+pub fn anordnung(breite: i32) -> Anordnung {
+    if breite >= 960 {
+        Anordnung::DreiSpalten
+    } else if breite >= 640 {
+        Anordnung::ZweiSpalten
+    } else {
+        Anordnung::EineSpalte
+    }
+}
+
+/// Maße, die vom Text abhängen (gemessen mit der Systemschrift).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Masse {
+    /// Zeilenhöhe: max(Schrifthöhe + 10, 28)
+    pub zeile: i32,
+    /// breiteste Beschriftung der Spalte + 8
+    pub beschriftung: i32,
+    /// Breite des Zahlenfelds („100“ gemessen + 6)
+    pub zahl: i32,
+    /// Breite des Stumm-Knopfs (Text gemessen + Kästchen)
+    pub stumm: i32,
+    /// Breite eines Textknopfs („Als Standard“, gemessen + 24)
+    pub knopf: i32,
+}
+
+pub fn zeilenhoehe(schrift: i32) -> i32 {
+    (schrift + 10).max(28)
+}
+
+/// Die drei Bereiche und die Hinweiszeile. `hoehe_audio` ist die Höhe, die Ausgabe bzw. Eingabe
+/// brauchen (für die Anordnung untereinander).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bereiche {
+    pub anordnung: Anordnung,
+    pub ausgabe: Rechteck,
+    pub eingabe: Rechteck,
+    pub kamera: Rechteck,
+    pub hinweis: Rechteck,
+}
+
+pub fn bereiche(breite: i32, hoehe: i32, zeile: i32, hoehe_audio: i32) -> Bereiche {
+    let breite = breite.max(MIN_FENSTER.0);
+    let hoehe = hoehe.max(MIN_FENSTER.1);
+    let hinweis = Rechteck::neu(RAND, hoehe - RAND - zeile, breite - 2 * RAND, zeile);
+    let oben = RAND;
+    let nutzhoehe = (hinweis.y - ZEILENABSTAND - oben).max(zeile);
+    let innen = breite - 2 * RAND;
+    let a = anordnung(breite);
+    let (ausgabe, eingabe, kamera) = match a {
+        Anordnung::DreiSpalten => {
+            let audio = (innen * 3 / 10).clamp(AUDIO_MIN, AUDIO_MAX);
+            let kam = innen - 2 * audio - 2 * SPALTENABSTAND;
+            let x2 = RAND + audio + SPALTENABSTAND;
+            let x3 = x2 + audio + SPALTENABSTAND;
+            (
+                Rechteck::neu(RAND, oben, audio, nutzhoehe),
+                Rechteck::neu(x2, oben, audio, nutzhoehe),
+                Rechteck::neu(x3, oben, kam.max(KAMERA_MIN.min(kam)), nutzhoehe),
+            )
+        }
+        Anordnung::ZweiSpalten => {
+            let audio = (innen * 45 / 100).clamp(AUDIO_MIN, AUDIO_MAX);
+            let kam = innen - audio - SPALTENABSTAND;
+            let h1 = hoehe_audio.min(nutzhoehe);
+            (
+                Rechteck::neu(RAND, oben, audio, h1),
+                Rechteck::neu(
+                    RAND,
+                    oben + h1 + SPALTENABSTAND,
+                    audio,
+                    (nutzhoehe - h1 - SPALTENABSTAND).max(0),
+                ),
+                Rechteck::neu(RAND + audio + SPALTENABSTAND, oben, kam, nutzhoehe),
+            )
+        }
+        Anordnung::EineSpalte => {
+            let b = innen;
+            let y2 = oben + hoehe_audio + SPALTENABSTAND;
+            let y3 = y2 + hoehe_audio + SPALTENABSTAND;
+            (
+                Rechteck::neu(RAND, oben, b, hoehe_audio),
+                Rechteck::neu(RAND, y2, b, hoehe_audio),
+                Rechteck::neu(RAND, y3, b, (hinweis.y - ZEILENABSTAND - y3).max(0)),
+            )
+        }
+    };
+    Bereiche {
+        anordnung: a,
+        ausgabe,
+        eingabe,
+        kamera,
+        hinweis,
+    }
+}
+
+/// Felder des Bereichs Ausgabe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AusgabeFelder {
+    pub titel: Rechteck,
+    pub geraet_text: Rechteck,
+    pub geraet: Rechteck,
+    pub rolle_text: Rechteck,
+    pub rolle: Rechteck,
+    pub als_standard: Rechteck,
+    pub laut_text: Rechteck,
+    pub laut: Rechteck,
+    pub laut_zahl: Rechteck,
+    pub stumm: Rechteck,
+    pub balance_text: Rechteck,
+    pub balance: Rechteck,
+    pub format_text: Rechteck,
+    pub format: Rechteck,
+    pub windows: Rechteck,
+    /// Höhe des ganzen Bereichs
+    pub hoehe: i32,
+}
+
+/// Zeilen der Ausgabe: Titel, Gerät, Rolle, Lautstärke, Balance, Format, Knopf „In Windows öffnen“.
+pub const AUSGABE_ZEILEN: i32 = 7;
+
+pub fn ausgabe_hoehe(zeile: i32) -> i32 {
+    AUSGABE_ZEILEN * zeile + (AUSGABE_ZEILEN - 1) * ZEILENABSTAND
+}
+
+pub fn ausgabe(s: Rechteck, m: &Masse) -> AusgabeFelder {
+    let z = m.zeile;
+    let schritt = z + ZEILENABSTAND;
+    let y = |n: i32| s.y + n * schritt;
+    let besch = m.beschriftung.min(s.b * 2 / 5);
+    let feld_x = s.x + besch;
+    let feld_b = (s.rechts() - feld_x).max(0);
+    let beschriftung = |n: i32| Rechteck::neu(s.x, y(n), besch, z);
+    // Lautstärke: Regler | Zahl | Stumm
+    let stumm = Rechteck::neu(s.rechts() - m.stumm, y(3), m.stumm, z);
+    let laut_zahl = Rechteck::neu(stumm.x - 4 - m.zahl, y(3), m.zahl, z);
+    let laut = Rechteck::neu(feld_x, y(3), (laut_zahl.x - 4 - feld_x).max(0), z);
+    let knopf = m.knopf.min(feld_b);
+    AusgabeFelder {
+        titel: Rechteck::neu(s.x, y(0), s.b, z),
+        geraet_text: beschriftung(1),
+        geraet: Rechteck::neu(feld_x, y(1), feld_b, z),
+        rolle_text: beschriftung(2),
+        rolle: Rechteck::neu(feld_x, y(2), (feld_b - knopf - 4).max(0), z),
+        als_standard: Rechteck::neu(s.rechts() - knopf, y(2), knopf, z),
+        laut_text: beschriftung(3),
+        laut,
+        laut_zahl,
+        stumm,
+        balance_text: beschriftung(4),
+        balance: Rechteck::neu(feld_x, y(4), (laut_zahl.rechts() - feld_x).max(0), z),
+        format_text: beschriftung(5),
+        format: Rechteck::neu(feld_x, y(5), feld_b, z),
+        windows: Rechteck::neu(s.x, y(6), m.knopf.max(160).min(s.b), z),
+        hoehe: ausgabe_hoehe(z),
+    }
+}
+
+/// DIP in Pixel bei `dpi` (gerundet wie `MulDiv`).
+pub fn px(dip: i32, dpi: u32) -> i32 {
+    let dpi = dpi as i64;
+    ((dip as i64 * dpi + 48) / 96) as i32
+}
+
+/// Pixel in DIP bei `dpi`.
+pub fn dip(px: i32, dpi: u32) -> i32 {
+    let dpi = (dpi as i64).max(1);
+    ((px as i64 * 96 + dpi / 2) / dpi) as i32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const M: Masse = Masse {
+        zeile: 28,
+        beschriftung: 80,
+        zahl: 28,
+        stumm: 64,
+        knopf: 110,
+    };
+
+    fn innerhalb(r: &Rechteck, s: &Rechteck) -> bool {
+        r.x >= s.x && r.rechts() <= s.rechts() && r.b >= 0 && r.h >= 0
+    }
+
+    #[test]
+    fn anordnungen() {
+        assert_eq!(anordnung(1180), Anordnung::DreiSpalten);
+        assert_eq!(anordnung(960), Anordnung::DreiSpalten);
+        assert_eq!(anordnung(959), Anordnung::ZweiSpalten);
+        assert_eq!(anordnung(640), Anordnung::ZweiSpalten);
+        assert_eq!(anordnung(639), Anordnung::EineSpalte);
+    }
+
+    #[test]
+    fn zeile() {
+        assert_eq!(zeilenhoehe(15), 28);
+        assert_eq!(zeilenhoehe(24), 34);
+    }
+
+    #[test]
+    fn bereiche_ueberlappen_nicht() {
+        for breite in [480, 600, 640, 800, 959, 960, 1180, 1600, 2560] {
+            let b = bereiche(breite, 720, 28, ausgabe_hoehe(28));
+            assert!(b.ausgabe.b >= AUDIO_MIN.min(breite - 2 * RAND), "{breite}");
+            assert!(b.ausgabe.rechts() <= breite - RAND, "{breite}");
+            assert!(b.kamera.rechts() <= breite - RAND, "{breite}");
+            assert!(b.hinweis.unten() <= 720 - RAND + 1);
+            match b.anordnung {
+                Anordnung::DreiSpalten => {
+                    assert!(b.ausgabe.rechts() < b.eingabe.x);
+                    assert!(b.eingabe.rechts() < b.kamera.x);
+                    assert!(b.kamera.b >= KAMERA_MIN, "{breite}: {}", b.kamera.b);
+                    assert!(b.ausgabe.b <= AUDIO_MAX);
+                }
+                Anordnung::ZweiSpalten => {
+                    assert!(b.ausgabe.unten() < b.eingabe.y);
+                    assert!(b.ausgabe.rechts() < b.kamera.x);
+                }
+                Anordnung::EineSpalte => {
+                    assert!(b.ausgabe.unten() < b.eingabe.y);
+                    assert!(b.eingabe.unten() < b.kamera.y);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mindestgroesse() {
+        let b = bereiche(100, 100, 28, ausgabe_hoehe(28));
+        assert_eq!(b.hinweis.b, MIN_FENSTER.0 - 2 * RAND);
+    }
+
+    #[test]
+    fn ausgabe_felder() {
+        for breite in [280, 320, 420] {
+            let s = Rechteck::neu(12, 12, breite, 400);
+            let f = ausgabe(s, &M);
+            for r in [
+                f.titel,
+                f.geraet_text,
+                f.geraet,
+                f.rolle_text,
+                f.rolle,
+                f.als_standard,
+                f.laut_text,
+                f.laut,
+                f.laut_zahl,
+                f.stumm,
+                f.balance_text,
+                f.balance,
+                f.format_text,
+                f.format,
+                f.windows,
+            ] {
+                assert!(innerhalb(&r, &s), "{breite}: {r:?}");
+            }
+            // Regler, Zahl und Stumm überlappen nicht
+            assert!(f.laut.rechts() <= f.laut_zahl.x);
+            assert!(f.laut_zahl.rechts() <= f.stumm.x);
+            assert!(f.laut.b >= 100, "{breite}: Regler zu schmal");
+            assert!(f.rolle.rechts() <= f.als_standard.x);
+            // Balance genauso breit wie Lautstärke + Zahl
+            assert_eq!(f.balance.rechts(), f.laut_zahl.rechts());
+            assert_eq!(f.windows.unten(), s.y + f.hoehe);
+        }
+    }
+
+    #[test]
+    fn beschriftung_hoechstens_40_prozent() {
+        let m = Masse {
+            beschriftung: 300,
+            ..M
+        };
+        let f = ausgabe(Rechteck::neu(0, 0, 300, 400), &m);
+        assert_eq!(f.geraet.x, 120);
+    }
+
+    #[test]
+    fn umrechnung() {
+        assert_eq!(px(100, 96), 100);
+        assert_eq!(px(100, 144), 150);
+        assert_eq!(px(28, 120), 35);
+        assert_eq!(dip(150, 144), 100);
+        assert_eq!(dip(px(333, 168), 168), 333);
+    }
+}

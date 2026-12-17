@@ -8,8 +8,11 @@ Bevor die Oberfläche gebaut wird (ab 0.1.0), prüfen wir auf echten Rechnern, w
 
 ## 9.2 Befehle
 
+Ab 0.0.13 ist somika ein **Fensterprogramm**: `somika.exe` ohne Angaben (oder Doppelklick) öffnet das Fenster. Die Befehle unten funktionieren weiter; in **PowerShell** bitte `| Out-Host` anhängen, sonst wartet PowerShell nicht auf das Ende und die Ausgabe erscheint erst nach der Eingabeaufforderung, z. B. `.\somika.exe probe --datei bericht.md | Out-Host`.
+
 | Befehl | Wirkung | ändert etwas? |
 |---|---|---|
+| `somika` (ohne Angaben) | Fenster öffnen | nur, was man im Fenster einstellt |
 | `somika probe` | Bericht auf dem Bildschirm (Markdown) | nein |
 | `somika probe --datei bericht.md` | Bericht in eine Datei (UTF-8) | nein |
 | `somika standard <ID> [alle\|standard\|kommunikation]` | Standard-Audiogerät setzen (Test M0-3) | **ja**, wie in den Windows-Einstellungen |
@@ -49,7 +52,11 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 
 | Datei | Inhalt |
 |---|---|
-| `src/main.rs` | Kommandozeile, Prüfung der Windows-Version, Ablauf, Zeitangabe |
+| `src/main.rs` | Start (Fenster oder Kommandozeile), Prüfung der Windows-Version, Ablauf, Zeitangabe |
+| `src/layout.rs` | Layout-Berechnung in DIP nach docs/03 (Spalten, Felder, Umrechnung DIP/Pixel); unter Linux getestet |
+| `src/ausgabe.rs` | Prozent und Balance für den Bereich Ausgabe; unter Linux getestet |
+| `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor) |
+| `build.rs`, `res/somika.exe.manifest` | Manifest in die exe einbetten |
 | `src/steuerung.rs` | Namen und Werte der Schreibversuche (Kamera-Regler, Ducking-Stufen); ohne Windows-Code, unter Linux getestet |
 | `src/bericht.rs` | Daten des Berichts und Ausgabe als Markdown; ohne Windows-Code, daher auch unter Linux getestet (Prozent, Balance, Formattext, Absichern von Gerätenamen für Tabellen) |
 | `src/win/mod.rs` | Fehlertexte von Windows |
