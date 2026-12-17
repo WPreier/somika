@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.7] (17.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Antwort auf F-11 „Kein solches Gerät“. Was: Doku.
+
+* Es gibt **kein Testgerät mit Windows Studio Effects**. Folgen eingetragen: `docs/06` (F-11 beantwortet), `docs/04` (M0-2 und Risiko), `docs/m0/README.md` (Lauf entfällt), `docs/01`.
+* CRA (freiwillig): neues Risiko **R-11** „Studio Effects nie auf echter Hardware geprüft“ mit Maßnahmen in `cra/02`; Hinweis für Nutzer in `cra/06` (Anhang II Nr. 5).
+
 ## [0.0.6] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: Antwort „Studio Effects fehlen“ (Einstellungen auf WOLFI-W1126 geprüft); „bitte immer alles in den main branch mergen, auf GitHub committen und auf Google Drive sichern“. Was: Doku.
@@ -63,6 +70,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.7]: https://github.com/WPreier/somika/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/WPreier/somika/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/WPreier/somika/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/WPreier/somika/compare/v0.0.3...v0.0.4

@@ -21,7 +21,7 @@ Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus fol
 |---|---|---|
 | F-09 | Welcher Code-Signing-Weg (siehe [07](07-code-signing.md))? | Empfehlung: Azure Artifact Signing als Organisation PPC, sonst Certum Open Source Code Signing |
 | F-10 | Kann WOLFI-W1126 für Claude erreichbar gemacht werden (Claude Desktop App dort, oder `claude remote-control` im Projektordner)? Sonst führst Du die Probe dort selbst aus und legst die Ausgabe ins Repository. | Du führst `somika.exe probe` aus (Anleitung in [04](04-implementierungsplan.md)) |
-| F-11 | Gibt es ein Gerät **mit Windows Studio Effects** für M0 (Copilot+ PC mit eingebauter Kamera, z. B. ein Notebook mit Snapdragon X, Intel Core Ultra 200V oder AMD Ryzen AI 300)? Erkennbar in Einstellungen › Bluetooth und Geräte › Kameras › eingebaute Kamera: Abschnitt „Windows Studio Effects“. | offen. Ohne Gerät wird der Studio-Effects-Teil (M4) nur nach Dokumentation gebaut und als „nicht auf echter Hardware geprüft“ gekennzeichnet. |
+| F-11 | Gibt es ein Gerät **mit Windows Studio Effects** für M0 (Copilot+ PC mit eingebauter Kamera, z. B. ein Notebook mit Snapdragon X, Intel Core Ultra 200V oder AMD Ryzen AI 300)? Erkennbar in Einstellungen › Bluetooth und Geräte › Kameras › eingebaute Kamera: Abschnitt „Windows Studio Effects“. | **Antwort 17.12.2026: „Kein solches Gerät.“** Der Studio-Effects-Teil (M4) wird nur nach der Microsoft-Dokumentation gebaut, ist ausgeblendet, wenn die Kamera ihn nicht meldet, und wird in Release-Notes und `cra/06` als „nicht auf echter Hardware geprüft“ gekennzeichnet. Rückmeldungen von Nutzern mit Studio Effects sind erwünscht (Vorlage im Issue-Tracker ab 0.4.0). |
 
 ## Änderungsvorschläge
 

@@ -127,7 +127,7 @@ Gemessen auf **WOLFI-W1126** (Windows 11 26H2, Build 26300, x64) am 17.12.2026; 
 * Lautstärkebereiche sind je Gerät sehr verschieden (−45…0 dB in 3-dB-Schritten, −96…0 dB, Webcam-Mikrofon +14…+44 dB). Regler arbeiten in Prozent wie Windows.
 * Sitzungen im Lautstärkemixer haben oft keinen Anzeigenamen; somika nimmt dann den Namen der exe.
 * USB-Kamera Logitech C920: alle ProcAmp- und CameraControl-Regler vorhanden, Netzfrequenz 1 = 50 Hz / 2 = 60 Hz (Gerätestandard 60 Hz, eingestellt 50 Hz). Erweiterte Steuerungen (Studio Effects, HDR) meldet sie nicht; das ist bei USB-Kameras ohne NPU-Anbindung erwartet.
-* Windows Studio Effects: auf WOLFI-W1126 **nicht vorhanden** (in den Einstellungen bestätigt, 17.12.2026). Test braucht ein anderes Gerät (F-11).
+* Windows Studio Effects: auf WOLFI-W1126 **nicht vorhanden** (in den Einstellungen bestätigt, 17.12.2026). Ein anderes Gerät gibt es nicht (F-11); dieser Teil bleibt „nicht auf echter Hardware geprüft“.
 * Noch offen: Frame-Server-Standardwerte (Prüfung in 0.0.5 korrigiert).
 
 ## 1.4 Folgen für somika

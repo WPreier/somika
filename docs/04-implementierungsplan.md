@@ -46,7 +46,7 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 | Nr. | Aufgabe | Abnahme |
 |---|---|---|
 | M0-1 | Rust-Projekt, `windows`-Features festlegen, `Cargo.lock`, `deny.toml`, statische C-Laufzeit, CI `windows-2025` (x64, ARM64), SBOM | CI grün, exe < 500 kB · **erledigt 0.0.3**: CI grün, `somika.exe` x64 = 281 kB |
-| M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf 2 Rechnern: **WOLFI-W1126** (Windows 11 26H2, x64, USB-Kamera, **ohne** Studio Effects; Lauf 17.12.2026) und ein Rechner mit Windows Studio Effects (fehlt noch, F-11) |
+| M0-2 | Kommandozeilen-Probe `somika probe` (**umgesetzt 0.0.3**, Läufe ausstehend): listet Audio-Endpunkte, Standardgeräte, Lautstärken, Formate, Kameras, ProcAmp-Bereiche, erweiterte Steuerungen | Ausgabe auf **WOLFI-W1126** (Windows 11 26H2, x64, USB-Kamera, **ohne** Studio Effects; Lauf 17.12.2026). Ein Rechner mit Studio Effects steht nicht zur Verfügung (F-11). |
 | M0-3 | `IPolicyConfig::SetDefaultEndpoint` und `SetDeviceFormat` auf Windows 11 24H2/25H2 | Standardgerät wechselt, Windows-Einstellungen zeigen es |
 | M0-4 | `IMFCameraConfigurationManager`: Helligkeit als Standard speichern, Windows-Kamera-App übernimmt den Wert | Wert bleibt nach Neustart |
 | M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? | dokumentiert |
@@ -90,4 +90,4 @@ Sicherheitsaudit nach [cra/03-grundlegende-anforderungen.md](../cra/03-grundlege
 | `IPolicyConfig` ändert sich in einem Windows-Update | Prüfung beim Start, sonst Funktion aus + Link zu Windows; Test in CI-Matrix mit aktuellen Windows-Images |
 | Kameratreiber liefern falsche Bereiche oder hängen | Zeitlimit 2 s je Aufruf im Vorschau-Thread, Werte auf Bereich begrenzen |
 | Virenscanner melden unsignierte portable exe | Authenticode-Signatur, Einreichung bei Microsoft Defender |
-| Windows Studio Effects nur auf NPU-Geräten testbar | **WOLFI-W1126 hat keine Studio Effects** (bestätigt 17.12.2026). Bis ein Gerät da ist (F-11): Code für Studio Effects nur gegen die Microsoft-Dokumentation bauen, Bereich ausblenden, wenn die Kamera ihn nicht meldet (so getestet auf WOLFI-W1126), und in den Release-Notes als „nicht auf echter Hardware geprüft“ kennzeichnen |
+| Windows Studio Effects nur auf NPU-Geräten testbar | **WOLFI-W1126 hat keine Studio Effects** (bestätigt 17.12.2026), **ein anderes Gerät gibt es nicht** (F-11, 17.12.2026). Deshalb: Code für Studio Effects nur gegen die Microsoft-Dokumentation bauen, Bereich ausblenden, wenn die Kamera ihn nicht meldet (so getestet auf WOLFI-W1126), und in den Release-Notes als „nicht auf echter Hardware geprüft“ kennzeichnen |

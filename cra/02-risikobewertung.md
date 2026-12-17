@@ -29,6 +29,7 @@ Einzelplatz-PC (privat, Büro), Benutzer ohne Administratorrechte, Windows 11 24
 | R-08 | Verwundbare Abhängigkeit (`windows-rs`) oder Rust-Toolchain | 1 × 2 | nur eine Abhängigkeit, `cargo deny`/RustSec in CI und wöchentlich, SBOM | II 1, 2 |
 | R-09 | Fehlende Updates beim Nutzer (portable ohne Updater) | 2 × 2 | Versionsangabe im Programm mit Link zu Releases, Sicherheitshinweise auf GitHub (Advisories, CSAF), Nutzerinformation | I 2 c, II 8 |
 | R-10 | Repository- oder CI-Kompromittierung (Lieferkette) | 1 × 3 | Zwei-Faktor, geschützter `main` (nur Hersteller), Actions mit fester Commit-ID, Geheimnissuche, reproduzierbarer Bau | II 7 |
+| R-11 | Funktion **Windows Studio Effects** nie auf echter Hardware geprüft (kein Testgerät, F-11, 17.12.2026): falsche Werte könnten Effekte unerwartet ein- oder ausschalten (Integrität, Datenschutz bei Hintergrund-Weichzeichnen) | 2 × 1 | Bereich nur anzeigen, wenn die Kamera die Steuerung meldet (`GetCapabilities`); nur Werte setzen, die die Fähigkeiten erlauben; Zustand nach dem Setzen erneut lesen und anzeigen; Kennzeichnung „nicht auf echter Hardware geprüft“ in Release-Notes und Handbuch; Rückmeldungen über Issues | I 2 (a), I 2 (f) |
 
 ## Restrisiko
 
