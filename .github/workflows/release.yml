@@ -1,0 +1,138 @@
+# Release-Workflow (M1-6, ab 0.0.19): Sobald in main eine neue Version steht (Datei VERSION
+# geändert), baut er die exe für x64 und ARM64, prüft alles noch einmal und legt das Release
+# vX.Y.Z mit Tag an: exe-Dateien, SHA256SUMS, Sicherheitsbericht, SBOM, Siegel-Liste, Lizenz.
+# Versionen 0.0.x erscheinen als Vorabversion, ab 0.1.0 als normales Release.
+# Releases entstehen nur hier (cra/03 B-07: „Release nur aus CI“).
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  pruefen:
+    name: Version prüfen
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      neu: ${{ steps.v.outputs.neu }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/version.sh
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(tr -d ' \r\n' < VERSION)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release v$v gibt es schon, nichts zu tun."
+            echo "neu=nein" >> "$GITHUB_OUTPUT"
+          else
+            echo "neu=ja" >> "$GITHUB_OUTPUT"
+          fi
+
+  deny:
+    name: cargo deny (RustSec, Lizenzen, Herkunft)
+    needs: pruefen
+    if: needs.pruefen.outputs.neu == 'ja'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  bauen:
+    name: Bau ${{ matrix.ziel }}
+    needs: pruefen
+    if: needs.pruefen.outputs.neu == 'ja'
+    runs-on: windows-2025
+    strategy:
+      matrix:
+        include:
+          - ziel: x86_64-pc-windows-msvc
+            kurz: x64
+          - ziel: aarch64-pc-windows-msvc
+            kurz: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.ziel }}
+          components: clippy
+      - run: cargo clippy --locked --target ${{ matrix.ziel }} --all-targets -- -D warnings
+      - name: Tests (nur x64, läuft auf dem Runner)
+        if: matrix.kurz == 'x64'
+        run: cargo test --locked --target ${{ matrix.ziel }}
+      - run: cargo build --locked --release --target ${{ matrix.ziel }}
+      - name: Umbenennen und prüfen
+        shell: pwsh
+        run: |
+          $v = "${{ needs.pruefen.outputs.version }}"
+          $quelle = "target/${{ matrix.ziel }}/release/somika.exe"
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $quelle)))
+          if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $quelle "dist/somika-$v-${{ matrix.kurz }}.exe"
+          if ("${{ matrix.kurz }}" -eq "x64") {
+            & "dist/somika-$v-x64.exe" version | Out-Host
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe-${{ matrix.kurz }}
+          path: dist/*.exe
+          if-no-files-found: error
+
+  veroeffentlichen:
+    name: Release anlegen
+    needs: [pruefen, deny, bauen]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Prüfsummen, Sicherheitsbericht, Versionshinweise
+        run: |
+          v="${{ needs.pruefen.outputs.version }}"
+          cp "sbom/somika-$v.cdx.json" "siegel/somika-$v.json" LICENSE NOTICE dist/
+          mv "dist/somika-$v.json" "dist/somika-$v-siegel.json"
+          (cd dist && sha256sum somika-*.exe > SHA256SUMS && cat SHA256SUMS)
+          bash ci/sicherheitsbericht.sh dist/SHA256SUMS bestanden > "dist/SICHERHEITSBERICHT-$v.md"
+          # Versionshinweise: Abschnitt dieser Version aus dem CHANGELOG
+          awk -v v="$v" '
+            $0 ~ "^## \\[" v "\\]" { an=1; next }
+            an && /^## \[/ { exit }
+            an { print }
+          ' CHANGELOG.md > notizen.md
+          {
+            echo
+            echo "---"
+            echo "**Herunterladen:** \`somika-$v-x64.exe\` für die meisten PCs, \`somika-$v-arm64.exe\` für Copilot+-PCs mit Snapdragon. Keine Installation: exe in einen Ordner kopieren und starten."
+            echo
+            echo "**Prüfen:** \`Get-FileHash -Algorithm SHA256 .\\somika-$v-x64.exe\` muss den Wert aus \`SHA256SUMS\` zeigen. Die exe ist noch nicht signiert (siehe docs/07-code-signing.md); Windows SmartScreen kann deshalb warnen."
+          } >> notizen.md
+          ls -l dist
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ needs.pruefen.outputs.version }}"
+          vorab=""
+          case "$v" in 0.0.*) vorab="--prerelease" ;; esac
+          gh release create "v$v" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "somika $v" \
+            --notes-file notizen.md \
+            $vorab

@@ -63,6 +63,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/layout.rs` | Layout-Berechnung in DIP nach docs/03 (Spalten, Felder, Umrechnung DIP/Pixel); unter Linux getestet |
 | `src/ausgabe.rs` | Prozent, Balance und Testton (Sinus, Umwandlung in das Geräteformat) für den Bereich Ausgabe; unter Linux getestet |
 | `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor) |
+| `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `build.rs`, `res/somika.exe.manifest` | Manifest in die exe einbetten |
 | `src/steuerung.rs` | Namen und Werte der Schreibversuche (Kamera-Regler, Ducking-Stufen); ohne Windows-Code, unter Linux getestet |
 | `src/bericht.rs` | Daten des Berichts und Ausgabe als Markdown; ohne Windows-Code, daher auch unter Linux getestet (Prozent, Balance, Formattext, Absichern von Gerätenamen für Tabellen) |

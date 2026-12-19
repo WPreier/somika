@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.19] (19.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 19.12.2026: „Danke passt alles, bitte mach weiter“. Was: CI, Skript, Doku, CRA.
+
+* **Test 0.0.18 auf WOLFI-W1126 bestanden** (W-30): Bericht in `docs/m1/`.
+* **Release-Workflow** (M1-6, `.github/workflows/release.yml`): Bei jeder neuen `VERSION` in `main` prüft er Version, Clippy, Tests, `cargo deny` und Manifest, baut die exe für x64 und ARM64 und legt das GitHub-Release `vX.Y.Z` mit Tag an. Am Release: `somika-X.Y.Z-x64.exe`, `somika-X.Y.Z-arm64.exe`, `SHA256SUMS`, `SICHERHEITSBERICHT-X.Y.Z.md`, SBOM, Siegel-Liste, `LICENSE`, `NOTICE`; Versionshinweise aus diesem CHANGELOG. 0.0.x als Vorabversion.
+* **Sicherheitsbericht** `ci/sicherheitsbericht.sh`: Version, Commit, Werkzeuge, Ergebnis `cargo deny`, Tests, Prüfsummen, Abhängigkeiten.
+* Download ohne GitHub-Anmeldung über die Release-Seite. Tags entstehen ab jetzt im Workflow.
+* Doku: `docs/04` (Stand, Anleitung „holen und prüfen“), `docs/05` (Ablauf), `docs/09`, README; CRA: `cra/03` A-01, A-06, B-07, `cra/05` Nr. 6.
+
 ## [0.0.18] (17.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 17.12.2026: „Ja Test ist ok, bitte weiter machen“. Was: Code, Doku.
@@ -167,6 +177,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.19]: https://github.com/WPreier/somika/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/WPreier/somika/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/WPreier/somika/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/WPreier/somika/compare/v0.0.15...v0.0.16

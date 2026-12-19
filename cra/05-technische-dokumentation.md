@@ -14,7 +14,7 @@ Inhaltsverzeichnis mit Verweis auf die Fundstellen. Freiwillig geführt (CRA fü
 | 3 | Cybersicherheits-Risikobewertung (Art. 13) | [02 Risikobewertung](02-risikobewertung.md) | Entwurf |
 | 4 | Informationen zur Festlegung des Support-Zeitraums | [09 Support-Zeitraum](09-support-zeitraum.md) | Vorschlag |
 | 5 | angewandte harmonisierte Normen, gemeinsame Spezifikationen, Zertifizierungen | [01, letzter Abschnitt](01-einstufung-und-konformitaetsbewertung.md); Stand der Technik bis zur Zitierung im Amtsblatt | offen |
-| 6 | Prüfberichte (Tests zur Konformität mit Anhang I) | `sicherheit/audits/JJJJ-MM-TT.md`, Sicherheitsberichte, CI-Läufe | ab 0.1.0 |
+| 6 | Prüfberichte (Tests zur Konformität mit Anhang I) | `sicherheit/audits/JJJJ-MM-TT.md`, Sicherheitsberichte (ab 0.0.19 an jedem Release, erzeugt von `ci/sicherheitsbericht.sh`), CI-Läufe, Testberichte `docs/m0/`, `docs/m1/` | ab 0.1.0 |
 | 7 | Kopie der EU-Konformitätserklärung | entfällt, solange keine Geschäftstätigkeit; Vorlage [07](07-eu-konformitaetserklaerung.md) | nicht anwendbar |
 | 8 | SBOM auf begründetes Verlangen der Marktüberwachung | `sbom/` und am Release ([08](08-sbom.md)) | ab 0.1.0 |
 

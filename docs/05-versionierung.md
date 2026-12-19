@@ -16,7 +16,7 @@ Gilt wie in ppc-sealservice und PPCShop (Vorgabe Wolfgang Preier). Für somika f
 2. Version erhöhen (`VERSION`, README, CHANGELOG; ab 0.1.0 `Cargo.toml` + `cargo update -w`).
 3. `bash ci/version.sh` (ab 0.1.0 zusätzlich `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`).
 4. Commit und Push in `main`.
-5. Annotierter Tag `vX.Y.Z` und Push.
+5. **Release und Tag** (ab 0.0.19): Der Workflow `.github/workflows/release.yml` sieht die geänderte `VERSION`, prüft und baut noch einmal und legt das GitHub-Release `vX.Y.Z` samt Tag an (exe für x64 und ARM64, `SHA256SUMS`, Sicherheitsbericht, SBOM, Siegel-Liste). Bis 0.0.18 wurden annotierte Tags von Hand angelegt; sie liegen in den Git-Bundles in Google Drive (das Hochladen von Tags war aus der Arbeitsumgebung von Claude gesperrt) und können vom Hersteller mit `git push origin --tags` aus einem Bundle-Klon nachgereicht werden.
 6. **Sicherung** in Google Drive (unten).
 7. **Versiegelung** bei PPC-Seal (unten).
 

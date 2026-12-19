@@ -106,9 +106,11 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 **Stand 0.0.17 (17.12.2026):** **Testton** (M1-3) über den Knopf „▶ Testton“ (Alt + T): Sinus 440 Hz, 1 Sekunde, leise (−12 dBFS), bei Stereo erst 0,5 s links, dann 0,5 s rechts, auf dem in somika gewählten Gerät (nicht unbedingt dem Standardgerät). Eigener Thread, gemeinsamer Modus mit dem Mischformat des Geräts. **0.0.16 und 0.0.17 auf WOLFI-W1126 bestanden** ([docs/m1](m1/2026-12-17-wolfi-w1126-0.0.17.md)).
 
-**Stand 0.0.18 (17.12.2026):** **Dunkelmodus und Hochkontrast** (M1-1): somika folgt „Standard-App-Modus“ (Einstellungen › Personalisierung › Farben) und schaltet um, sobald man ihn in Windows ändert, ohne Neustart. Dunkle Titelleiste (`DWMWA_USE_IMMERSIVE_DARK_MODE`), dunkle Knöpfe, Auswahlliste und Tooltips (Windows-Themen `DarkMode_Explorer`, `DarkMode_CFD`), Texte und Hintergrund in den Farben von Windows 11 (#202020, weiß, gesperrt #9D9D9D; Kontrast geprüft). Bei **Hochkontrast** malt somika nichts selbst; alle Farben kommen von Windows.
+**Stand 0.0.18 (17.12.2026):** **Dunkelmodus und Hochkontrast** (M1-1): somika folgt „Standard-App-Modus“ (Einstellungen › Personalisierung › Farben) und schaltet um, sobald man ihn in Windows ändert, ohne Neustart. Dunkle Titelleiste (`DWMWA_USE_IMMERSIVE_DARK_MODE`), dunkle Knöpfe, Auswahlliste und Tooltips (Windows-Themen `DarkMode_Explorer`, `DarkMode_CFD`), Texte und Hintergrund in den Farben von Windows 11 (#202020, weiß, gesperrt #9D9D9D; Kontrast geprüft). Bei **Hochkontrast** malt somika nichts selbst; alle Farben kommen von Windows. **Auf WOLFI-W1126 bestanden** ([docs/m1](m1/2026-12-19-wolfi-w1126-0.0.18.md)).
 
-Noch offen in M1: Release-Workflow (M1-6), danach 0.1.0.
+**Stand 0.0.19 (19.12.2026):** **Release-Workflow** (M1-6, `.github/workflows/release.yml`): Jede neue Version in `main` erzeugt automatisch ein GitHub-Release `vX.Y.Z` mit Tag: `somika-X.Y.Z-x64.exe`, `somika-X.Y.Z-arm64.exe`, `SHA256SUMS`, Sicherheitsbericht (`ci/sicherheitsbericht.sh`), SBOM, Siegel-Liste, Lizenz. Vorher werden Clippy, Tests, `cargo deny` und das Manifest noch einmal geprüft. 0.0.x erscheint als Vorabversion. **Herunterladen geht jetzt ohne GitHub-Anmeldung** über https://github.com/WPreier/somika/releases. Damit sind alle Teile von M1 gebaut; nächster Schritt: Version 0.1.0.
+
+Noch offen in M1: nur noch die Version 0.1.0 selbst (mit Versionsangaben in der exe).
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -133,6 +135,14 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 5. Eingabeaufforderung oder PowerShell im Ordner der exe: `.\somika.exe einstellungen | Out-Host` zeigt, wo `somika.ini` liegt (neben der exe, sonst unter `%APPDATA%\somika`) und was darin steht.
 6. **Monitor fehlt:** Fenster auf einem Zweitmonitor schließen, diesen Monitor abstecken (oder in Einstellungen › System › Bildschirm „Nur auf 1 anzeigen“), somika starten: Das Fenster erscheint mittig auf dem Hauptmonitor, nicht unsichtbar daneben. Danach Monitor wieder anschließen.
 7. **Zurücksetzen:** Fenster schließen, `.\somika.exe einstellungen zuruecksetzen | Out-Host`, somika starten: wieder mittig auf dem Hauptmonitor.
+
+### So holst und prüfst Du somika ab 0.0.19 (Release-Seite)
+
+1. https://github.com/WPreier/somika/releases öffnen (keine Anmeldung nötig). Oben steht „somika 0.0.19“ mit dem Vermerk **Pre-release**.
+2. Unter **Assets** `somika-0.0.19-x64.exe` herunterladen (für WOLFI-W1126), dazu `SHA256SUMS`.
+3. PowerShell im Download-Ordner: `Get-FileHash -Algorithm SHA256 .\somika-0.0.19-x64.exe`. Der Wert (Groß-/Kleinschreibung egal) muss in `SHA256SUMS` in der Zeile von `somika-0.0.19-x64.exe` stehen.
+4. exe starten (SmartScreen: „Weitere Informationen“ › „Trotzdem ausführen“), Titel „somika 0.0.19“, alles wie in 0.0.18.
+5. `SICHERHEITSBERICHT-0.0.19.md` öffnen: Version, Commit, Ergebnis von `cargo deny`, Prüfsummen und Bausteinliste sind lesbar.
 
 ### So testest Du Dunkelmodus und Hochkontrast (ab somika 0.0.18)
 
@@ -177,7 +187,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 | M1-3 | Ausgabe: Geräteliste, Standard setzen (Console/Communications), Lautstärke, Stumm, Balance, Format anzeigen, Testton (**0.0.13:** alles außer Testton) (**0.0.17:** Testton) |
 | M1-4 | Änderungen von außen live übernehmen (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`) (**0.0.15:** umgesetzt) |
 | M1-5 | Tests: Layout-Berechnung (reine Funktionen, unter Linux und Windows testbar), INI-Leser, Wertumrechnung dB/Skalar (**0.0.13:** Layout und Prozent/Balance getestet) |
-| M1-6 | SBOM, Sicherheitsbericht, Release-Workflow mit `SHA256SUMS` |
+| M1-6 | SBOM, Sicherheitsbericht, Release-Workflow mit `SHA256SUMS` (**0.0.19:** umgesetzt) |
 
 ## M2 Eingabe und Lautstärkemixer (0.2.0, 6 PT)
 
