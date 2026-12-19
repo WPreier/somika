@@ -17,6 +17,8 @@ mod einstellungen;
 mod farben;
 mod layout;
 mod steuerung;
+#[cfg(test)]
+mod versionsressource;
 #[cfg(windows)]
 mod win;
 

@@ -77,6 +77,11 @@ jobs:
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $exe)))
           if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }
           Write-Host 'Manifest eingebettet (PerMonitorV2, Common Controls 6, asInvoker)'
+          # Versionsressource (Eigenschaften › Details) = VERSION?
+          $v = (Get-Content VERSION -Raw).Trim()
+          $info = (Get-Item $exe).VersionInfo
+          $info | Format-List FileVersion, ProductVersion, ProductName, CompanyName, LegalCopyright, FileDescription | Out-Host
+          if ($info.ProductVersion -ne $v -or $info.FileVersion -ne $v -or $info.ProductName -ne 'somika') { throw "Versionsressource fehlt oder falsch (erwartet $v)" }
       - name: Prüfsumme
         shell: pwsh
         run: |

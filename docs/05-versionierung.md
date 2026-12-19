@@ -5,7 +5,7 @@ Gilt wie in ppc-sealservice und PPCShop (Vorgabe Wolfgang Preier). Für somika f
 ## Regeln
 
 * **Semantische Versionen** `MAJOR.MINOR.PATCH`, **begonnen mit 0.0.1**. Vor 1.0.0: MINOR für neue Funktionen (Meilensteine M1 bis M5), PATCH für Korrekturen, Doku, CI und Vorversuche. Ab 1.0.0: MAJOR bei Bruch (z. B. neue Mindest-Windows-Version), MINOR für Funktionen, PATCH für Korrekturen und **Sicherheitsupdates**.
-* **Eine Nummer überall:** `VERSION`, Kopfzeile im `README.md`, oberster Eintrag im `CHANGELOG.md` (mit Datum), ab 0.1.0 auch `Cargo.toml`/`Cargo.lock` und die Versionsressource der exe. `ci/version.sh` prüft das bei jedem Push.
+* **Eine Nummer überall:** `VERSION`, Kopfzeile im `README.md`, oberster Eintrag im `CHANGELOG.md` (mit Datum), ab 0.1.0 auch `Cargo.toml`/`Cargo.lock` und die Versionsressource der exe (umgesetzt ab 0.0.20: `build.rs` schreibt sie aus der Version in `Cargo.toml`; CI und Release-Workflow vergleichen sie mit `VERSION`). `ci/version.sh` prüft das bei jedem Push.
 * **Jede Änderung** in `main` bekommt eine neue Version und einen CHANGELOG-Eintrag mit Wer, Was, Wann und dem Auftrag.
 * **Direkt in `main`** committen und pushen (keine Zweige für Pull Requests in der Hauptentwicklung).
 * **Autor:** Commits tragen den Hersteller als Autor und `Co-Authored-By: Claude` als Mitautor.

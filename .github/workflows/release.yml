@@ -78,6 +78,8 @@ jobs:
           $quelle = "target/${{ matrix.ziel }}/release/somika.exe"
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $quelle)))
           if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }
+          $info = (Get-Item $quelle).VersionInfo
+          if ($info.ProductVersion -ne $v -or $info.FileVersion -ne $v) { throw "Versionsressource fehlt oder falsch (erwartet $v)" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $quelle "dist/somika-$v-${{ matrix.kurz }}.exe"
           if ("${{ matrix.kurz }}" -eq "x64") {

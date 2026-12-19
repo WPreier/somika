@@ -108,9 +108,11 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 **Stand 0.0.18 (17.12.2026):** **Dunkelmodus und Hochkontrast** (M1-1): somika folgt „Standard-App-Modus“ (Einstellungen › Personalisierung › Farben) und schaltet um, sobald man ihn in Windows ändert, ohne Neustart. Dunkle Titelleiste (`DWMWA_USE_IMMERSIVE_DARK_MODE`), dunkle Knöpfe, Auswahlliste und Tooltips (Windows-Themen `DarkMode_Explorer`, `DarkMode_CFD`), Texte und Hintergrund in den Farben von Windows 11 (#202020, weiß, gesperrt #9D9D9D; Kontrast geprüft). Bei **Hochkontrast** malt somika nichts selbst; alle Farben kommen von Windows. **Auf WOLFI-W1126 bestanden** ([docs/m1](m1/2026-12-19-wolfi-w1126-0.0.18.md)).
 
-**Stand 0.0.19 (19.12.2026):** **Release-Workflow** (M1-6, `.github/workflows/release.yml`): Jede neue Version in `main` erzeugt automatisch ein GitHub-Release `vX.Y.Z` mit Tag: `somika-X.Y.Z-x64.exe`, `somika-X.Y.Z-arm64.exe`, `SHA256SUMS`, Sicherheitsbericht (`ci/sicherheitsbericht.sh`), SBOM, Siegel-Liste, Lizenz. Vorher werden Clippy, Tests, `cargo deny` und das Manifest noch einmal geprüft. 0.0.x erscheint als Vorabversion. **Herunterladen geht jetzt ohne GitHub-Anmeldung** über https://github.com/WPreier/somika/releases. Damit sind alle Teile von M1 gebaut; nächster Schritt: Version 0.1.0.
+**Stand 0.0.19 (19.12.2026):** **Release-Workflow** (M1-6, `.github/workflows/release.yml`): Jede neue Version in `main` erzeugt automatisch ein GitHub-Release `vX.Y.Z` mit Tag: `somika-X.Y.Z-x64.exe`, `somika-X.Y.Z-arm64.exe`, `SHA256SUMS`, Sicherheitsbericht (`ci/sicherheitsbericht.sh`), SBOM, Siegel-Liste, Lizenz. Vorher werden Clippy, Tests, `cargo deny` und das Manifest noch einmal geprüft. 0.0.x erscheint als Vorabversion. **Herunterladen geht jetzt ohne GitHub-Anmeldung** über https://github.com/WPreier/somika/releases. Damit sind alle Teile von M1 gebaut; nächster Schritt: Version 0.1.0. Erstes Release [v0.0.19](https://github.com/WPreier/somika/releases/tag/v0.0.19) entstanden und nachgeprüft (Prüfsumme der x64-exe stimmt).
 
-Noch offen in M1: nur noch die Version 0.1.0 selbst (mit Versionsangaben in der exe).
+**Stand 0.0.20 (19.12.2026):** **Versionsangaben in der exe** (`VS_VERSIONINFO`): Dateiversion, Produktversion, Produktname, Hersteller, Copyright, Beschreibung; unter Eigenschaften › Details sichtbar. Erzeugt von `build.rs` mit `src/versionsressource.rs` (ohne Ressourcen-Compiler, unter Linux getestet); CI und Release-Workflow prüfen, dass die Angaben zur Datei `VERSION` passen.
+
+Noch offen in M1: nur noch die Version 0.1.0 selbst.
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -135,6 +137,13 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 5. Eingabeaufforderung oder PowerShell im Ordner der exe: `.\somika.exe einstellungen | Out-Host` zeigt, wo `somika.ini` liegt (neben der exe, sonst unter `%APPDATA%\somika`) und was darin steht.
 6. **Monitor fehlt:** Fenster auf einem Zweitmonitor schließen, diesen Monitor abstecken (oder in Einstellungen › System › Bildschirm „Nur auf 1 anzeigen“), somika starten: Das Fenster erscheint mittig auf dem Hauptmonitor, nicht unsichtbar daneben. Danach Monitor wieder anschließen.
 7. **Zurücksetzen:** Fenster schließen, `.\somika.exe einstellungen zuruecksetzen | Out-Host`, somika starten: wieder mittig auf dem Hauptmonitor.
+
+### So prüfst Du die Versionsangaben (ab somika 0.0.20)
+
+1. Von https://github.com/WPreier/somika/releases `somika-0.0.20-x64.exe` und `SHA256SUMS` holen, Prüfsumme wie unten vergleichen.
+2. Im Explorer Rechtsklick auf die exe › **Eigenschaften** › Reiter **Details**: Dateibeschreibung „somika – Sound, Mikrofon und Kamera auf einer Seite“, Dateiversion und Produktversion **0.0.20**, Produktname „somika“, Copyright „© 2026 Wolfgang Preier (PPC) …“, Originaldateiname „somika.exe“, Sprache Deutsch (Deutschland).
+3. Task-Manager › Details: Spalte „Beschreibung“ zeigt den Text von oben statt nur „somika.exe“.
+4. Programm starten: alles wie in 0.0.18.
 
 ### So holst und prüfst Du somika ab 0.0.19 (Release-Seite)
 

@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.0.20] (19.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 19.12.2026: „bitte mach weiter“. Was: Code (Bau), CI, Doku.
+
+* **Erstes automatisches Release** [v0.0.19](https://github.com/WPreier/somika/releases/tag/v0.0.19) entstanden und nachgeprüft: alle Aufträge grün, Prüfsumme der x64-exe stimmt.
+* **Versionsressource** der exe (`VS_VERSIONINFO`, docs/05): Dateiversion, Produktversion, Produktname, Hersteller, Copyright, Beschreibung, Originaldateiname; Sprache Deutsch. `build.rs` erzeugt die `.res`-Datei mit `src/versionsressource.rs` (2 Tests, jetzt 31) und übergibt sie dem Linker; kein Ressourcen-Compiler, keine Bibliothek.
+* CI und Release-Workflow prüfen, dass die Angaben in der exe zu `VERSION` passen.
+* Doku: `docs/02`, `docs/04` (Stand, Anleitung „Versionsangaben“), `docs/05`, `docs/09`, `docs/m1`.
+
 ## [0.0.19] (19.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 19.12.2026: „Danke passt alles, bitte mach weiter“. Was: CI, Skript, Doku, CRA.
@@ -177,6 +186,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.0.20]: https://github.com/WPreier/somika/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/WPreier/somika/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/WPreier/somika/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/WPreier/somika/compare/v0.0.16...v0.0.17
