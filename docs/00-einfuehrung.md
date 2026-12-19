@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.0.20 (19.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.1.0 (19.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -48,7 +48,8 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.0.17 | Testton | fertig (17.12.2026), auf WOLFI-W1126 bestanden |
 | 0.0.18 | Dunkelmodus und Hochkontrast | fertig (17.12.2026), auf WOLFI-W1126 bestanden |
 | 0.0.19 | Release-Workflow: Download über GitHub-Releases mit Prüfsummen und Sicherheitsbericht | fertig (19.12.2026), erstes Release geprüft |
-| 0.0.20 | Versionsangaben in der exe | fertig (19.12.2026), Test auf WOLFI-W1126 ausstehend |
+| 0.0.20 | Versionsangaben in der exe | fertig (19.12.2026), auf WOLFI-W1126 bestanden |
+| **0.1.0** | **M1 abgeschlossen:** Fenster mit Bereich Ausgabe, Sicherheitsaudit | fertig (19.12.2026), ohne Code-Signatur |
 | 0.1.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

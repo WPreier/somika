@@ -94,7 +94,7 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 | M0-5 | Monoaudio und Ducking über Registry; nötiger Neustart des Audiomoduls? (Befehle `mono`, `ducking` ab 0.0.9) | dokumentiert · Ducking **bestanden** 17.12.2026 (W-22); Monoaudio **wirkt erst nach Ab- und Anmelden** (W-23, Vorschlag V-07) |
 | M0-6 | Ergebnis: Analyse aktualisiert, Entscheidungen eingetragen | Doku-Commit · **erledigt 0.0.11** (offen nur die Entscheidung F-12 zu Monoaudio) |
 
-## M1 Gerüst und Ausgabe (0.1.0, 8 PT)
+## M1 Gerüst und Ausgabe (0.1.0, 8 PT) – abgeschlossen 19.12.2026
 
 **Stand 0.0.13 (17.12.2026):** erster Schritt gebaut. Ohne Angaben gestartet öffnet `somika.exe` jetzt ein Fenster mit dem Bereich **Ausgabe**: Gerät (nur aktive Geräte), Rolle mit Knopf „Als Standard“, Lautstärke mit Zahl und Stumm, Balance, Format, „In Windows öffnen“, Hinweiszeile. Eingabe und Kamera sind Platzhalter. Layout nach [03](03-oberflaeche.md) mit drei, zwei oder einer Spalte je nach Breite, Systemschrift, DPI je Monitor. Änderungen von außen (z. B. Lautstärketasten) liest das Fenster alle 0,4 s nach. **Test auf WOLFI-W1126 bestanden** (alle 9 Punkte, [docs/m1](m1/2026-12-17-wolfi-w1126-fenster.md)).
 
@@ -108,11 +108,11 @@ Damit Claude den Vorversuch selbst ausführen kann, müsste WOLFI-W1126 mit eine
 
 **Stand 0.0.18 (17.12.2026):** **Dunkelmodus und Hochkontrast** (M1-1): somika folgt „Standard-App-Modus“ (Einstellungen › Personalisierung › Farben) und schaltet um, sobald man ihn in Windows ändert, ohne Neustart. Dunkle Titelleiste (`DWMWA_USE_IMMERSIVE_DARK_MODE`), dunkle Knöpfe, Auswahlliste und Tooltips (Windows-Themen `DarkMode_Explorer`, `DarkMode_CFD`), Texte und Hintergrund in den Farben von Windows 11 (#202020, weiß, gesperrt #9D9D9D; Kontrast geprüft). Bei **Hochkontrast** malt somika nichts selbst; alle Farben kommen von Windows. **Auf WOLFI-W1126 bestanden** ([docs/m1](m1/2026-12-19-wolfi-w1126-0.0.18.md)).
 
-**Stand 0.0.19 (19.12.2026):** **Release-Workflow** (M1-6, `.github/workflows/release.yml`): Jede neue Version in `main` erzeugt automatisch ein GitHub-Release `vX.Y.Z` mit Tag: `somika-X.Y.Z-x64.exe`, `somika-X.Y.Z-arm64.exe`, `SHA256SUMS`, Sicherheitsbericht (`ci/sicherheitsbericht.sh`), SBOM, Siegel-Liste, Lizenz. Vorher werden Clippy, Tests, `cargo deny` und das Manifest noch einmal geprüft. 0.0.x erscheint als Vorabversion. **Herunterladen geht jetzt ohne GitHub-Anmeldung** über https://github.com/WPreier/somika/releases. Damit sind alle Teile von M1 gebaut; nächster Schritt: Version 0.1.0. Erstes Release [v0.0.19](https://github.com/WPreier/somika/releases/tag/v0.0.19) entstanden und nachgeprüft (Prüfsumme der x64-exe stimmt).
+**Stand 0.0.19 (19.12.2026):** **Release-Workflow** (M1-6, `.github/workflows/release.yml`): Jede neue Version in `main` erzeugt automatisch ein GitHub-Release `vX.Y.Z` mit Tag: `somika-X.Y.Z-x64.exe`, `somika-X.Y.Z-arm64.exe`, `SHA256SUMS`, Sicherheitsbericht (`ci/sicherheitsbericht.sh`), SBOM, Siegel-Liste, Lizenz. Vorher werden Clippy, Tests, `cargo deny` und das Manifest noch einmal geprüft. 0.0.x erscheint als Vorabversion. Herunterladen über https://github.com/WPreier/somika/releases (**Korrektur 0.1.0:** solange das Repository privat ist, nur angemeldet und mit Zugriffsrecht; ohne Anmeldung erst, wenn es öffentlich ist, F-13). Damit sind alle Teile von M1 gebaut; nächster Schritt: Version 0.1.0. Erstes Release [v0.0.19](https://github.com/WPreier/somika/releases/tag/v0.0.19) entstanden und nachgeprüft (Prüfsumme der x64-exe stimmt).
 
 **Stand 0.0.20 (19.12.2026):** **Versionsangaben in der exe** (`VS_VERSIONINFO`): Dateiversion, Produktversion, Produktname, Hersteller, Copyright, Beschreibung; unter Eigenschaften › Details sichtbar. Erzeugt von `build.rs` mit `src/versionsressource.rs` (ohne Ressourcen-Compiler, unter Linux getestet); CI und Release-Workflow prüfen, dass die Angaben zur Datei `VERSION` passen.
 
-Noch offen in M1: nur noch die Version 0.1.0 selbst.
+**M1 abgeschlossen mit 0.1.0 (19.12.2026):** alle Aufgaben M1-1 bis M1-6 gebaut und auf WOLFI-W1126 geprüft (W-24 bis W-31, [docs/m1](m1/README.md)); Sicherheitsaudit [sicherheit/audits/2026-12-19.md](../sicherheit/audits/2026-12-19.md). Bewusst ohne Code-Signatur (Entscheidung des Herstellers 19.12.2026; F-09 offen). Neu in 0.1.0: CI prüft, dass keine Netzwerk-Bibliothek eingebunden ist; RustSec-Prüfung wöchentlich. Als Nächstes **M2** (0.2.0).
 
 ### So testest Du das Fenster (ab somika 0.0.13)
 
@@ -147,7 +147,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 ### So holst und prüfst Du somika ab 0.0.19 (Release-Seite)
 
-1. https://github.com/WPreier/somika/releases öffnen (keine Anmeldung nötig). Oben steht „somika 0.0.19“ mit dem Vermerk **Pre-release**.
+1. https://github.com/WPreier/somika/releases öffnen (bei GitHub angemeldet; solange das Repository privat ist, sehen nur Berechtigte die Releases). Oben steht „somika 0.0.19“ mit dem Vermerk **Pre-release**.
 2. Unter **Assets** `somika-0.0.19-x64.exe` herunterladen (für WOLFI-W1126), dazu `SHA256SUMS`.
 3. PowerShell im Download-Ordner: `Get-FileHash -Algorithm SHA256 .\somika-0.0.19-x64.exe`. Der Wert (Groß-/Kleinschreibung egal) muss in `SHA256SUMS` in der Zeile von `somika-0.0.19-x64.exe` stehen.
 4. exe starten (SmartScreen: „Weitere Informationen“ › „Trotzdem ausführen“), Titel „somika 0.0.19“, alles wie in 0.0.18.

@@ -2,6 +2,19 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.0] (19.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 19.12.2026: „0.1.0 jetzt“. Was: CI, Doku, CRA, Audit.
+
+**Meilenstein M1 abgeschlossen:** Fenster mit dem Bereich **Ausgabe** (Gerät, Als Standard, Lautstärke, Stumm, Balance, Format, Testton), Lage/Größe/Monitor merken, Benachrichtigungen von Windows, Tastatur, Tooltips, Dunkelmodus, Hochkontrast, Release-Workflow, Versionsangaben. Inhaltlich wie 0.0.13 bis 0.0.20 (siehe dort), alles auf WOLFI-W1126 geprüft.
+
+* **Test 0.0.20 bestanden** (W-31): Bericht in `docs/m1/`. Bekannt: Windows SmartScreen warnt, weil die exe noch nicht signiert ist; 0.1.0 erscheint auf Wunsch des Herstellers trotzdem (F-09 offen).
+* **Sicherheitsaudit** zum Abschluss von M1: `sicherheit/audits/2026-12-19.md` (Ergebnis je Anforderung aus `cra/03`, Maßnahmen M-1 bis M-5).
+* CI und Release-Workflow prüfen, dass keine Netzwerk-Bibliothek in der exe steht (`ws2_32`, `winhttp`, `wininet`, `webio`; cra/03 A-05).
+* Neu `.github/workflows/rustsec.yml`: `cargo deny` jede Woche gegen die aktuelle RustSec-Datenbank (cra/03 B-03).
+* **Korrektur:** In 0.0.19 stand, die Release-Seite gehe „ohne Anmeldung“. Das stimmt nicht, solange das Repository privat ist; neue Frage F-13 (Repository öffentlich machen).
+* Erstes normales Release (nicht mehr „Pre-release“). Hilfetext ohne „Vorversuch M0“.
+
 ## [0.0.20] (19.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 19.12.2026: „bitte mach weiter“. Was: Code (Bau), CI, Doku.
@@ -186,6 +199,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.0]: https://github.com/WPreier/somika/compare/v0.0.20...v0.1.0
 [0.0.20]: https://github.com/WPreier/somika/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/WPreier/somika/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/WPreier/somika/compare/v0.0.17...v0.0.18

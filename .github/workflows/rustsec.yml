@@ -1,0 +1,17 @@
+# Wöchentliche Prüfung auf neu bekannte Schwachstellen (cra/03 B-03): cargo deny gegen die
+# aktuelle RustSec-Datenbank, auch wenn sich am Code nichts ändert. Schlägt sie fehl, schickt
+# GitHub dem Hersteller eine E-Mail; Vorgehen dann nach cra/04-schwachstellenbehandlung.md.
+name: RustSec wöchentlich
+on:
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deny:
+    name: cargo deny (RustSec, Lizenzen, Herkunft)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2

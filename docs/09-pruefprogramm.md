@@ -64,6 +64,8 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/ausgabe.rs` | Prozent, Balance und Testton (Sinus, Umwandlung in das Geräteformat) für den Bereich Ausgabe; unter Linux getestet |
 | `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor) |
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
+| `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |
+| `sicherheit/audits/` | Sicherheitsaudit je Meilenstein (ab 0.1.0) |
 | `build.rs`, `res/somika.exe.manifest` | Manifest und Versionsressource in die exe einbetten |
 | `src/versionsressource.rs` | Versionsressource (`VS_VERSIONINFO`, `.res`-Datei) erzeugen; unter Linux getestet |
 | `src/steuerung.rs` | Namen und Werte der Schreibversuche (Kamera-Regler, Ducking-Stufen); ohne Windows-Code, unter Linux getestet |

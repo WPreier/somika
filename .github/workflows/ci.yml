@@ -77,6 +77,9 @@ jobs:
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $exe)))
           if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }
           Write-Host 'Manifest eingebettet (PerMonitorV2, Common Controls 6, asInvoker)'
+          # Keine Netzwerk-Bibliotheken in der Import-Tabelle (cra/03 A-05, A-10)
+          if ($text -match '(?i)ws2_32\.dll|winhttp\.dll|wininet\.dll|webio\.dll') { throw 'somika.exe bindet eine Netzwerk-Bibliothek ein' }
+          Write-Host 'Keine Netzwerk-Bibliothek eingebunden (ws2_32, winhttp, wininet, webio)'
           # Versionsressource (Eigenschaften › Details) = VERSION?
           $v = (Get-Content VERSION -Raw).Trim()
           $info = (Get-Item $exe).VersionInfo

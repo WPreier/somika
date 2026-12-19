@@ -27,7 +27,7 @@ use std::process::ExitCode;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const HILFE: &str = "\
-somika – Sound, Mikrofon und Kamera auf einer Seite (Vorversuch M0)
+somika – Sound, Mikrofon und Kamera auf einer Seite
 
 Aufruf:
   somika
