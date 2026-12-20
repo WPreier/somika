@@ -47,6 +47,7 @@ mod bericht;
 mod einstellungen;
 mod farben;
 mod layout;
+mod mixer;
 mod pegel;
 mod steuerung;
 #[cfg(test)]

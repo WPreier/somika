@@ -202,7 +202,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 Eingabegerät, Eingangslautstärke, Pegelanzeige (eigener Capture-Strom, nur solange sichtbar), Mikrofonverstärkung (DeviceTopology), Format, „Mikrofon anhören“ (Loopback in eigenem Strom, mit Rückkopplungswarnung), Lautstärkemixer je App mit Programmsymbol, Ducking-Einstellung, Monoaudio. Monoaudio nach F-12 Variante a: Kontrollkästchen schreibt die Registry, Hinweis „Wirkt nach Ab- und Anmelden“, Verknüpfung „Sofort in Windows umschalten“.
 
-Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofonverstärkung (0.1.4) · **M2-3** „Mikrofon anhören“ (0.1.8) · M2-4 Lautstärkemixer · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
+Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofonverstärkung (0.1.4) · **M2-3** „Mikrofon anhören“ (0.1.8) · **M2-4** Lautstärkemixer (0.1.9) · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
 
 **Stand 0.1.2 (20.12.2026):** **Bereich Eingabe** (M2-1) in der mittleren Spalte, gleich aufgebaut wie Ausgabe: Gerät (nur aktive Mikrofone), Rolle mit „Als Standard“, Lautstärke mit Zahl und Stumm, **Pegel**, Format, „In Windows öffnen“. Der Code der Ausgabe wurde dafür zu einem gemeinsamen Audio-Bereich umgebaut (Ausgabe und Eingabe teilen sich Layout, Benachrichtigungen, Tooltips und Farben).
 
@@ -217,6 +217,20 @@ Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofon
 **Stand 0.1.6 (20.12.2026):** Die Korrektur aus 0.1.5 wirkte auf WOLFI-W1126 nicht (W-33b, PowerShell 5.1, Codepage 850): Ohne angehängte Konsole fiel somika auf UTF-8 zurück. Jetzt hängt sich somika immer an die Konsole des Aufrufers an (Pipe und Datei bleiben erhalten) und wandelt in deren Codepage um, ohne Konsole in die OEM-Codepage. Neuer Befehl `somika konsole` zeigt Art der Ausgabe und Codepages. **Auf WOLFI-W1126 bestanden** (W-33b): Konsole 850, OEM und ANSI 65001 (UTF-8-Beta eingeschaltet), Umlaute richtig.
 
 **Stand 0.1.8 (20.12.2026):** **Mikrofon anhören** (M2-3): Knopf „Mikrofon anhören“ (Alt+H) unten links in der Eingabe. somika gibt das gewählte Mikrofon sofort über das in somika gewählte **Ausgabegerät** wieder (eigener Thread, `src/win/anhoeren.rs`); Windows wandelt Abtastrate und Kanäle um. Die Einstellung „Dieses Gerät als Wiedergabequelle verwenden“ in Windows bleibt unberührt. Verzögerung etwa 20 bis 70 ms (höchstens 60 ms Vorrat, darüber wird verworfen). **Rückkopplung:** Ist das Ausgabegerät kein Kopfhörer oder Headset (Bauart von Windows), fragt somika vorher („Trotzdem anhören?“, Vorgabe Nein). Anhören endet beim zweiten Klick, beim Minimieren und wenn sich Mikrofon oder Ausgabegerät ändern (R-04). Nichts wird gespeichert.
+
+**Stand 0.1.9 (20.12.2026):** Test W-34 („Mikrofon anhören“) und W-32 (Bereich Eingabe) auf WOLFI-W1126 bestanden. **Lautstärkemixer** (M2-4): Gruppe „LAUTSTÄRKEMIXER“ mit einer Zeile je App, die das in somika gewählte Ausgabegerät nutzt: Name, Lautstärke (0 bis 100, relativ zur Gerätelautstärke wie in Windows), Zahl, Stumm. Bei drei Spalten steht er unter der Ausgabe, bei zwei Spalten unter der Eingabe; im ganz schmalen Fenster fehlt er noch (Bildlauf in M5). Mehrere Sitzungen eines Programms sind eine Zeile. Namen wie im Prüfprogramm (W-07), aber ohne „.exe“; gleiche Namen bekommen die Prozess-ID. somika liest die Sitzungen jede Sekunde nach (nicht, solange es minimiert ist) und ändert nur, was sich geändert hat (`src/mixer.rs` getestet, `src/win/audio.rs` `Mixer`). Passen nicht alle Apps hinein, steht darunter „+ N weitere Apps (Fenster höher ziehen)“. Programmsymbole und Ausgabegerät je App folgen später.
+
+### So testest Du den Lautstärkemixer (ab somika 0.1.9)
+
+1. Vorher in zwei Programmen Ton abspielen, z. B. Browser mit Musik und ein Video in einem anderen Programm. somika breit genug ziehen (drei Spalten) und unter **Ausgabe** das Gerät wählen, auf dem der Ton läuft.
+2. Stehen unter **LAUTSTÄRKEMIXER** die Systemsounds und beide Programme, mit lesbaren Namen? Zum Vergleich: Windows-Einstellungen › System › Sound › Lautstärkemixer.
+3. Regler einer App bewegen: wird nur diese App leiser? Ändert sich der Regler im Windows-Mixer mit? Umgekehrt im Windows-Mixer ändern: folgt somika innerhalb einer Sekunde?
+4. **Stumm** einer App anklicken: App still, Windows zeigt sie stumm? Wieder ausschalten.
+5. Ein Programm beenden: Verschwindet die Zeile nach spätestens ein paar Sekunden? Ein neues starten: erscheint sie?
+6. Unter **Ausgabe** ein anderes Gerät wählen: zeigt der Mixer die Apps dieses Geräts (oft nur Systemsounds oder „Keine App …“)?
+7. Fenster schmaler ziehen (zwei Spalten): steht der Mixer unter der Eingabe? Fenster niedriger ziehen: erscheint „+ N weitere Apps“?
+8. Tastatur: **Alt+X** springt zum ersten Regler, Pfeiltasten ändern die Lautstärke, Tab geht zu „Stumm“ und zur nächsten Zeile.
+9. Dunkelmodus: Sind Namen und „Stumm“ gut lesbar?
 
 ### So testest Du „Mikrofon anhören“ (ab somika 0.1.8)
 

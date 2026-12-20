@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.9] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok, alles perfekt, bitte weiter machen.“ Was: Programm, Doku, CRA.
+
+* **Lautstärkemixer** (M2-4): Gruppe „LAUTSTÄRKEMIXER“ (Alt+X) mit einer Zeile je App für das in somika gewählte Ausgabegerät: Name, Regler, Zahl, Stumm. Bei drei Spalten unter der Ausgabe, bei zwei unter der Eingabe. Nachlesen jede Sekunde, nicht im minimierten Fenster.
+* Neues Modul `src/mixer.rs` (Sitzungen je Prozess zusammenfassen, Namen ohne „.exe“, Systemsounds zuerst, doppelte Namen mit Prozess-ID; 6 Tests), `Mixer` in `src/win/audio.rs`, `layout::mixer_platz` und `layout::mixer` (2 Tests).
+* Tests W-32 (Eingabe) und W-34 (Mikrofon anhören) auf WOLFI-W1126 bestanden. Mixer noch nicht auf echter Hardware geprüft (W-35).
+
 ## [0.1.8] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-3 jetzt bauen“. Was: Programm, Doku, CRA.
@@ -269,6 +277,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.9]: https://github.com/WPreier/somika/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/WPreier/somika/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/WPreier/somika/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/WPreier/somika/compare/v0.1.5...v0.1.6

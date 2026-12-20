@@ -469,3 +469,114 @@ impl Endpunkt {
         }
     }
 }
+
+/// Lautstärkemixer eines Ausgabegeräts (ab 0.1.9): liest die Sitzungen, fasst sie zu Apps
+/// zusammen (`crate::mixer`) und setzt Lautstärke und Stumm je App.
+pub struct Mixer {
+    id: String,
+    verwalter: IAudioSessionManager2,
+    /// Lautstärke-Schnittstellen der zuletzt gelesenen Sitzungen (Index wie `App::sitzungen`)
+    regler: Vec<ISimpleAudioVolume>,
+    /// Prozessnamen (nicht jede Sekunde neu nachschlagen)
+    namen: std::collections::HashMap<u32, Option<String>>,
+}
+
+impl Mixer {
+    pub fn oeffnen(id: &str) -> Result<Self> {
+        let aufz = geraete_aufzaehler()?;
+        let h = windows::core::HSTRING::from(id);
+        // SICHER: nullterminierte ID; Activate liefert ein gültiges IAudioSessionManager2.
+        let verwalter = unsafe {
+            aufz.GetDevice(windows::core::PCWSTR(h.as_ptr()))?
+                .Activate::<IAudioSessionManager2>(CLSCTX_ALL, None)?
+        };
+        Ok(Self {
+            id: id.to_string(),
+            verwalter,
+            regler: Vec::new(),
+            namen: Default::default(),
+        })
+    }
+
+    /// Geräte-ID, zu der dieser Mixer gehört.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Sitzungen neu lesen. Sitzungen, die sich nicht lesen lassen, werden übergangen.
+    pub fn lesen(&mut self) -> Result<Vec<crate::mixer::App>> {
+        // SICHER: Aufrufe ohne Zeiger; Index innerhalb der Anzahl; Zeichenkette aus CoTaskMem
+        // wird übernommen und freigegeben.
+        let liste = unsafe { self.verwalter.GetSessionEnumerator()? };
+        let anzahl = unsafe { liste.GetCount()? };
+        let mut roh = Vec::new();
+        let mut regler = Vec::new();
+        for i in 0..anzahl {
+            let Ok(s) = (unsafe { liste.GetSession(i) }) else {
+                continue;
+            };
+            let (Ok(s2), Ok(v)) = (
+                s.cast::<IAudioSessionControl2>(),
+                s.cast::<ISimpleAudioVolume>(),
+            ) else {
+                continue;
+            };
+            let (Ok(lautstaerke), Ok(stumm)) =
+                (unsafe { v.GetMasterVolume() }, unsafe { v.GetMute() })
+            else {
+                continue;
+            };
+            let prozess = unsafe { s2.GetProcessId() }.unwrap_or(0);
+            let anzeige =
+                unsafe { s2.GetDisplayName().map(|p| text_uebernehmen(p)) }.unwrap_or_default();
+            // S_OK: Systemsounds, S_FALSE: nicht
+            let system = unsafe { s2.IsSystemSoundsSession() }.0 == 0;
+            let beendet = unsafe { s2.GetState() }.is_ok_and(|z| z == AudioSessionStateExpired);
+            let exe = if prozess == 0 || system {
+                None
+            } else {
+                self.namen
+                    .entry(prozess)
+                    .or_insert_with(|| prozessname(prozess))
+                    .clone()
+            };
+            roh.push(crate::mixer::Roh {
+                prozess,
+                anzeige,
+                exe,
+                system,
+                beendet,
+                lautstaerke,
+                stumm: stumm.as_bool(),
+            });
+            regler.push(v);
+        }
+        // Namen beendeter Prozesse vergessen (Prozess-IDs werden wiederverwendet)
+        self.namen
+            .retain(|pid, _| roh.iter().any(|r| r.prozess == *pid && !r.beendet));
+        self.regler = regler;
+        Ok(crate::mixer::apps(&roh))
+    }
+
+    /// Lautstärke (0 bis 1) für alle Sitzungen einer App setzen.
+    pub fn lautstaerke_setzen(&self, app: &crate::mixer::App, wert: f32) -> Result<()> {
+        for &i in &app.sitzungen {
+            if let Some(v) = self.regler.get(i) {
+                // SICHER: Wert begrenzt; kein Ereigniskontext.
+                unsafe { v.SetMasterVolume(wert.clamp(0.0, 1.0), core::ptr::null())? };
+            }
+        }
+        Ok(())
+    }
+
+    /// Stumm für alle Sitzungen einer App setzen.
+    pub fn stumm_setzen(&self, app: &crate::mixer::App, stumm: bool) -> Result<()> {
+        for &i in &app.sitzungen {
+            if let Some(v) = self.regler.get(i) {
+                // SICHER: kein Ereigniskontext.
+                unsafe { v.SetMute(stumm, core::ptr::null())? };
+            }
+        }
+        Ok(())
+    }
+}

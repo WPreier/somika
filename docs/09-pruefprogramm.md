@@ -68,6 +68,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/verstaerkung.rs` | Mikrofonverstärkung: Knoten wählen, Regler ↔ dB, Anzeige; unter Linux getestet (ab 0.1.4) |
 | `src/win/topologie.rs` | Audio-Topologie (DeviceTopology API) lesen, Verstärkung finden und setzen (ab 0.1.4) |
 | `src/win/anhoeren.rs` | „Mikrofon anhören“: Aufnahme sofort auf dem Ausgabegerät wiedergeben, eigener Thread (ab 0.1.8) |
+| `src/mixer.rs` | Lautstärkemixer: Sitzungen zu Apps zusammenfassen, benennen, ordnen; unter Linux getestet (ab 0.1.9) |
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |
 | `sicherheit/audits/` | Sicherheitsaudit je Meilenstein (ab 0.1.0) |
@@ -78,7 +79,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/win/mod.rs` | Fehlertexte von Windows |
 | `src/win/com.rs` | COM und Media Foundation starten/beenden, Zeichenketten von Windows übernehmen und freigeben |
 | `src/win/system.rs` | DLL-Suchpfad, Windows-Version, Registry (lesen; schreiben nur Monoaudio und Ducking), Datenschutz-Freigaben |
-| `src/win/audio.rs` | Audio-Endpunkte, Lautstärke, Formate, Lautstärkemixer |
+| `src/win/audio.rs` | Audio-Endpunkte, Lautstärke, Formate, Lautstärkemixer (Bericht; ab 0.1.9 auch `Mixer` für das Fenster: lesen und setzen je App) |
 | `src/win/policy_config.rs` | die nicht dokumentierte Schnittstelle `IPolicyConfig` (Standardgerät, Format) |
 | `src/win/kamera.rs` | Kameras und ihre Regler; Standardwerte für alle Apps lesen, setzen, entfernen |
 

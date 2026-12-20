@@ -21,7 +21,6 @@ impl Rechteck {
     pub const fn rechts(&self) -> i32 {
         self.x + self.b
     }
-    #[cfg(test)]
     pub const fn unten(&self) -> i32 {
         self.y + self.h
     }
@@ -255,6 +254,78 @@ pub fn audio(s: Rechteck, m: &Masse, ausgabe: bool) -> AudioFelder {
     }
 }
 
+/// Platz für den Lautstärkemixer (ab 0.1.9): bei drei Spalten unter der Ausgabe, bei zwei
+/// Spalten unter der Eingabe. Bei einer Spalte oder wenn nicht einmal Titel und eine Zeile
+/// passen: None (Blättern folgt mit M5).
+pub fn mixer_platz(b: &Bereiche, zeile: i32) -> Option<Rechteck> {
+    let (s, belegt) = match b.anordnung {
+        Anordnung::DreiSpalten => (b.ausgabe, ausgabe_hoehe(zeile)),
+        Anordnung::ZweiSpalten => (b.eingabe, audio_hoehe(zeile)),
+        Anordnung::EineSpalte => return None,
+    };
+    let y = s.y + belegt + SPALTENABSTAND;
+    let h = s.unten() - y;
+    (h >= zeilen_hoehe(2, zeile)).then(|| Rechteck::neu(s.x, y, s.b, h))
+}
+
+/// Eine Zeile im Mixer: App-Name | Regler | Zahl | Stumm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct MixerZeile {
+    pub name: Rechteck,
+    pub regler: Rechteck,
+    pub zahl: Rechteck,
+    pub stumm: Rechteck,
+}
+
+/// Felder des Mixers für `anzahl` Apps.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MixerFelder {
+    pub titel: Rechteck,
+    /// So viele Zeilen, wie hineinpassen (höchstens `anzahl`)
+    pub zeilen: Vec<MixerZeile>,
+    /// Zeile unter den Apps: „Keine App …“ oder „+ N weitere …“ (leer, wenn alles passt)
+    pub rest: Rechteck,
+}
+
+pub fn mixer(s: Rechteck, m: &Masse, anzahl: usize) -> MixerFelder {
+    let z = m.zeile;
+    let schritt = z + ZEILENABSTAND;
+    let y = |n: i32| s.y + n * schritt;
+    // Zeilen unter dem Titel
+    let platz = ((s.h + ZEILENABSTAND) / schritt - 1).max(0) as usize;
+    let sichtbar = if anzahl <= platz {
+        anzahl
+    } else {
+        platz.saturating_sub(1)
+    };
+    // App-Namen sind länger als Beschriftungen: ein Drittel der Breite, höchstens 40 %
+    let name_b = m.beschriftung.max(s.b / 3).min(s.b * 2 / 5);
+    let zeilen = (0..sichtbar as i32)
+        .map(|i| {
+            let yy = y(i + 1);
+            let stumm = Rechteck::neu(s.rechts() - m.stumm, yy, m.stumm, z);
+            let zahl = Rechteck::neu(stumm.x - 4 - m.zahl, yy, m.zahl, z);
+            let x = s.x + name_b;
+            MixerZeile {
+                name: Rechteck::neu(s.x, yy, (name_b - 4).max(0), z),
+                regler: Rechteck::neu(x, yy, (zahl.x - 4 - x).max(0), z),
+                zahl,
+                stumm,
+            }
+        })
+        .collect();
+    let rest = if sichtbar < anzahl || anzahl == 0 {
+        Rechteck::neu(s.x, y(sichtbar as i32 + 1), s.b, z)
+    } else {
+        Rechteck::default()
+    };
+    MixerFelder {
+        titel: Rechteck::neu(s.x, y(0), s.b, z),
+        zeilen,
+        rest,
+    }
+}
+
 /// DIP in Pixel bei `dpi` (gerundet wie `MulDiv`).
 pub fn px(dip: i32, dpi: u32) -> i32 {
     let dpi = dpi as i64;
@@ -399,6 +470,52 @@ mod tests {
         };
         let f = audio(Rechteck::neu(0, 0, 300, 400), &m, true);
         assert_eq!(f.geraet.x, 120);
+    }
+
+    #[test]
+    fn mixer_platz_je_anordnung() {
+        let z = 28;
+        let drei = bereiche(1180, 720, z, audio_hoehe(z));
+        let p = mixer_platz(&drei, z).expect("drei Spalten");
+        assert_eq!(p.x, drei.ausgabe.x);
+        assert!(p.y > drei.ausgabe.y + ausgabe_hoehe(z));
+        assert_eq!(p.unten(), drei.ausgabe.unten());
+        let zwei = bereiche(800, 900, z, audio_hoehe(z));
+        let p = mixer_platz(&zwei, z).expect("zwei Spalten");
+        assert!(p.y > zwei.eingabe.y + audio_hoehe(z));
+        assert_eq!(p.unten(), zwei.eingabe.unten());
+        assert_eq!(
+            mixer_platz(&bereiche(600, 2000, z, audio_hoehe(z)), z),
+            None
+        );
+        // zu niedrig: kein Mixer
+        assert_eq!(mixer_platz(&bereiche(800, 400, z, audio_hoehe(z)), z), None);
+    }
+
+    #[test]
+    fn mixer_zeilen() {
+        let s = Rechteck::neu(12, 300, 320, 5 * 28 + 4 * ZEILENABSTAND);
+        // passt: Titel + 4 Zeilen
+        let f = mixer(s, &M, 4);
+        assert_eq!(f.zeilen.len(), 4);
+        assert_eq!(f.rest, Rechteck::default());
+        for r in &f.zeilen {
+            for x in [r.name, r.regler, r.zahl, r.stumm] {
+                assert!(innerhalb(&x, &s) && x.unten() <= s.unten(), "{x:?}");
+            }
+            assert!(r.name.rechts() < r.regler.x && r.regler.rechts() <= r.zahl.x);
+            assert!(r.zahl.rechts() <= r.stumm.x && r.regler.b >= 80);
+        }
+        // zu viele: 3 Zeilen und „+ 2 weitere“
+        let f = mixer(s, &M, 5);
+        assert_eq!(f.zeilen.len(), 3);
+        assert_eq!(f.rest.unten(), s.unten());
+        // keine App: Hinweis in der ersten Zeile
+        let f = mixer(s, &M, 0);
+        assert!(f.zeilen.is_empty());
+        assert_eq!(f.rest.y, f.titel.y + 28 + ZEILENABSTAND);
+        // nur Platz für den Titel
+        assert!(mixer(Rechteck::neu(0, 0, 300, 28), &M, 3).zeilen.is_empty());
     }
 
     #[test]

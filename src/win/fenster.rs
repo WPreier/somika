@@ -16,9 +16,11 @@
 //!   `super::topologie`, `crate::verstaerkung`).
 //! * 0.1.8: **Mikrofon anhören** (`super::anhoeren`) über das in somika gewählte Ausgabegerät;
 //!   Rückfrage, wenn das kein Kopfhörer ist; endet beim Minimieren und bei Gerätewechsel.
+//! * 0.1.9: **Lautstärkemixer** je App für das gewählte Ausgabegerät (`super::audio::Mixer`,
+//!   `crate::mixer`), unter der Ausgabe (drei Spalten) bzw. unter der Eingabe (zwei Spalten).
 
 use super::anhoeren::{self, Anhoeren, WM_ANHOEREN_ENDE};
-use super::audio::{self, Endpunkt, Pegel};
+use super::audio::{self, Endpunkt, Mixer, Pegel};
 use super::fehler;
 use super::melder::{self, GeraeteAnmeldung, PegelAnmeldung, WM_GERAETE, WM_PEGEL};
 use super::monitor;
@@ -29,6 +31,7 @@ use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
 use crate::layout::{self, AudioFelder, Masse, Rechteck};
+use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
 use crate::verstaerkung;
 use core::cell::{Cell, RefCell};
@@ -62,20 +65,27 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetMessageW, GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IDYES, IsDialogMessageW,
     IsIconic, IsZoomed, KillTimer, LoadCursorW, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONWARNING, MB_OK,
     MB_YESNO, MINMAXINFO, MSG, MessageBoxW, MoveWindow, NONCLIENTMETRICSW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED, SPI_GETNONCLIENTMETRICS, SW_SHOWMAXIMIZED,
-    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer, SetWindowLongPtrW,
-    SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WM_APP, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY,
-    WM_DPICHANGED, WM_DRAWITEM, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT,
-    WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER, WNDCLASSEXW, WS_CHILD,
-    WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
-    WS_VISIBLE, WS_VSCROLL,
+    PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_SHOW,
+    SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC,
+    WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE,
+    WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER,
+    WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST,
+    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 // Kennungen der Steuerelemente: Basis je Bereich plus Versatz
 const BASIS_AUSGABE: i32 = 100;
 const BASIS_EINGABE: i32 = 200;
+/// Mixer: Kennung des Stumm-Kästchens der Zeile i ist `BASIS_MIXER + i`
+const BASIS_MIXER: i32 = 300;
+/// Höchstens so viele Mixer-Zeilen werden angelegt
+const MIXER_HOECHSTENS: usize = 32;
+/// Takt des Mixers (Sitzungen nachlesen; läuft nicht, solange das Fenster minimiert ist)
+const TAKT_MIXER: usize = 3;
+const TAKT_MIXER_MS: u32 = 1000;
 const V_GERAET: i32 = 1;
 const V_ALS_STANDARD: i32 = 2;
 const V_STUMM: i32 = 3;
@@ -781,6 +791,100 @@ impl Bereich {
     }
 }
 
+/// Steuerelemente einer Mixer-Zeile.
+struct MixerSteuer {
+    name: HWND,
+    regler: HWND,
+    zahl: HWND,
+    stumm: HWND,
+}
+
+/// Lautstärkemixer je App (ab 0.1.9). Die Zeilen werden bei Bedarf angelegt und nie
+/// zerstört, nur verborgen (höchstens `MIXER_HOECHSTENS`).
+struct MixerAnzeige {
+    titel: HWND,
+    /// „Keine App …“ bzw. „+ N weitere …“
+    rest: HWND,
+    zeilen: Vec<MixerSteuer>,
+    /// geöffneter Mixer des gewählten Ausgabegeräts
+    quelle: Option<Mixer>,
+    apps: Vec<App>,
+    /// Öffnen scheiterte für dieses Gerät (Fehler nur einmal melden)
+    gescheitert: Option<String>,
+}
+
+impl MixerAnzeige {
+    fn alle(&self) -> Vec<HWND> {
+        let mut v = vec![self.titel, self.rest];
+        for z in &self.zeilen {
+            v.extend([z.name, z.regler, z.zahl, z.stumm]);
+        }
+        v
+    }
+
+    fn kaestchen(&self) -> Vec<HWND> {
+        self.zeilen.iter().map(|z| z.stumm).collect()
+    }
+
+    /// Felder setzen; `platz` None: Mixer verbergen.
+    fn anordnen(&self, platz: Option<Rechteck>, m: &Masse, dpi: u32) {
+        let f = platz.map(|p| layout::mixer(p, m, self.apps.len()));
+        let sichtbar = f
+            .as_ref()
+            .map_or(0, |f| f.zeilen.len().min(self.zeilen.len()));
+        zeigen(self.titel, f.is_some());
+        let rest = mixer::rest_text(self.apps.len(), sichtbar);
+        text_setzen(self.rest, &rest);
+        zeigen(self.rest, f.is_some() && !rest.is_empty());
+        if let Some(f) = &f {
+            setzen_dip(self.titel, f.titel, dpi);
+            setzen_dip(self.rest, f.rest, dpi);
+        }
+        for (i, z) in self.zeilen.iter().enumerate() {
+            let an = i < sichtbar;
+            if let (true, Some(f)) = (an, &f) {
+                let r = f.zeilen[i];
+                setzen_dip(z.name, r.name, dpi);
+                setzen_dip(z.regler, r.regler, dpi);
+                setzen_dip(z.zahl, r.zahl, dpi);
+                setzen_dip(z.stumm, r.stumm, dpi);
+            }
+            for h in [z.name, z.regler, z.zahl, z.stumm] {
+                zeigen(h, an);
+            }
+        }
+    }
+
+    /// Werte der Zeilen anzeigen; `alt`: vorher angezeigte Apps (nur Geändertes setzen).
+    fn werte(&self, u: &Umgebung, alt: Option<&[App]>) {
+        // SICHER: Aufruf ohne Zeiger.
+        let gezogen = unsafe { GetCapture() };
+        for (i, (z, a)) in self.zeilen.iter().zip(&self.apps).enumerate() {
+            let vorher = alt.and_then(|v| v.get(i));
+            if vorher.is_none() {
+                text_setzen(z.name, &a.name);
+                let tipp = if a.prozess == 0 {
+                    a.name.clone()
+                } else {
+                    format!("{} – Prozess {}", a.name, a.prozess)
+                };
+                u.tipp_setzen(z.name, &tipp);
+            }
+            let proz = ausgabe::prozent(a.lautstaerke);
+            if vorher.is_none_or(|v| ausgabe::prozent(v.lautstaerke) != proz) {
+                if gezogen != z.regler {
+                    senden(z.regler, TBM_SETPOS, 1, proz as isize);
+                }
+                text_setzen(z.zahl, &proz.to_string());
+            }
+            if vorher.is_none_or(|v| v.stumm != a.stumm) {
+                let c = if a.stumm { BST_CHECKED.0 as usize } else { 0 };
+                senden(z.stumm, BM_SETCHECK, c, 0);
+            }
+        }
+    }
+}
+
 struct Zustand {
     hwnd: HWND,
     dpi: u32,
@@ -803,6 +907,8 @@ struct Zustand {
     tipp: Option<HWND>,
     /// Fenster ist minimiert (dann misst die Pegelanzeige nicht)
     minimiert: bool,
+    /// Lautstärkemixer je App
+    mixer: MixerAnzeige,
     /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
     normal: Cell<RECT>,
     maximiert: Cell<bool>,
@@ -822,6 +928,7 @@ impl Zustand {
         let mut v = self.aus.f.alle();
         v.extend(self.ein.f.alle());
         v.extend([self.kamera, self.hinweis]);
+        v.extend(self.mixer.alle());
         v
     }
 
@@ -895,6 +1002,135 @@ impl Zustand {
             Rechteck::neu(k.x, k.y, k.b, (2 * m.zeile).min(k.h.max(m.zeile))),
         );
         setzen(self.hinweis, ber.hinweis);
+        self.mixer
+            .anordnen(layout::mixer_platz(&ber, m.zeile), m, dpi);
+    }
+
+    /// Mixer-Zeilen anlegen, bis es `n` gibt (höchstens `MIXER_HOECHSTENS`).
+    fn mixer_zeilen_anlegen(&mut self, n: usize) {
+        let statik = w!("STATIC");
+        let dunkel = self.modus == Modus::Dunkel;
+        while self.mixer.zeilen.len() < n.min(MIXER_HOECHSTENS) {
+            let id = BASIS_MIXER + self.mixer.zeilen.len() as i32;
+            let h = self.hwnd;
+            let neu = (|| -> windows::core::Result<MixerSteuer> {
+                Ok(MixerSteuer {
+                    name: kind(h, statik, "", SS_ZEILE | SS_NOPREFIX | SS_NOTIFY, 0)?,
+                    regler: kind(h, TRACKBAR_CLASSW, "", WS_TABSTOP.0 | TBS_NOTICKS, 0)?,
+                    zahl: kind(h, statik, "", SS_ZEILE | SS_NOPREFIX | SS_RIGHT, 0)?,
+                    stumm: kind(
+                        h,
+                        w!("BUTTON"),
+                        "Stumm",
+                        WS_TABSTOP.0 | BS_AUTOCHECKBOX as u32,
+                        id,
+                    )?,
+                })
+            })();
+            let Ok(z) = neu else { return };
+            senden(z.regler, TBM_SETRANGEMIN, 0, 0);
+            senden(z.regler, TBM_SETRANGEMAX, 1, 100);
+            senden(z.regler, TBM_SETPAGESIZE, 0, 10);
+            for c in [z.name, z.regler, z.zahl, z.stumm] {
+                senden(c, WM_SETFONT, self.schrift.0 as usize, 0);
+                zeigen(c, false);
+            }
+            kaestchen_thema(z.stumm, dunkel);
+            if let Some(t) = self.tipp {
+                tipp_anmelden(t, self.hwnd, z.name);
+            }
+            self.mixer.zeilen.push(z);
+        }
+    }
+
+    /// Sitzungen des gewählten Ausgabegeräts lesen und anzeigen.
+    fn mixer_lesen(&mut self) {
+        if self.minimiert {
+            return;
+        }
+        let u = self.u();
+        let id = self.aus.aktuell.as_ref().map(|(id, _)| id.clone());
+        if self.mixer.quelle.as_ref().map(Mixer::id) != id.as_deref() {
+            self.mixer.quelle = None;
+            if let Some(id) = &id
+                && self.mixer.gescheitert.as_ref() != Some(id)
+            {
+                match Mixer::oeffnen(id) {
+                    Ok(m) => {
+                        self.mixer.quelle = Some(m);
+                        self.mixer.gescheitert = None;
+                    }
+                    Err(e) => {
+                        self.mixer.gescheitert = Some(id.clone());
+                        u.hinweis(&format!("Lautstärkemixer: {}", fehler(&e)));
+                    }
+                }
+            }
+        }
+        let neu = match &mut self.mixer.quelle {
+            Some(q) => match q.lesen() {
+                Ok(a) => a,
+                Err(_) => {
+                    // Gerät weg: beim nächsten Takt neu öffnen
+                    self.mixer.quelle = None;
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
+        let alt = core::mem::replace(&mut self.mixer.apps, neu);
+        if mixer::gleiche_zeilen(&alt, &self.mixer.apps) {
+            self.mixer.werte(&u, Some(&alt));
+        } else {
+            let n = self.mixer.apps.len();
+            self.mixer_zeilen_anlegen(n);
+            self.layout();
+            self.mixer.werte(&u, None);
+        }
+    }
+
+    /// Mixer-Regler bewegt. Ergebnis: Regler gehört zum Mixer.
+    fn mixer_regler(&mut self, h: HWND) -> bool {
+        let Some(i) = self.mixer.zeilen.iter().position(|z| z.regler == h) else {
+            return false;
+        };
+        let pos = senden(h, TBM_GETPOS, 0, 0) as i32;
+        let u = self.u();
+        if let (Some(q), Some(a)) = (&self.mixer.quelle, self.mixer.apps.get_mut(i)) {
+            text_setzen(self.mixer.zeilen[i].zahl, &pos.to_string());
+            match q.lautstaerke_setzen(a, ausgabe::skalar(pos)) {
+                Ok(()) => a.lautstaerke = ausgabe::skalar(pos),
+                Err(e) => u.hinweis(&format!("{}: {}", a.name, fehler(&e))),
+            }
+        }
+        true
+    }
+
+    /// Stumm-Kästchen einer Mixer-Zeile.
+    fn mixer_stumm(&mut self, i: usize) {
+        let Some(z) = self.mixer.zeilen.get(i) else {
+            return;
+        };
+        let an = senden(z.stumm, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+        let u = self.u();
+        if let (Some(q), Some(a)) = (&self.mixer.quelle, self.mixer.apps.get_mut(i)) {
+            match q.stumm_setzen(a, an) {
+                Ok(()) => a.stumm = an,
+                Err(e) => u.hinweis(&format!("{}: {}", a.name, fehler(&e))),
+            }
+        }
+    }
+
+    /// Mixer-Takt ein (Fenster sichtbar) oder aus (minimiert).
+    fn mixer_takt(&self) {
+        // SICHER: eigenes Fenster und eigener Takt.
+        unsafe {
+            if self.minimiert {
+                let _ = KillTimer(Some(self.hwnd), TAKT_MIXER);
+            } else {
+                SetTimer(Some(self.hwnd), TAKT_MIXER, TAKT_MIXER_MS, None);
+            }
+        }
     }
 
     /// Lage und Maximiert nachführen (bei WM_SIZE, WM_MOVE); minimiert zählt nicht.
@@ -1036,6 +1272,10 @@ impl Zustand {
             testton::starten(gid.clone(), self.hwnd);
             return;
         }
+        if (BASIS_MIXER..BASIS_MIXER + MIXER_HOECHSTENS as i32).contains(&id) {
+            self.mixer_stumm((id - BASIS_MIXER) as usize);
+            return;
+        }
         let neu = if (BASIS_AUSGABE..BASIS_EINGABE).contains(&id) {
             self.aus.befehl(&u, id - BASIS_AUSGABE, code)
         } else if (BASIS_EINGABE..BASIS_EINGABE + 100).contains(&id) {
@@ -1048,9 +1288,15 @@ impl Zustand {
         }
         self.testton_knopf();
         self.messen_nachfuehren();
+        if id == BASIS_AUSGABE + V_GERAET {
+            self.mixer_lesen();
+        }
     }
 
     fn regler(&mut self, h: HWND) {
+        if self.mixer_regler(h) {
+            return;
+        }
         let u = self.u();
         if !self.aus.regler(&u, h) {
             self.ein.regler(&u, h);
@@ -1071,6 +1317,7 @@ impl Zustand {
         }
         self.testton_knopf();
         self.messen_nachfuehren();
+        self.mixer_lesen();
     }
 
     fn takt(&mut self) {
@@ -1114,7 +1361,12 @@ fn dunkler_pinsel(liste: bool) -> Option<HBRUSH> {
 }
 
 /// Hell, dunkel oder Hochkontrast anwenden (beim Start und wenn Windows umschaltet).
-fn farben_anwenden(hwnd: HWND, bereiche: [&Felder; 2], tipp: Option<HWND>) -> Modus {
+fn farben_anwenden(
+    hwnd: HWND,
+    bereiche: [&Felder; 2],
+    kaestchen: &[HWND],
+    tipp: Option<HWND>,
+) -> Modus {
     let modus = super::system::farbmodus();
     let dunkel = modus == Modus::Dunkel;
     for (ziel, farbe) in [
@@ -1155,11 +1407,10 @@ fn farben_anwenden(hwnd: HWND, bereiche: [&Felder; 2], tipp: Option<HWND>) -> Mo
             thema(f.geraet, w!("DarkMode_CFD"));
             // Kontrollkästchen: mit Thema malt Windows den Text immer schwarz; ohne Thema gilt
             // die Textfarbe aus WM_CTLCOLORSTATIC.
-            let _ = if dunkel {
-                SetWindowTheme(f.stumm, w!(""), w!(""))
-            } else {
-                SetWindowTheme(f.stumm, PCWSTR::null(), PCWSTR::null())
-            };
+            kaestchen_thema(f.stumm, dunkel);
+        }
+        for &k in kaestchen {
+            kaestchen_thema(k, dunkel);
         }
         if let Some(t) = tipp {
             thema(t, w!("DarkMode_Explorer"));
@@ -1254,6 +1505,8 @@ unsafe extern "system" fn fensterfunktion(
                         if minimiert != z.minimiert {
                             z.minimiert = minimiert;
                             z.messen_nachfuehren();
+                            z.mixer_takt();
+                            z.mixer_lesen();
                         }
                     }
                     Err(_) => {
@@ -1420,7 +1673,8 @@ unsafe extern "system" fn fensterfunktion(
         }
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
-                z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], z.tipp);
+                let k = z.mixer.kaestchen();
+                z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &k, z.tipp);
                 z.ein.pegel_malen();
             }
         }
@@ -1456,6 +1710,8 @@ unsafe extern "system" fn fensterfunktion(
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 if wparam.0 == TAKT_PEGEL {
                     z.ein.pegel_takt();
+                } else if wparam.0 == TAKT_MIXER {
+                    z.mixer_lesen();
                 } else {
                     z.takt();
                 }
@@ -1467,6 +1723,7 @@ unsafe extern "system" fn fensterfunktion(
             unsafe {
                 let _ = KillTimer(Some(hwnd), TAKT);
                 let _ = KillTimer(Some(hwnd), TAKT_PEGEL);
+                let _ = KillTimer(Some(hwnd), TAKT_MIXER);
                 PostQuitMessage(0);
             }
             return LRESULT(0);
@@ -1500,19 +1757,57 @@ fn tooltip(eltern: HWND, ziele: &[HWND]) -> Option<HWND> {
     // SICHER: Aufruf ohne Zeiger.
     let dpi = unsafe { GetDpiForWindow(eltern) }.max(96);
     senden(tipp, TTM_SETMAXTIPWIDTH, 0, layout::px(480, dpi) as isize);
-    let mut leer = [0u16];
     for &ziel in ziele {
-        let info = TTTOOLINFOW {
-            cbSize: core::mem::size_of::<TTTOOLINFOW>() as u32,
-            uFlags: TTF_IDISHWND | TTF_SUBCLASS,
-            hwnd: eltern,
-            uId: ziel.0 as usize,
-            lpszText: PWSTR(leer.as_mut_ptr()),
-            ..Default::default()
-        };
-        senden(tipp, TTM_ADDTOOLW, 0, &info as *const _ as isize);
+        tipp_anmelden(tipp, eltern, ziel);
     }
     Some(tipp)
+}
+
+/// Ein Steuerelement beim Tooltip anmelden (zunächst ohne Text).
+fn tipp_anmelden(tipp: HWND, eltern: HWND, ziel: HWND) {
+    let mut leer = [0u16];
+    let info = TTTOOLINFOW {
+        cbSize: core::mem::size_of::<TTTOOLINFOW>() as u32,
+        uFlags: TTF_IDISHWND | TTF_SUBCLASS,
+        hwnd: eltern,
+        uId: ziel.0 as usize,
+        lpszText: PWSTR(leer.as_mut_ptr()),
+        ..Default::default()
+    };
+    senden(tipp, TTM_ADDTOOLW, 0, &info as *const _ as isize);
+}
+
+/// Steuerelement zeigen oder verbergen.
+fn zeigen(h: HWND, an: bool) {
+    // SICHER: eigenes Steuerelement.
+    let _ = unsafe { ShowWindow(h, if an { SW_SHOW } else { SW_HIDE }) };
+}
+
+/// Steuerelement an ein Rechteck in DIP setzen.
+fn setzen_dip(h: HWND, r: Rechteck, dpi: u32) {
+    // SICHER: eigenes Steuerelement.
+    let _ = unsafe {
+        MoveWindow(
+            h,
+            layout::px(r.x, dpi),
+            layout::px(r.y, dpi),
+            layout::px(r.b, dpi),
+            layout::px(r.h, dpi),
+            true,
+        )
+    };
+}
+
+/// Kontrollkästchen ohne Thema im dunklen Modus (sonst malt Windows den Text schwarz).
+fn kaestchen_thema(h: HWND, dunkel: bool) {
+    // SICHER: eigenes Steuerelement; Themenamen sind feste Zeichenketten.
+    let _ = unsafe {
+        if dunkel {
+            SetWindowTheme(h, w!(""), w!(""))
+        } else {
+            SetWindowTheme(h, PCWSTR::null(), PCWSTR::null())
+        }
+    };
 }
 
 /// Fensterlage mit Monitor in somika.ini schreiben. Fehler werden übergangen: Das Fenster ist
@@ -1740,6 +2035,15 @@ pub fn starten(version: &str) -> Result<(), String> {
     let statik = w!("STATIC");
     let kamera = kind(hwnd, statik, "KAMERA\r\nfolgt mit 0.3.0", 0, 0).map_err(e)?;
     let hinweis = kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?;
+    // Mixer zuletzt: Alt+X springt zum ersten Regler (die Zeilen folgen in der Tab-Reihenfolge)
+    let mixer = MixerAnzeige {
+        titel: kind(hwnd, statik, "LAUTSTÄRKEMI&XER", SS_ZEILE, 0).map_err(e)?,
+        rest: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?,
+        zeilen: Vec::new(),
+        quelle: None,
+        apps: Vec::new(),
+        gescheitert: None,
+    };
     let mut tipp_ziele = vec![aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format];
     tipp_ziele.extend(ein.f.boost.map(|[_, regler, _]| regler));
     let tipp = tooltip(hwnd, &tipp_ziele);
@@ -1767,6 +2071,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         modus: Modus::Hell,
         tipp,
         minimiert: false,
+        mixer,
         normal: Cell::new(RECT {
             left: px,
             top: py,
@@ -1776,9 +2081,11 @@ pub fn starten(version: &str) -> Result<(), String> {
         maximiert: Cell::new(false),
     };
     z.schrift_setzen();
-    z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], z.tipp);
+    z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &[], z.tipp);
     z.u().hinweis("Änderungen wirken sofort in Windows.");
     z.liste_laden();
+    z.mixer_lesen();
+    z.mixer_takt();
     let takt_ms = if z.geraete_melder.is_some() {
         TAKT_MELDER_MS
     } else {

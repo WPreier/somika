@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.1.8 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.1.9 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -57,7 +57,8 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.1.5 | Umlaute der Kommandozeile in Pipes (W-33a) | fertig (20.12.2026), wirkte auf WOLFI-W1126 nicht (W-33b) |
 | 0.1.6 | Umlaute: an Konsole anhängen, OEM statt UTF-8; Befehl `somika konsole` | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-33b) |
 | 0.1.7 | Testergebnis W-33b eingetragen | fertig (20.12.2026) |
-| 0.1.8 | M2-3: Mikrofon anhören mit Rückfrage bei Lautsprechern | fertig (20.12.2026), Test auf WOLFI-W1126 ausstehend |
+| 0.1.8 | M2-3: Mikrofon anhören mit Rückfrage bei Lautsprechern | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-34) |
+| 0.1.9 | M2-4: Lautstärkemixer je App | fertig (20.12.2026), Test auf WOLFI-W1126 ausstehend |
 | 0.1.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 
