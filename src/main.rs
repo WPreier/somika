@@ -482,11 +482,11 @@ fn verstaerkung_liste() -> Result<(), String> {
                     let bereich =
                         k.stufe
                             .as_ref()
-                            .map_or(String::new(), |(s, (min, max, schritt))| {
-                                // SICHER: Aufruf ohne Zeiger.
-                                let jetzt = unsafe { s.GetLevel(0) }
-                                    .map(verstaerkung::text)
-                                    .unwrap_or_else(|_| "?".into());
+                            .map_or(String::new(), |(_, (min, max, schritt))| {
+                                let jetzt = k
+                                    .jetzt_db()
+                                    .and_then(|r| r.ok())
+                                    .map_or_else(|| "?".into(), verstaerkung::text);
                                 format!(
                                     ": {} bis {}, Schritt {schritt} dB, jetzt {jetzt}",
                                     verstaerkung::text(*min),

@@ -29,6 +29,11 @@ jobs:
         with:
           components: rustfmt, clippy
       - run: cargo fmt --all -- --check
+      - name: unsafe nur in src/win/ (CONTRIBUTING.md, ab 0.2.0)
+        run: |
+          if grep -rnwE 'unsafe' src --include='*.rs' | grep -v '^src/win/'; then
+            echo "unsafe außerhalb von src/win/ gefunden"; exit 1
+          fi
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 

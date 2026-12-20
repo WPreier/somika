@@ -198,7 +198,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 | M1-5 | Tests: Layout-Berechnung (reine Funktionen, unter Linux und Windows testbar), INI-Leser, Wertumrechnung dB/Skalar (**0.0.13:** Layout und Prozent/Balance getestet) |
 | M1-6 | SBOM, Sicherheitsbericht, Release-Workflow mit `SHA256SUMS` (**0.0.19:** umgesetzt) |
 
-## M2 Eingabe und Lautstärkemixer (0.2.0, 6 PT)
+## M2 Eingabe und Lautstärkemixer (0.2.0, 6 PT) – abgeschlossen 20.12.2026
 
 Eingabegerät, Eingangslautstärke, Pegelanzeige (eigener Capture-Strom, nur solange sichtbar), Mikrofonverstärkung (DeviceTopology), Format, „Mikrofon anhören“ (Loopback in eigenem Strom, mit Rückkopplungswarnung), Lautstärkemixer je App mit Programmsymbol, Ducking-Einstellung, Monoaudio. Monoaudio nach F-12 Variante a: Kontrollkästchen schreibt die Registry, Hinweis „Wirkt nach Ab- und Anmelden“, Verknüpfung „Sofort in Windows umschalten“.
 
@@ -223,6 +223,8 @@ Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofon
 **Stand 0.1.10 (20.12.2026):** **Monoaudio und „Bei Anrufen“** (M2-5), umgesetzt nach den Schreibversuchen M0-5 (W-22, W-23) und Entscheidung F-12 Variante a. In der Ausgabe unter „Format“ das Kästchen **Monoaudio** (Alt+O) und der Knopf **In Windows umschalten** (Alt+I). somika schreibt den Wert in die Registry des Benutzers; Windows übernimmt ihn erst nach Ab- und Anmelden, das steht nach dem Umschalten in der Hinweiszeile. Sofort wirkt das Umschalten über den Knopf in den Windows-Einstellungen. In der Eingabe unter „Format“ die Auswahl **Bei Anrufen** (Alt+N) mit den vier Stufen der Systemsteuerung (Sound › Kommunikation); sie wirkt sofort. Beide Felder folgen Änderungen in Windows spätestens nach 5 s. Neues Risiko R-12 (nur diese zwei Werte, nur auf Klick). Die Bereiche sind eine Zeile höher; der Mixer rückt nach unten.
 
 **Stand 0.1.11 (20.12.2026):** **M2-6**, die letzte Aufgabe von M2. Unten rechts neben der Hinweiszeile die Knöpfe **Zurücksetzen …** (Alt+Z) und **Über somika** (Alt+Ü oder F1). „Über somika“ zeigt Version, Hersteller, Lizenz und Links zu neuen Versionen und zur Sicherheitsmeldung; Links öffnen den Browser erst auf Klick, und nur diese festen Adressen (`src/info.rs`). „Zurücksetzen“ löscht nach Rückfrage die somika.ini und setzt das Fenster mittig. Der Release-Workflow baut die exe jetzt mit **`cargo auditable`** (0.7.8): Die Liste der Abhängigkeiten mit Versionen steckt in der exe (Abschnitt `.dep-v0`), sodass Prüfwerkzeuge wie `cargo audit bin` eine heruntergeladene exe prüfen können; der Workflow bricht ab, wenn sie fehlt. Damit sind die Maßnahmen M-4 und M-5 aus dem Audit erledigt. **Nächster Schritt:** Tests W-35 bis W-37 auf WOLFI-W1126, dann Sicherheitsaudit M2 und Version **0.2.0**.
+
+**M2 abgeschlossen mit 0.2.0 (20.12.2026):** alle Aufgaben M2-1 bis M2-6 gebaut und auf WOLFI-W1126 geprüft (W-32 bis W-37, [docs/m2](m2/README.md)); Sicherheitsaudit [sicherheit/audits/2026-12-20.md](../sicherheit/audits/2026-12-20.md). Gefunden und behoben: ein `unsafe`-Aufruf außerhalb von `src/win/` (Befund M2-B1); die CI prüft das jetzt. Programmumfang sonst wie 0.1.11, weiter ohne Code-Signatur (F-09). Nicht prüfbar mangels Gerät: Setzen der Mikrofonverstärkung (Maßnahme M-6). Als Nächstes **M3** (Kamera, 0.3.0).
 
 ### So testest Du „Über somika“ und „Zurücksetzen“ (ab somika 0.1.11)
 

@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.1.11 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.2.0 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -58,10 +58,11 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.1.6 | Umlaute: an Konsole anhängen, OEM statt UTF-8; Befehl `somika konsole` | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-33b) |
 | 0.1.7 | Testergebnis W-33b eingetragen | fertig (20.12.2026) |
 | 0.1.8 | M2-3: Mikrofon anhören mit Rückfrage bei Lautsprechern | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-34) |
-| 0.1.9 | M2-4: Lautstärkemixer je App | fertig (20.12.2026), Test auf WOLFI-W1126 ausstehend |
-| 0.1.10 | M2-5: Monoaudio und „Bei Anrufen“ (Ducking) im Fenster | fertig (20.12.2026), Test auf WOLFI-W1126 ausstehend |
-| 0.1.11 | M2-6: „Über somika“, „Zurücksetzen“, Abhängigkeitsliste in der exe (`cargo auditable`) | fertig (20.12.2026), Test auf WOLFI-W1126 ausstehend; danach Audit und 0.2.0 |
-| 0.1.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
+| 0.1.9 | M2-4: Lautstärkemixer je App | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-35) |
+| 0.1.10 | M2-5: Monoaudio und „Bei Anrufen“ (Ducking) im Fenster | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-36) |
+| 0.1.11 | M2-6: „Über somika“, „Zurücksetzen“, Abhängigkeitsliste in der exe (`cargo auditable`) | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-37) |
+| **0.2.0** | **M2 abgeschlossen:** Eingabe, Lautstärkemixer, Monoaudio, Bei Anrufen, Info-Dialog; Sicherheitsaudit | fertig (20.12.2026), ohne Code-Signatur |
+| 0.3.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 
 ## Leseplan

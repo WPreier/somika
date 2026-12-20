@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.0] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (Tests W-35 bis W-37 mit 0.1.11 auf WOLFI-W1126 bestanden). Was: Programm, CI, Doku, Audit.
+
+* **M2 abgeschlossen:** Eingabe mit Pegel, Verstärkung und „Mikrofon anhören“, Lautstärkemixer, Monoaudio, „Bei Anrufen“, „Über somika“ und „Zurücksetzen“, alles auf WOLFI-W1126 geprüft (W-32 bis W-37).
+* **Sicherheitsaudit M2** in `sicherheit/audits/2026-12-20.md`: keine bekannte ausnutzbare Schwachstelle; offen beim Hersteller Code-Signatur, PPC-Seal und Private Vulnerability Reporting.
+* **Befund M2-B1 behoben:** Ein `unsafe`-Aufruf stand seit 0.1.4 in `src/main.rs` statt in `src/win/` (gegen die eigene Regel, kein Sicherheitsfehler). Verlegt nach `src/win/topologie.rs`; die CI bricht ab, wenn `unsafe` außerhalb von `src/win/` steht.
+* Sonst unverändert gegenüber 0.1.11.
+
 ## [0.1.11] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-6 jetzt bauen“. Was: Programm, CI, Doku, CRA, Audit.
@@ -296,6 +305,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.0]: https://github.com/WPreier/somika/compare/v0.1.11...v0.2.0
 [0.1.11]: https://github.com/WPreier/somika/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/WPreier/somika/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/WPreier/somika/compare/v0.1.8...v0.1.9

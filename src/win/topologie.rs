@@ -35,6 +35,15 @@ pub struct Knoten {
     pub stufe: Option<(IAudioVolumeLevel, (f32, f32, f32))>,
 }
 
+impl Knoten {
+    /// Aktueller Wert eines Lautstärke-Knotens in dB (Kanal 0); None ohne Lautstärke.
+    pub fn jetzt_db(&self) -> Option<Result<f32>> {
+        let (s, _) = self.stufe.as_ref()?;
+        // SICHER: Aufruf ohne Zeiger.
+        Some(unsafe { s.GetLevel(0) })
+    }
+}
+
 fn art(typ: PartType, untertyp: GUID) -> String {
     let n = match untertyp {
         KSNODETYPE_VOLUME => "Lautstärke",
