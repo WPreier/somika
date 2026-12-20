@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.8] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-3 jetzt bauen“. Was: Programm, Doku, CRA.
+
+* **Mikrofon anhören** (M2-3): Knopf in der Eingabe (Alt+H). Das gewählte Mikrofon ist sofort über das in somika gewählte Ausgabegerät zu hören; eigener Thread `src/win/anhoeren.rs`, Windows wandelt Formate um, höchstens 60 ms Vorrat. Die Windows-Einstellung „Dieses Gerät als Wiedergabequelle verwenden“ bleibt unberührt.
+* **Rückkopplungswarnung:** Ist das Ausgabegerät kein Kopfhörer oder Headset (Bauart aus `PKEY_AudioEndpoint_FormFactor`), fragt somika vorher, Vorgabe „Nein“.
+* Anhören endet beim zweiten Klick, beim Minimieren und bei Wechsel von Mikrofon oder Ausgabegerät (R-04). Fehler stehen in der Hinweiszeile.
+* Layout: Die Eingabe hat unten links jetzt ebenfalls einen Knopf; Knopfbreite aus dem längsten Text gemessen. Neue Tests in `src/ausgabe.rs` und `src/layout.rs`.
+* Risikobewertung R-04 und Nutzerinformation ergänzt. Noch nicht auf echter Hardware geprüft (W-34).
+
 ## [0.1.7] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: Ausgabe von `somika konsole` mit 0.1.6 auf WOLFI-W1126. Was: Doku.
@@ -259,6 +269,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.8]: https://github.com/WPreier/somika/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/WPreier/somika/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/WPreier/somika/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/WPreier/somika/compare/v0.1.4...v0.1.5

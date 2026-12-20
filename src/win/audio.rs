@@ -14,8 +14,8 @@ use windows::Win32::Media::Audio::{
     AudioSessionStateActive, AudioSessionStateExpired, AudioSessionStateInactive, DEVICE_STATE,
     DEVICE_STATE_ACTIVE, DEVICE_STATEMASK_ALL, EDataFlow, IAudioClient, IAudioSessionControl2,
     IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
-    PKEY_AudioEndpoint_Disable_SysFx, PKEY_AudioEngine_DeviceFormat, WAVEFORMATEX,
-    WAVEFORMATEXTENSIBLE, eCapture, eCommunications, eConsole, eRender,
+    PKEY_AudioEndpoint_Disable_SysFx, PKEY_AudioEndpoint_FormFactor, PKEY_AudioEngine_DeviceFormat,
+    WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eCommunications, eConsole, eRender,
 };
 use windows::Win32::System::Com::StructuredStorage::{
     PROPVARIANT, PropVariantToStringAlloc, PropVariantToUInt32,
@@ -438,6 +438,15 @@ impl Endpunkt {
                 core::ptr::null(),
             )
         }
+    }
+
+    /// Bauart ist Kopfhörer oder Headset (keine Rückkopplung beim Anhören, `crate::ausgabe`).
+    /// Unbekannt zählt als nein.
+    pub fn kopfhoerer(&self) -> bool {
+        eigenschaft(&self.geraet, &PKEY_AudioEndpoint_FormFactor)
+            // SICHER: PROPVARIANT aus dem Eigenschaftsspeicher.
+            .and_then(|pv| unsafe { PropVariantToUInt32(&pv) })
+            .is_ok_and(crate::ausgabe::kopfhoerer)
     }
 
     /// Bereich der normalen Lautstärke in dB (kleinster, größter).

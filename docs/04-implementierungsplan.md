@@ -202,7 +202,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 Eingabegerät, Eingangslautstärke, Pegelanzeige (eigener Capture-Strom, nur solange sichtbar), Mikrofonverstärkung (DeviceTopology), Format, „Mikrofon anhören“ (Loopback in eigenem Strom, mit Rückkopplungswarnung), Lautstärkemixer je App mit Programmsymbol, Ducking-Einstellung, Monoaudio. Monoaudio nach F-12 Variante a: Kontrollkästchen schreibt die Registry, Hinweis „Wirkt nach Ab- und Anmelden“, Verknüpfung „Sofort in Windows umschalten“.
 
-Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofonverstärkung (0.1.4) · M2-3 „Mikrofon anhören“ · M2-4 Lautstärkemixer · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
+Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofonverstärkung (0.1.4) · **M2-3** „Mikrofon anhören“ (0.1.8) · M2-4 Lautstärkemixer · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
 
 **Stand 0.1.2 (20.12.2026):** **Bereich Eingabe** (M2-1) in der mittleren Spalte, gleich aufgebaut wie Ausgabe: Gerät (nur aktive Mikrofone), Rolle mit „Als Standard“, Lautstärke mit Zahl und Stumm, **Pegel**, Format, „In Windows öffnen“. Der Code der Ausgabe wurde dafür zu einem gemeinsamen Audio-Bereich umgebaut (Ausgabe und Eingabe teilen sich Layout, Benachrichtigungen, Tooltips und Farben).
 
@@ -215,6 +215,19 @@ Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofon
 **Stand 0.1.5 (20.12.2026):** Erster Test (W-33): Die Logitech C920 hat keine Verstärkung, somika erkennt das richtig. Dabei gefunden (W-33a): Über `| Out-Host` kamen Umlaute kaputt an („Lautst├ñrke“). Ab 0.1.5 schreibt somika in eine Pipe oder Datei in der Codepage der Konsole; direkt in die Konsole wie bisher Unicode. CI zeigt `somika verstaerkung` und eine Zeile der Hilfe über eine Pipe an.
 
 **Stand 0.1.6 (20.12.2026):** Die Korrektur aus 0.1.5 wirkte auf WOLFI-W1126 nicht (W-33b, PowerShell 5.1, Codepage 850): Ohne angehängte Konsole fiel somika auf UTF-8 zurück. Jetzt hängt sich somika immer an die Konsole des Aufrufers an (Pipe und Datei bleiben erhalten) und wandelt in deren Codepage um, ohne Konsole in die OEM-Codepage. Neuer Befehl `somika konsole` zeigt Art der Ausgabe und Codepages. **Auf WOLFI-W1126 bestanden** (W-33b): Konsole 850, OEM und ANSI 65001 (UTF-8-Beta eingeschaltet), Umlaute richtig.
+
+**Stand 0.1.8 (20.12.2026):** **Mikrofon anhören** (M2-3): Knopf „Mikrofon anhören“ (Alt+H) unten links in der Eingabe. somika gibt das gewählte Mikrofon sofort über das in somika gewählte **Ausgabegerät** wieder (eigener Thread, `src/win/anhoeren.rs`); Windows wandelt Abtastrate und Kanäle um. Die Einstellung „Dieses Gerät als Wiedergabequelle verwenden“ in Windows bleibt unberührt. Verzögerung etwa 20 bis 70 ms (höchstens 60 ms Vorrat, darüber wird verworfen). **Rückkopplung:** Ist das Ausgabegerät kein Kopfhörer oder Headset (Bauart von Windows), fragt somika vorher („Trotzdem anhören?“, Vorgabe Nein). Anhören endet beim zweiten Klick, beim Minimieren und wenn sich Mikrofon oder Ausgabegerät ändern (R-04). Nichts wird gespeichert.
+
+### So testest Du „Mikrofon anhören“ (ab somika 0.1.8)
+
+1. Kopfhörer oder Headset anschließen und in somika unter **Ausgabe** wählen. Unter **Eingabe** die C920 wählen.
+2. **Mikrofon anhören** klicken. Hörst Du Dich im Kopfhörer, mit kurzer Verzögerung? Der Knopf heißt jetzt „■ Anhören beenden“. Erscheint das Mikrofon-Symbol in der Taskleiste?
+3. Noch einmal klicken: Ton weg, Hinweis „Anhören beendet.“
+4. Wieder starten, dann somika **minimieren**: Ton weg? Wiederherstellen: Hinweis „Anhören beendet (Fenster minimiert).“
+5. Wieder starten, dann unter **Ausgabe** ein anderes Gerät wählen: Anhören endet („Gerät gewechselt“).
+6. **Rückfrage:** Unter Ausgabe die Lautsprecher (Teufel) wählen, Lautstärke **leise**, „Mikrofon anhören“: Kommt die Frage „… ist kein Kopfhörer … Trotzdem anhören?“ mit „Nein“ vorgewählt? „Nein“: nichts passiert. Optional „Ja“ mit leiser Lautstärke, dann sofort beenden.
+7. Hält die Wiedergabe 2 bis 3 Minuten ohne Knacken oder wachsende Verzögerung?
+8. Wird der Kopfhörer unter „Ausgabe“ als Kopfhörer erkannt (keine Rückfrage)? Wenn doch eine Frage kommt: Bauart in Windows bitte melden (Sound › Gerät › Eigenschaften).
 
 ### So prüfst Du die Umlaute (ab somika 0.1.6)
 

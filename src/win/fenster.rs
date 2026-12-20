@@ -14,7 +14,10 @@
 //!   nicht minimiert ist. Zugriffstasten Alt+A (Ausgabe) und Alt+E (Eingabe).
 //! * 0.1.4: Eingabe mit **Verstärkung** (Mikrofonverstärkung aus der Audio-Topologie,
 //!   `super::topologie`, `crate::verstaerkung`).
+//! * 0.1.8: **Mikrofon anhören** (`super::anhoeren`) über das in somika gewählte Ausgabegerät;
+//!   Rückfrage, wenn das kein Kopfhörer ist; endet beim Minimieren und bei Gerätewechsel.
 
+use super::anhoeren::{self, Anhoeren, WM_ANHOEREN_ENDE};
 use super::audio::{self, Endpunkt, Pegel};
 use super::fehler;
 use super::melder::{self, GeraeteAnmeldung, PegelAnmeldung, WM_GERAETE, WM_PEGEL};
@@ -56,17 +59,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
     CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CBN_SELCHANGE, CBS_DROPDOWNLIST,
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
-    GetMessageW, GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IsDialogMessageW, IsIconic,
-    IsZoomed, KillTimer, LoadCursorW, MB_ICONERROR, MB_OK, MINMAXINFO, MSG, MessageBoxW,
-    MoveWindow, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED,
-    SPI_GETNONCLIENTMETRICS, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER,
-    SendMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
-    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CTLCOLORBTN,
-    WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_ERASEBKGND,
-    WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
-    WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN,
-    WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE,
-    WS_VSCROLL,
+    GetMessageW, GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IDYES, IsDialogMessageW,
+    IsIconic, IsZoomed, KillTimer, LoadCursorW, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONWARNING, MB_OK,
+    MB_YESNO, MINMAXINFO, MSG, MessageBoxW, MoveWindow, NONCLIENTMETRICSW, PostMessageW,
+    PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED, SPI_GETNONCLIENTMETRICS, SW_SHOWMAXIMIZED,
+    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer, SetWindowLongPtrW,
+    SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_APP, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY,
+    WM_DPICHANGED, WM_DRAWITEM, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT,
+    WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER, WNDCLASSEXW, WS_CHILD,
+    WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
+    WS_VISIBLE, WS_VSCROLL,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
@@ -794,6 +797,8 @@ struct Zustand {
     modus: Modus,
     /// Testton spielt gerade (Knopf gesperrt)
     testton_laeuft: bool,
+    /// „Mikrofon anhören“ läuft: Strom, Mikrofon-ID, Ausgabe-ID
+    anhoeren: Option<(Anhoeren, String, String)>,
     /// Tooltip-Fenster (voller Gerätename, volles Format)
     tipp: Option<HWND>,
     /// Fenster ist minimiert (dann misst die Pegelanzeige nicht)
@@ -823,7 +828,14 @@ impl Zustand {
     fn masse_berechnen(&mut self) {
         let dpi = self.dpi;
         let mut texte: Vec<&str> = BESCHRIFTUNGEN.to_vec();
-        texte.extend(["100", "Stumm", "Als Standard", "In Windows öffnen", "Ag"]);
+        texte.extend([
+            "100",
+            "Stumm",
+            "Als Standard",
+            "In Windows öffnen",
+            "Ag",
+            "■ Anhören beenden",
+        ]);
         let g = messen(self.hwnd, self.schrift, &texte);
         let d = |px: i32| layout::dip(px, dpi);
         let n = BESCHRIFTUNGEN.len();
@@ -833,7 +845,7 @@ impl Zustand {
             beschriftung: beschriftung.max(64),
             zahl: (d(g[n].cx) + 6).clamp(28, 64),
             stumm: d(g[n + 1].cx) + 26,
-            knopf: d(g[n + 2].cx.max(g[n + 3].cx)) + 24,
+            knopf: d(g[n + 2].cx.max(g[n + 3].cx).max(g[n + 5].cx)) + 24,
         };
     }
 
@@ -907,8 +919,85 @@ impl Zustand {
         }
     }
 
-    /// Pegel messen, wenn das Fenster sichtbar ist; den Takt dazu ein- oder ausschalten.
+    fn anhoeren_knopf(&self) {
+        let Some(k) = self.ein.f.testton else { return };
+        let laeuft = self.anhoeren.is_some();
+        text_setzen(
+            k,
+            if laeuft {
+                "■ An&hören beenden"
+            } else {
+                "Mikrofon an&hören"
+            },
+        );
+        aktiv_setzen(
+            k,
+            laeuft || (self.ein.aktuell.is_some() && self.aus.aktuell.is_some()),
+        );
+    }
+
+    /// Vor dem Start: Rückfrage, wenn das Ausgabegerät kein Kopfhörer ist (Rückkopplung).
+    fn anhoeren_frage(&self) -> Option<String> {
+        if self.anhoeren.is_some() || self.ein.aktuell.is_none() {
+            return None;
+        }
+        let (_, e) = self.aus.aktuell.as_ref()?;
+        if e.kopfhoerer() {
+            return None;
+        }
+        let name = self
+            .aus
+            .eintrag()
+            .map_or("Das Ausgabegerät", |g| g.name.as_str());
+        Some(format!(
+            "„{name}“ ist kein Kopfhörer.\n\nWenn das Mikrofon den Lautsprecher hört, entsteht \
+             eine Rückkopplung (lautes Pfeifen). Lautstärke vorher leiser stellen.\n\n\
+             Trotzdem anhören?"
+        ))
+    }
+
+    /// Anhören ein- oder ausschalten (Knopf).
+    fn anhoeren_umschalten(&mut self) {
+        let u = self.u();
+        if self.anhoeren.take().is_some() {
+            u.hinweis("Anhören beendet.");
+        } else if let (Some((ein, _)), Some((aus, _))) = (&self.ein.aktuell, &self.aus.aktuell) {
+            let a = Anhoeren::starten(ein.clone(), aus.clone(), self.hwnd);
+            let mikrofon = self.ein.eintrag().map_or("", |g| g.name.as_str());
+            let ausgabe = self.aus.eintrag().map_or("", |g| g.name.as_str());
+            u.hinweis(&format!(
+                "„{mikrofon}“ ist über „{ausgabe}“ zu hören. Beenden: Knopf noch einmal oder Fenster minimieren."
+            ));
+            self.anhoeren = Some((a, ein.clone(), aus.clone()));
+        }
+        self.anhoeren_knopf();
+    }
+
+    /// Anhören beenden, wenn das Fenster minimiert ist oder ein Gerät gewechselt hat (R-04).
+    fn anhoeren_pruefen(&mut self) {
+        let Some((_, ein, aus)) = &self.anhoeren else {
+            self.anhoeren_knopf();
+            return;
+        };
+        let gleich = |b: &Bereich, id: &String| b.aktuell.as_ref().is_some_and(|(x, _)| x == id);
+        let grund = if self.minimiert {
+            Some("Fenster minimiert")
+        } else if !gleich(&self.ein, ein) || !gleich(&self.aus, aus) {
+            Some("Gerät gewechselt")
+        } else {
+            None
+        };
+        if let Some(g) = grund {
+            self.anhoeren = None;
+            self.u().hinweis(&format!("Anhören beendet ({g})."));
+        }
+        self.anhoeren_knopf();
+    }
+
+    /// Pegel messen, wenn das Fenster sichtbar ist; den Takt dazu ein- oder ausschalten. Prüft
+    /// auch, ob „Mikrofon anhören“ weiterlaufen darf.
     fn messen_nachfuehren(&mut self) {
+        self.anhoeren_pruefen();
         let u = self.u();
         self.ein.messen(&u, !self.minimiert);
         // SICHER: eigenes Fenster und eigener Takt.
@@ -1224,6 +1313,32 @@ unsafe extern "system" fn fensterfunktion(
             return LRESULT(0);
         }
         WM_COMMAND => {
+            let id = (wparam.0 & 0xFFFF) as i32;
+            if id == BASIS_EINGABE + V_TESTTON {
+                // Rückfrage ohne ausgeliehenen Zustand (das Meldungsfenster hat eine eigene
+                // Nachrichtenschleife, die wieder hier ankommt)
+                let frage = zustand(hwnd)
+                    .and_then(|z| z.try_borrow().ok())
+                    .and_then(|z| z.anhoeren_frage());
+                if let Some(t) = frage {
+                    // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
+                    let antwort = unsafe {
+                        MessageBoxW(
+                            Some(hwnd),
+                            &hs(&t),
+                            w!("somika – Mikrofon anhören"),
+                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+                        )
+                    };
+                    if antwort != IDYES {
+                        return LRESULT(0);
+                    }
+                }
+                if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                    z.anhoeren_umschalten();
+                }
+                return LRESULT(0);
+            }
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 z.befehl(
                     (wparam.0 & 0xFFFF) as i32,
@@ -1308,6 +1423,19 @@ unsafe extern "system" fn fensterfunktion(
                 z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], z.tipp);
                 z.ein.pegel_malen();
             }
+        }
+        WM_ANHOEREN_ENDE => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.anhoeren = None;
+                z.anhoeren_knopf();
+                if wparam.0 != 0 {
+                    z.u().hinweis(&format!(
+                        "Anhören nicht möglich: {}",
+                        anhoeren::letzter_fehler()
+                    ));
+                }
+            }
+            return LRESULT(0);
         }
         WM_TESTTON_ENDE => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
@@ -1407,7 +1535,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     let knopf = w!("BUTTON");
     let b = seite.basis();
     let aus = seite.ausgabe();
-    // Zugriffstasten: Ausgabe A G S L U B W T; Eingabe E R D M V F
+    // Zugriffstasten: Ausgabe A G S L U B W T; Eingabe E R D M V H F
     let (titel, geraet, standard, laut, stumm, windows) = if aus {
         (
             "&AUSGABE",
@@ -1471,17 +1599,18 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     };
     let format_text = kind(hwnd, statik, "Format", st, 0)?;
     let format = kind(hwnd, statik, "", wert | SS_NOTIFY, 0)?;
-    let testton = if aus {
-        Some(kind(
-            hwnd,
-            knopf,
-            "▶ &Testton",
-            t | BS_PUSHBUTTON as u32,
-            b + V_TESTTON,
-        )?)
-    } else {
-        None
-    };
+    // links unten: Testton (Ausgabe) bzw. Mikrofon anhören (Eingabe)
+    let testton = Some(kind(
+        hwnd,
+        knopf,
+        if aus {
+            "▶ &Testton"
+        } else {
+            "Mikrofon an&hören"
+        },
+        t | BS_PUSHBUTTON as u32,
+        b + V_TESTTON,
+    )?);
     let windows = kind(
         hwnd,
         knopf,
@@ -1634,6 +1763,7 @@ pub fn starten(version: &str) -> Result<(), String> {
             .and_then(|a| GeraeteAnmeldung::neu(a, hwnd))
             .ok(),
         testton_laeuft: false,
+        anhoeren: None,
         modus: Modus::Hell,
         tipp,
         minimiert: false,

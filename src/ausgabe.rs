@@ -129,9 +129,31 @@ pub fn in_bytes(werte: &[f32], art: Abtastart) -> Vec<u8> {
     b
 }
 
+/// Bauart eines Ausgabegeräts (`EndpointFormFactor`) ist Kopfhörer (3) oder Headset (5): Beim
+/// „Mikrofon anhören“ droht dann keine Rückkopplung (M2-3, ab 0.1.8).
+pub fn kopfhoerer(bauform: u32) -> bool {
+    matches!(bauform, 3 | 5)
+}
+
+/// „Mikrofon anhören“: höchstens so viele Bilder (Abtastwerte je Kanal) warten im Puffer der
+/// Wiedergabe, 60 ms; was darüber hinaus kommt, wird verworfen, damit die Verzögerung nicht wächst
+/// (Aufnahme und Wiedergabe laufen mit leicht verschiedenen Uhren).
+pub fn anhoeren_vorrat(abtastrate: u32) -> u32 {
+    abtastrate.clamp(8_000, 384_000) * 6 / 100
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn anhoeren() {
+        assert!(kopfhoerer(3) && kopfhoerer(5));
+        assert!(!kopfhoerer(1) && !kopfhoerer(0) && !kopfhoerer(10));
+        assert_eq!(anhoeren_vorrat(48_000), 2_880);
+        assert_eq!(anhoeren_vorrat(16_000), 960);
+        assert_eq!(anhoeren_vorrat(0), 480);
+    }
 
     #[test]
     fn testton_stereo_erst_links_dann_rechts() {

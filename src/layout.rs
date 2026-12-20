@@ -142,7 +142,7 @@ pub fn bereiche(breite: i32, hoehe: i32, zeile: i32, hoehe_audio: i32) -> Bereic
 }
 
 /// Felder eines Audio-Bereichs (Ausgabe oder Eingabe). Bei der Eingabe steht in `balance` die
-/// Pegelanzeige, und `testton` bleibt leer.
+/// Pegelanzeige und in `testton` der Knopf „Mikrofon anhören“ (ab 0.1.8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AudioFelder {
     pub titel: Rechteck,
@@ -189,9 +189,10 @@ pub fn audio_hoehe(zeile: i32) -> i32 {
     zeilen_hoehe(EINGABE_ZEILEN, zeile)
 }
 
-/// Felder eines Audio-Bereichs. `mit_testton`: Ausgabe (Knopf „Testton“ links unten); ohne steht
-/// „In Windows öffnen“ links.
-pub fn audio(s: Rechteck, m: &Masse, mit_testton: bool) -> AudioFelder {
+/// Felder eines Audio-Bereichs. `ausgabe`: 7 Zeilen; sonst Eingabe mit der Zeile „Verstärkung“
+/// (8 Zeilen). Unten links steht immer ein Knopf (Testton bzw. Mikrofon anhören), rechts
+/// daneben „In Windows öffnen“.
+pub fn audio(s: Rechteck, m: &Masse, ausgabe: bool) -> AudioFelder {
     let z = m.zeile;
     let schritt = z + ZEILENABSTAND;
     let y = |n: i32| s.y + n * schritt;
@@ -206,8 +207,8 @@ pub fn audio(s: Rechteck, m: &Masse, mit_testton: bool) -> AudioFelder {
     let knopf = m.knopf.min(feld_b);
     // Eingabe: Zeile 5 Verstärkung (Regler so breit wie die Lautstärke, Zahl rechts daneben),
     // danach Format und Knöpfe eine Zeile tiefer
-    let (z_format, z_knoepfe) = if mit_testton { (5, 6) } else { (6, 7) };
-    let (boost_text, boost, boost_zahl) = if mit_testton {
+    let (z_format, z_knoepfe) = if ausgabe { (5, 6) } else { (6, 7) };
+    let (boost_text, boost, boost_zahl) = if ausgabe {
         Default::default()
     } else {
         (
@@ -223,16 +224,8 @@ pub fn audio(s: Rechteck, m: &Masse, mit_testton: bool) -> AudioFelder {
     };
     // letzte Zeile: [Testton] [In Windows öffnen], zusammen höchstens so breit wie der Bereich
     let tt_b = m.knopf.min((s.b - 8) / 2).max(0);
-    let testton = if mit_testton {
-        Rechteck::neu(s.x, y(z_knoepfe), tt_b, z)
-    } else {
-        Rechteck::neu(s.x, y(z_knoepfe), 0, z)
-    };
-    let win_x = if mit_testton {
-        testton.rechts() + 8
-    } else {
-        s.x
-    };
+    let testton = Rechteck::neu(s.x, y(z_knoepfe), tt_b, z);
+    let win_x = testton.rechts() + 8;
     let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
     AudioFelder {
         titel: Rechteck::neu(s.x, y(0), s.b, z),
@@ -254,7 +247,7 @@ pub fn audio(s: Rechteck, m: &Masse, mit_testton: bool) -> AudioFelder {
         boost_zahl,
         testton,
         windows: Rechteck::neu(win_x, y(z_knoepfe), win_b, z),
-        hoehe: if mit_testton {
+        hoehe: if ausgabe {
             ausgabe_hoehe(z)
         } else {
             audio_hoehe(z)
@@ -376,12 +369,13 @@ mod tests {
     }
 
     #[test]
-    fn eingabe_ohne_testton() {
+    fn eingabe() {
         for breite in [280, 320, 420] {
             let s = Rechteck::neu(400, 12, breite, 400);
             let f = audio(s, &M, false);
-            assert_eq!(f.testton.b, 0);
-            assert_eq!(f.windows.x, s.x);
+            // unten: [Mikrofon anhören] [In Windows öffnen]
+            assert_eq!(f.testton.x, s.x);
+            assert!(f.testton.b >= 100 && f.testton.rechts() < f.windows.x);
             assert!(innerhalb(&f.windows, &s) && f.windows.b >= 110);
             // oben wie bei der Ausgabe
             let a = audio(s, &M, true);
