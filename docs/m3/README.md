@@ -5,4 +5,5 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M3 (Ve
 | Datum | Rechner | Version | Was | Bericht |
 |---|---|---|---|---|
 | 20.12.2026 | **WOLFI-W1126** | 0.2.1 | Kamera-Vorschau, Minimieren, Anhalten, belegt, abziehen, Datenschutz (W-38): **bestanden bis auf die Bildlage** (Rückmeldung „Das Kamerabild ist upside down. Alles andere passt.“) | – |
-| – | **WOLFI-W1126** | 0.2.2 | Bild richtig herum (W-38a): **offen** | – |
+| 20.12.2026 | **WOLFI-W1126** | 0.2.2 | Bild richtig herum (W-38a): **bestanden** (Rückmeldung „Test ok weiter“) | – |
+| – | **WOLFI-W1126** | 0.2.3 | Kamera-Regler mit Auto und Doppelklick (W-39): **offen** | – |

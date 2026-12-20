@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.3] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (W-38a mit 0.2.2 bestanden). Was: Programm, Doku, CRA.
+
+* **Kamera-Regler** (M3-2): Helligkeit, Kontrast, Weißabgleich (in K), Belichtung (als Zeit) und Fokus unter der Vorschau, nur die, die die Kamera hat; Kästchen „Auto“; Doppelklick auf einen Regler stellt den Standardwert ein; Bereich und Standard im Tooltip.
+* Gestellt über den Thread der Vorschau (die Kamera wird nicht zweimal geöffnet); Werte werden jede Sekunde nachgelesen. Ohne laufende Vorschau sind die Regler gesperrt.
+* Treiberwerte geprüft (R-05): `src/regler.rs` (7 Tests), `kamera::Steuer`, `layout::kamera` mit Regler-Zeilen (1 Test). 71 Tests.
+* Test W-38a (Bild richtig herum) auf WOLFI-W1126 bestanden. Regler noch nicht auf echter Hardware geprüft (W-39).
+
 ## [0.2.2] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Nicht ganz ok, Das Kamerabild ist upside down. Alles andere passt.“ (Test W-38 mit 0.2.1). Was: Programm, Doku.
@@ -322,6 +331,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.3]: https://github.com/WPreier/somika/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/WPreier/somika/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/WPreier/somika/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/WPreier/somika/compare/v0.1.11...v0.2.0

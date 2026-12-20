@@ -529,3 +529,116 @@ pub fn standardwert_aendern(
         ),
     })
 }
+
+// ---------------------------------------------------------------------------------------------
+// Regler im Fenster (M3-2, ab 0.2.3): über die Quelle, die die Vorschau ohnehin geöffnet hat.
+// ---------------------------------------------------------------------------------------------
+
+/// Regler einer geöffneten Kamera (`IAMVideoProcAmp`, `IAMCameraControl`). Lebt im Thread der
+/// Vorschau, wie die Quelle selbst.
+pub struct Steuer {
+    bild: Option<IAMVideoProcAmp>,
+    kamera: Option<IAMCameraControl>,
+}
+
+/// `VideoProcAmp_Flags_Manual` bzw. `CameraControl_Flags_Manual` (beide 2)
+const MANUELL: i32 = 2;
+
+impl Steuer {
+    pub fn neu(quelle: &IMFMediaSource) -> Self {
+        Self {
+            bild: quelle.cast().ok(),
+            kamera: quelle.cast().ok(),
+        }
+    }
+
+    /// Bereich (min, max, Schritt, Standard) und ob Auto geht.
+    fn bereich(&self, r: KameraRegler) -> Option<((i32, i32, i32, i32), bool)> {
+        let (mut min, mut max, mut schritt, mut standard, mut flags) = (0, 0, 0, 0, 0);
+        let id = r.id as i32;
+        // SICHER: Zeiger auf lokale Variablen.
+        let ok = unsafe {
+            match r.gruppe {
+                Gruppe::Bild => self.bild.as_ref()?.GetRange(
+                    id,
+                    &mut min,
+                    &mut max,
+                    &mut schritt,
+                    &mut standard,
+                    &mut flags,
+                ),
+                Gruppe::Kamera => self.kamera.as_ref()?.GetRange(
+                    id,
+                    &mut min,
+                    &mut max,
+                    &mut schritt,
+                    &mut standard,
+                    &mut flags,
+                ),
+            }
+        }
+        .is_ok();
+        // Auto-Bit ist bei beiden Schnittstellen 1
+        ok.then_some((
+            (min, max, schritt, standard),
+            flags & VideoProcAmp_Flags_Auto.0 != 0,
+        ))
+    }
+
+    /// Aktueller Wert und ob Auto an ist.
+    fn stand(&self, r: KameraRegler) -> Option<(i32, bool)> {
+        let (mut w, mut f) = (0, 0);
+        let id = r.id as i32;
+        // SICHER: Zeiger auf lokale Variablen.
+        let ok = unsafe {
+            match r.gruppe {
+                Gruppe::Bild => self.bild.as_ref()?.Get(id, &mut w, &mut f),
+                Gruppe::Kamera => self.kamera.as_ref()?.Get(id, &mut w, &mut f),
+            }
+        }
+        .is_ok();
+        ok.then_some((w, f & VideoProcAmp_Flags_Auto.0 != 0))
+    }
+
+    /// Die Hauptregler, die diese Kamera hat (`crate::regler::HAUPT`).
+    pub fn lesen(&self) -> Vec<crate::regler::Info> {
+        crate::regler::haupt()
+            .into_iter()
+            .filter_map(|r| {
+                let (b, auto) = self.bereich(r)?;
+                let stand = self.stand(r).unwrap_or((b.3, false));
+                crate::regler::Info::neu(r, b, auto, stand)
+            })
+            .collect()
+    }
+
+    /// Nur Wert und Auto neu lesen (Bereiche bleiben).
+    pub fn nachlesen(&self, liste: &mut [crate::regler::Info]) {
+        for i in liste {
+            if let Some((w, a)) = self.stand(i.regler) {
+                i.wert = i.begrenzen(w);
+                i.auto = a && i.auto_moeglich;
+            }
+        }
+    }
+
+    /// Wert setzen; `auto`: Kamera regelt selbst (nur wenn sie es kann).
+    pub fn setzen(&self, i: &crate::regler::Info, wert: i32, auto: bool) -> Result<()> {
+        let flags = if auto && i.auto_moeglich {
+            VideoProcAmp_Flags_Auto.0
+        } else {
+            MANUELL
+        };
+        let w = i.begrenzen(wert);
+        let id = i.regler.id as i32;
+        let fehlt =
+            || windows::core::Error::from_hresult(windows::Win32::Foundation::E_NOINTERFACE);
+        // SICHER: Aufruf mit Zahlen; Wert liegt im Bereich, den der Treiber gemeldet hat.
+        unsafe {
+            match i.regler.gruppe {
+                Gruppe::Bild => self.bild.as_ref().ok_or_else(fehlt)?.Set(id, w, flags),
+                Gruppe::Kamera => self.kamera.as_ref().ok_or_else(fehlt)?.Set(id, w, flags),
+            }
+        }
+    }
+}

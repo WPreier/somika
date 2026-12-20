@@ -8,12 +8,19 @@
 //! Format: das größte bis 1280 × 720 mit mindestens 15 Bildern/s (`crate::vorschau`). Der
 //! Thread endet, sobald `Vorschau` fallen gelassen wird (er wird nicht abgewartet, damit das
 //! Fenster nie hängt; er gibt die Kamera nach dem nächsten Bild frei).
+//!
+//! Ab 0.2.3 (M3-2) stellt derselbe Thread auch die Regler der Kamera (`super::kamera::Steuer`):
+//! Er meldet sie mit `WM_REGLER`, führt die Befehle des Fensters zwischen zwei Bildern aus und
+//! liest die Werte jede Sekunde nach (bei „Auto“ ändert die Kamera sie selbst).
 
 use super::com::{Com, MediaFoundation};
 use super::fehler;
+use super::kamera::Steuer;
+use crate::regler::{Befehl, Info};
 use crate::vorschau::{self, Typ};
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, WPARAM};
 use windows::Win32::Media::MediaFoundation::{
     IMF2DBuffer2, IMFAttributes, IMFMediaType, IMFSample, IMFSourceReader,
@@ -34,6 +41,10 @@ use windows::core::{HSTRING, Interface, Result};
 pub const WM_BILD: u32 = WM_APP + 6;
 /// Vorschau beendet (`wparam` 1 = Fehler, `lparam` = Nummer der Vorschau).
 pub const WM_VORSCHAU_ENDE: u32 = WM_APP + 7;
+/// Regler gelesen oder geändert (`lparam` = Nummer der Vorschau, ab 0.2.3).
+pub const WM_REGLER: u32 = WM_APP + 8;
+/// So oft liest der Thread die Regler nach.
+const NACHLESEN: Duration = Duration::from_secs(1);
 
 /// Das neueste Bild: 32 Bit je Bildpunkt (BGRX), Zeilen von oben nach unten.
 #[derive(Default)]
@@ -57,6 +68,12 @@ struct Geteilt {
     fehler: Mutex<(String, u32)>,
     /// Ein WM_BILD ist unterwegs (nicht für jedes Bild eine Nachricht)
     gemeldet: AtomicBool,
+    /// Regler der Kamera mit aktuellem Stand
+    regler: Mutex<Vec<Info>>,
+    /// Befehle des Fensters, noch nicht ausgeführt
+    befehle: Mutex<Vec<Befehl>>,
+    /// Letzter Fehler beim Setzen eines Reglers (abgeholt vom Fenster)
+    regler_fehler: Mutex<Option<String>>,
 }
 
 static NUMMER: AtomicUsize = AtomicUsize::new(1);
@@ -131,6 +148,35 @@ impl Vorschau {
             .lock()
             .map(|f| f.clone())
             .unwrap_or_default()
+    }
+
+    /// Regler der Kamera (leer, solange die Kamera startet oder keine hat).
+    pub fn regler(&self) -> Vec<Info> {
+        self.geteilt
+            .regler
+            .lock()
+            .map(|r| r.clone())
+            .unwrap_or_default()
+    }
+
+    /// Befehl an die Kamera (wird zwischen zwei Bildern ausgeführt).
+    pub fn befehl(&self, b: Befehl) {
+        if let Ok(mut l) = self.geteilt.befehle.lock() {
+            // ein neuer Wert für denselben Regler ersetzt den alten (Schieben erzeugt viele)
+            if let Befehl::Wert(i, _) = b {
+                l.retain(|x| !matches!(x, Befehl::Wert(j, _) if *j == i));
+            }
+            l.push(b);
+        }
+    }
+
+    /// Fehler beim Setzen abholen.
+    pub fn regler_fehler(&self) -> Option<String> {
+        self.geteilt
+            .regler_fehler
+            .lock()
+            .ok()
+            .and_then(|mut f| f.take())
     }
 
     /// WM_BILD abgeholt: das nächste Bild darf wieder eine Nachricht schicken.
@@ -230,6 +276,15 @@ fn zweidimensional(probe: &IMFSample, b: u32, h: u32, ziel: &mut Vec<u8>) -> boo
     }
 }
 
+/// Stand der Regler ablegen und dem Fenster melden.
+fn regler_melden(g: &Geteilt, stand: &[Info], hwnd: HWND, nummer: usize) {
+    if let Ok(mut r) = g.regler.lock() {
+        *r = stand.to_vec();
+    }
+    // SICHER: Nachricht mit Zahlen an das Fenster.
+    let _ = unsafe { PostMessageW(Some(hwnd), WM_REGLER, WPARAM(0), LPARAM(nummer as isize)) };
+}
+
 fn laufen(link: &str, g: &Geteilt, stopp: &AtomicBool, hwnd: HWND, nummer: usize) -> Result<()> {
     let _com = Com::starten()?;
     let _mf = MediaFoundation::starten()?;
@@ -295,8 +350,39 @@ fn lesen(
         leser
     };
     let (mut b, mut h, mut schritt) = ausgabe(&leser, strom)?;
+    let steuer = Steuer::neu(quelle);
+    let mut stand = steuer.lesen();
+    regler_melden(g, &stand, hwnd, nummer);
+    let mut gelesen = Instant::now();
     let mut zwischen = Vec::new();
     while !stopp.load(Ordering::Relaxed) {
+        let befehle = g
+            .befehle
+            .lock()
+            .map(|mut l| core::mem::take(&mut *l))
+            .unwrap_or_default();
+        if !befehle.is_empty() || gelesen.elapsed() >= NACHLESEN {
+            for bf in befehle {
+                let (i, wert, auto) = match bf {
+                    Befehl::Wert(i, w) => (i, Some(w), false),
+                    Befehl::Auto(i, a) => (i, None, a),
+                    Befehl::Standard(i) => (i, stand.get(i).map(|x| x.standard), false),
+                };
+                let Some(info) = stand.get(i) else { continue };
+                if let Err(e) = steuer.setzen(info, wert.unwrap_or(info.wert), auto)
+                    && let Ok(mut f) = g.regler_fehler.lock()
+                {
+                    *f = Some(format!("{}: {}", info.regler.name, fehler(&e)));
+                }
+            }
+            let mut neu = stand.clone();
+            steuer.nachlesen(&mut neu);
+            gelesen = Instant::now();
+            if neu != stand || g.regler_fehler.lock().is_ok_and(|f| f.is_some()) {
+                stand = neu;
+                regler_melden(g, &stand, hwnd, nummer);
+            }
+        }
         let mut merkmale = 0u32;
         let mut probe: Option<IMFSample> = None;
         // SICHER: Ausgabezeiger auf lokale Variablen.

@@ -382,10 +382,12 @@ pub fn mixer(s: Rechteck, m: &Masse, anzahl: usize) -> MixerFelder {
     }
 }
 
-/// Felder des Kamera-Bereichs (ab 0.2.1): Titel, Gerät, Vorschau, Statuszeile und unten die
-/// Knöpfe „Vorschau anhalten“ und „In Windows öffnen“.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// Felder des Kamera-Bereichs (ab 0.2.1): Titel, Gerät, Vorschau, Statuszeile, ab 0.2.3 die
+/// Regler (je Zeile Name | Schieberegler | Wert | Auto, wie beim Mixer) und unten die Knöpfe
+/// „Vorschau anhalten“ und „In Windows öffnen“.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct KameraFelder {
+    pub regler: Vec<MixerZeile>,
     pub titel: Rechteck,
     pub geraet_text: Rechteck,
     pub geraet: Rechteck,
@@ -398,22 +400,53 @@ pub struct KameraFelder {
 /// Kamera-Bereich: die Vorschau ist so breit wie der Bereich, ihre Höhe folgt dem Seitenverhältnis
 /// des Bildes (`seiten`, vorher 16:9), höchstens 55 % der Fensterhöhe `fenster` und höchstens der
 /// Platz, der unter Titel und Gerät bleibt, wenn Status und Knöpfe darunter passen.
-pub fn kamera(s: Rechteck, m: &Masse, seiten: (u32, u32), fenster: i32) -> KameraFelder {
+/// Maße der Regler-Zeilen im Kamera-Bereich: Anzahl, breiteste Beschriftung, breitester Wert
+/// („7500 K“, „1/2048 s“), Breite des Kästchens „Auto“.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ReglerMasse {
+    pub anzahl: usize,
+    pub beschriftung: i32,
+    pub zahl: i32,
+    pub auto: i32,
+}
+
+pub fn kamera(
+    s: Rechteck,
+    m: &Masse,
+    seiten: (u32, u32),
+    fenster: i32,
+    rm: &ReglerMasse,
+) -> KameraFelder {
     let z = m.zeile;
     let schritt = z + ZEILENABSTAND;
-    let besch = m.beschriftung.min(s.b * 2 / 5);
+    let besch = m.beschriftung.max(rm.beschriftung).min(s.b * 2 / 5);
     let feld_x = s.x + besch;
     let bild_y = s.y + 2 * schritt;
-    let platz = (s.h - 4 * schritt).max(0);
+    let n = rm.anzahl as i32;
+    let platz = (s.h - (4 + n) * schritt).max(0);
     let bild_h = crate::vorschau::hoehe(s.b, seiten, fenster, platz);
     let bild = Rechteck::neu(s.x, bild_y, s.b, bild_h);
     let status_y = bild.unten() + ZEILENABSTAND;
-    let knopf_y = status_y + schritt;
+    let regler = (0..n)
+        .map(|i| {
+            let yy = status_y + (i + 1) * schritt;
+            let auto = Rechteck::neu(s.rechts() - rm.auto, yy, rm.auto, z);
+            let zahl = Rechteck::neu(auto.x - 4 - rm.zahl, yy, rm.zahl, z);
+            MixerZeile {
+                name: Rechteck::neu(s.x, yy, (besch - 4).max(0), z),
+                regler: Rechteck::neu(feld_x, yy, (zahl.x - 4 - feld_x).max(0), z),
+                zahl,
+                stumm: auto,
+            }
+        })
+        .collect();
+    let knopf_y = status_y + (n + 1) * schritt;
     let an_b = m.knopf.min((s.b - 8) / 2).max(0);
     let anhalten = Rechteck::neu(s.x, knopf_y, an_b, z);
     let win_x = anhalten.rechts() + 8;
     let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
     KameraFelder {
+        regler,
         titel: Rechteck::neu(s.x, s.y, s.b, z),
         geraet_text: Rechteck::neu(s.x, s.y + schritt, besch, z),
         geraet: Rechteck::neu(feld_x, s.y + schritt, (s.rechts() - feld_x).max(0), z),
@@ -648,7 +681,7 @@ mod tests {
     fn kamera_felder() {
         for breite in [320, 480, 640] {
             let s = Rechteck::neu(800, 12, breite, 680);
-            let f = kamera(s, &M, (16, 9), 720);
+            let f = kamera(s, &M, (16, 9), 720, &ReglerMasse::default());
             for r in [
                 f.titel,
                 f.geraet_text,
@@ -676,16 +709,61 @@ mod tests {
     fn kamera_bild_passt_in_den_bereich() {
         // niedriger Bereich: Vorschau wird kleiner, Knöpfe bleiben innen
         let s = Rechteck::neu(0, 0, 640, 300);
-        let f = kamera(s, &M, (4, 3), 2000);
+        let f = kamera(s, &M, (4, 3), 2000, &ReglerMasse::default());
         assert_eq!(f.bild.h, 300 - 4 * (28 + ZEILENABSTAND));
         assert_eq!(f.windows.unten(), s.unten());
         // 4:3 bei genug Platz
-        let f = kamera(Rechteck::neu(0, 0, 400, 2000), &M, (4, 3), 2000);
+        let f = kamera(
+            Rechteck::neu(0, 0, 400, 2000),
+            &M,
+            (4, 3),
+            2000,
+            &ReglerMasse::default(),
+        );
         assert_eq!(f.bild.h, 300);
         // kein Platz: Vorschau 0 hoch, nichts negativ
-        let f = kamera(Rechteck::neu(0, 0, 320, 0), &M, (16, 9), 720);
+        let f = kamera(
+            Rechteck::neu(0, 0, 320, 0),
+            &M,
+            (16, 9),
+            720,
+            &ReglerMasse::default(),
+        );
         assert_eq!(f.bild.h, 0);
         assert!(f.anhalten.b >= 0 && f.windows.b >= 0);
+    }
+
+    #[test]
+    fn kamera_regler_zeilen() {
+        let rm = ReglerMasse {
+            anzahl: 5,
+            beschriftung: 96,
+            zahl: 64,
+            auto: 56,
+        };
+        let s = Rechteck::neu(800, 12, 400, 680);
+        let f = kamera(s, &M, (16, 9), 720, &rm);
+        assert_eq!(f.regler.len(), 5);
+        // zwischen Statuszeile und Knöpfen, untereinander ohne Überlappung
+        assert!(f.status.unten() < f.regler[0].name.y);
+        assert!(f.regler[4].name.unten() < f.anhalten.y);
+        for (i, z) in f.regler.iter().enumerate() {
+            for r in [z.name, z.regler, z.zahl, z.stumm] {
+                assert!(innerhalb(&r, &s), "{i}: {r:?}");
+            }
+            assert!(z.name.rechts() < z.regler.x && z.regler.rechts() < z.zahl.x);
+            assert!(z.zahl.rechts() < z.stumm.x && z.regler.b >= 100);
+            assert_eq!(z.regler.x, s.x + 96);
+            if i > 0 {
+                assert!(f.regler[i - 1].name.unten() < z.name.y);
+            }
+        }
+        // Vorschau macht den Reglern Platz
+        let s = Rechteck::neu(0, 0, 640, 400);
+        let ohne = kamera(s, &M, (16, 9), 2000, &ReglerMasse::default());
+        let mit = kamera(s, &M, (16, 9), 2000, &rm);
+        assert_eq!(ohne.bild.h - mit.bild.h, 5 * (28 + ZEILENABSTAND));
+        assert_eq!(mit.windows.unten(), s.unten());
     }
 
     #[test]

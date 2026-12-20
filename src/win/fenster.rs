@@ -25,6 +25,9 @@
 //! * 0.2.1: Bereich **Kamera** mit Auswahl, Live-Vorschau (`super::vorschau`, `crate::vorschau`),
 //!   Statuszeile und „In Windows öffnen“. Die Vorschau läuft nur, solange das Fenster nicht
 //!   minimiert ist (R-04); neue oder getrennte Kameras erkennt somika über `WM_DEVICECHANGE`.
+//! * 0.2.3: **Kamera-Regler** unter der Vorschau (`crate::regler`): Helligkeit, Kontrast,
+//!   Weißabgleich, Belichtung, Fokus, soweit die Kamera sie hat, mit „Auto“; Doppelklick auf
+//!   einen Regler stellt den Standardwert ein. Gestellt über den Thread der Vorschau.
 
 use super::anhoeren::{self, Anhoeren, WM_ANHOEREN_ENDE};
 use super::audio::{self, Endpunkt, Mixer, Pegel};
@@ -36,15 +39,18 @@ use super::monitor;
 use super::pegelmesser::Pegelmesser;
 use super::testton::{self, WM_TESTTON_ENDE};
 use super::topologie::Verstaerkung;
+use super::vorschau::WM_REGLER;
 use super::vorschau::{Vorschau, WM_BILD, WM_VORSCHAU_ENDE};
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
 use crate::info;
 use crate::layout::KameraFelder;
+use crate::layout::ReglerMasse;
 use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
+use crate::regler::{self, Befehl, Info};
 use crate::steuerung;
 use crate::verstaerkung;
 use crate::vorschau;
@@ -80,8 +86,10 @@ use windows::Win32::UI::Controls::{
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture, IsWindowEnabled};
 use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
     CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CBN_SELCHANGE, CBS_DROPDOWNLIST,
@@ -99,6 +107,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DBT_DEVNODES_CHANGED, WM_DEVICECHANGE};
+use windows::Win32::UI::WindowsAndMessaging::{GetMessageTime, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN};
 use windows::Win32::UI::WindowsAndMessaging::{
     MB_ICONINFORMATION, MB_ICONQUESTION, SW_RESTORE, WM_HELP,
 };
@@ -132,6 +141,10 @@ const ID_KAMERA_WINDOWS: i32 = 403;
 /// Nach einer Geräteänderung (`WM_DEVICECHANGE`) die Kameraliste einmal nach 500 ms neu lesen
 const TAKT_KAMERA: usize = 4;
 const TAKT_KAMERA_MS: u32 = 500;
+/// Kamera-Regler: Kennung des Kästchens „Auto“ der Zeile i ist `BASIS_KAMERA_AUTO + i`
+const BASIS_KAMERA_AUTO: i32 = 410;
+/// Doppelklick auf einen Kamera-Regler (`wparam` = Fenster des Reglers)
+const WM_REGLER_STANDARD: u32 = WM_APP + 9;
 /// `E_ACCESSDENIED`: der Windows-Datenschutz sperrt die Kamera
 const ZUGRIFF_VERWEIGERT: u32 = 0x8007_0005;
 const TAKT: usize = 1;
@@ -1031,11 +1044,17 @@ struct KameraAnzeige {
     seiten: Cell<(u32, u32)>,
     /// Statuszeile zeigt schon Format und Bildrate der laufenden Vorschau
     status_gezeigt: bool,
+    /// Zeilen der Regler (so viele wie `regler::HAUPT`, angelegt beim Start)
+    zeilen: Vec<MixerSteuer>,
+    /// Regler der Kamera mit dem zuletzt gemeldeten Stand (Zeile i = `stand[i]`)
+    stand: Vec<Info>,
+    /// Kamera, zu der `stand` gehört
+    stand_link: Option<String>,
 }
 
 impl KameraAnzeige {
     fn alle(&self) -> Vec<HWND> {
-        vec![
+        let mut v = vec![
             self.titel,
             self.geraet_text,
             self.geraet,
@@ -1043,7 +1062,121 @@ impl KameraAnzeige {
             self.status,
             self.anhalten,
             self.windows,
-        ]
+        ];
+        for z in &self.zeilen {
+            v.extend([z.name, z.regler, z.zahl, z.stumm]);
+        }
+        v
+    }
+
+    fn kaestchen(&self) -> Vec<HWND> {
+        self.zeilen.iter().map(|z| z.stumm).collect()
+    }
+
+    /// Regler neu einrichten (Name, Bereich) für die gemeldete Liste.
+    fn regler_einrichten(&self, u: &Umgebung) {
+        for (z, i) in self.zeilen.iter().zip(&self.stand) {
+            text_setzen(z.name, i.regler.name);
+            senden(z.regler, TBM_SETRANGEMIN, 0, 0);
+            senden(z.regler, TBM_SETRANGEMAX, 1, i.stellungen() as isize);
+            senden(z.regler, TBM_SETPAGESIZE, 0, i.seite() as isize);
+            u.tipp_setzen(
+                z.regler,
+                &format!(
+                    "{}: {} bis {}, Standard {} (Doppelklick stellt ihn ein)",
+                    i.regler.name,
+                    i.anzeige(i.min),
+                    i.anzeige(i.max),
+                    i.anzeige(i.standard)
+                ),
+            );
+        }
+    }
+
+    /// Werte, Auto und gesperrt/frei anzeigen. Regler, die gerade gezogen werden, bleiben.
+    fn regler_anzeigen(&self) {
+        let laeuft = self.vorschau.is_some();
+        // SICHER: Aufruf ohne Zeiger.
+        let gezogen = unsafe { GetCapture() };
+        for (z, i) in self.zeilen.iter().zip(&self.stand) {
+            if z.regler != gezogen {
+                senden(z.regler, TBM_SETPOS, 1, i.stellung(i.wert) as isize);
+            }
+            text_setzen(z.zahl, &i.anzeige(i.wert));
+            senden(
+                z.stumm,
+                BM_SETCHECK,
+                if i.auto { BST_CHECKED.0 as usize } else { 0 },
+                0,
+            );
+            aktiv_setzen(z.regler, laeuft && !i.auto);
+            aktiv_setzen(z.stumm, laeuft && i.auto_moeglich);
+            aktiv_setzen(z.name, laeuft);
+            aktiv_setzen(z.zahl, laeuft);
+        }
+    }
+
+    /// WM_REGLER: neuer Stand vom Thread. Ergebnis: andere Regler (Layout neu).
+    fn regler_da(&mut self, u: &Umgebung, nummer: usize) -> bool {
+        let Some(v) = &self.vorschau else {
+            return false;
+        };
+        if v.nummer() != nummer {
+            return false;
+        }
+        if let Some(f) = v.regler_fehler() {
+            u.hinweis(&format!("Kamera-Regler: {f}"));
+        }
+        let mut neu = v.regler();
+        neu.truncate(self.zeilen.len());
+        let anders = !regler::gleiche_regler(&self.stand, &neu);
+        self.stand = neu;
+        self.stand_link = Some(v.link().to_string());
+        if anders {
+            self.regler_einrichten(u);
+        }
+        self.regler_anzeigen();
+        anders
+    }
+
+    /// Schieberegler bewegt. Ergebnis: gehört zur Kamera.
+    fn regler_bewegt(&mut self, h: HWND) -> bool {
+        let Some(n) = self.zeilen.iter().position(|z| z.regler == h) else {
+            return false;
+        };
+        let pos = senden(h, TBM_GETPOS, 0, 0) as i32;
+        if let (Some(i), Some(v)) = (self.stand.get_mut(n), &self.vorschau) {
+            i.wert = i.wert_zu(pos);
+            text_setzen(self.zeilen[n].zahl, &i.anzeige(i.wert));
+            v.befehl(Befehl::Wert(n, i.wert));
+        }
+        true
+    }
+
+    /// Kästchen „Auto“ der Zeile n.
+    fn auto_umgeschaltet(&mut self, n: usize) {
+        let Some(z) = self.zeilen.get(n) else { return };
+        let an = senden(z.stumm, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+        if let (Some(i), Some(v)) = (self.stand.get_mut(n), &self.vorschau) {
+            i.auto = an;
+            v.befehl(Befehl::Auto(n, an));
+        }
+        self.regler_anzeigen();
+    }
+
+    /// Doppelklick auf einen Regler: Standardwert.
+    fn standard(&mut self, h: HWND) {
+        let Some(n) = self.zeilen.iter().position(|z| z.regler == h) else {
+            return;
+        };
+        if let (Some(i), Some(v)) = (self.stand.get_mut(n), &self.vorschau) {
+            if i.auto {
+                return;
+            }
+            i.wert = i.standard;
+            v.befehl(Befehl::Standard(n));
+        }
+        self.regler_anzeigen();
     }
 
     fn status(&self, u: &Umgebung, t: &str) {
@@ -1063,6 +1196,18 @@ impl KameraAnzeige {
         setzen_dip(self.status, f.status, dpi);
         setzen_dip(self.anhalten, f.anhalten, dpi);
         setzen_dip(self.windows, f.windows, dpi);
+        for (i, z) in self.zeilen.iter().enumerate() {
+            let sichtbar = i < f.regler.len();
+            if let Some(r) = f.regler.get(i) {
+                setzen_dip(z.name, r.name, dpi);
+                setzen_dip(z.regler, r.regler, dpi);
+                setzen_dip(z.zahl, r.zahl, dpi);
+                setzen_dip(z.stumm, r.stumm, dpi);
+            }
+            for c in [z.name, z.regler, z.zahl, z.stumm] {
+                zeigen(c, sichtbar);
+            }
+        }
     }
 
     /// Kameras neu lesen; die gewählte bleibt, wenn es sie noch gibt.
@@ -1136,6 +1281,7 @@ impl KameraAnzeige {
             },
         );
         aktiv_setzen(self.anhalten, self.gewaehlt.is_some());
+        self.regler_anzeigen();
     }
 
     fn neu_malen(&self) {
@@ -1145,7 +1291,8 @@ impl KameraAnzeige {
 
     /// Vorschau starten oder beenden, je nach Fenster, Knopf und Auswahl (R-04: nur solange das
     /// Fenster nicht minimiert ist).
-    fn nachfuehren(&mut self, u: &Umgebung, minimiert: bool) {
+    /// Ergebnis: die Regler-Zeilen haben sich geändert (Layout neu).
+    fn nachfuehren(&mut self, u: &Umgebung, minimiert: bool) -> bool {
         if minimiert {
             // wieder sichtbar: gescheiterte Kamera noch einmal versuchen
             self.gescheitert = None;
@@ -1165,8 +1312,15 @@ impl KameraAnzeige {
             self.status_gezeigt = false;
             self.status(u, "Kamera wird gestartet …");
         }
+        // Regler einer anderen (oder keiner) Kamera ausblenden
+        let weg = !self.stand.is_empty() && self.stand_link != self.gewaehlt;
+        if weg {
+            self.stand.clear();
+            self.stand_link = None;
+        }
         self.neu_malen();
         self.knopf();
+        weg
     }
 
     /// WM_BILD: neues Bild malen. Ergebnis: Seitenverhältnis hat sich geändert (Layout neu).
@@ -1250,6 +1404,8 @@ struct Zustand {
     kamera: KameraAnzeige,
     /// Media Foundation für die Kameraliste im Fenster-Thread (None: Start gescheitert)
     _mf: Option<MediaFoundation>,
+    /// Maße der Kamera-Regler (gemessen mit der Schrift)
+    regler_masse: ReglerMasse,
     hinweis: HWND,
     takt: u32,
     /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
@@ -1318,6 +1474,17 @@ impl Zustand {
             "Monoaudio",
             "▶ Vorschau starten",
         ]);
+        let regler_texte = [
+            "Helligkeit",
+            "Kontrast",
+            "Weißabgleich",
+            "Belichtung",
+            "Fokus",
+            "7500 K",
+            "1/2048 s",
+            "Auto",
+        ];
+        let rg = messen(self.hwnd, self.schrift, &regler_texte);
         let g = messen(self.hwnd, self.schrift, &texte);
         let d = |px: i32| layout::dip(px, dpi);
         let n = BESCHRIFTUNGEN.len();
@@ -1335,6 +1502,12 @@ impl Zustand {
                 .max(g[n + 8].cx))
                 + 24,
             kaestchen: d(g[n + 7].cx) + 26,
+        };
+        self.regler_masse = ReglerMasse {
+            anzahl: 0,
+            beschriftung: rg[..5].iter().map(|s| d(s.cx)).max().unwrap_or(60) + 8,
+            zahl: d(rg[5].cx.max(rg[6].cx)) + 6,
+            auto: d(rg[7].cx) + 26,
         };
     }
 
@@ -1378,7 +1551,11 @@ impl Zustand {
                 )
             };
         };
-        let fk = layout::kamera(ber.kamera, m, self.kamera.seiten.get(), h);
+        let rm = ReglerMasse {
+            anzahl: self.kamera.stand.len(),
+            ..self.regler_masse
+        };
+        let fk = layout::kamera(ber.kamera, m, self.kamera.seiten.get(), h, &rm);
         self.kamera.anordnen(&fk, m.zeile, dpi);
         let fuss = layout::fuss(ber.hinweis, m.knopf);
         setzen(self.hinweis, fuss.hinweis);
@@ -1648,7 +1825,9 @@ impl Zustand {
 
     fn kamera_nachfuehren(&mut self) {
         let u = self.u();
-        self.kamera.nachfuehren(&u, self.minimiert);
+        if self.kamera.nachfuehren(&u, self.minimiert) {
+            self.layout();
+        }
     }
 
     fn befehl(&mut self, id: i32, code: u32) {
@@ -1671,6 +1850,13 @@ impl Zustand {
             }
             ID_KAMERA_WINDOWS => {
                 self.kamera.windows_oeffnen(self.hwnd);
+                return;
+            }
+            _ if (BASIS_KAMERA_AUTO..BASIS_KAMERA_AUTO + regler::HAUPT.len() as i32)
+                .contains(&id) =>
+            {
+                self.kamera
+                    .auto_umgeschaltet((id - BASIS_KAMERA_AUTO) as usize);
                 return;
             }
             _ => {}
@@ -1710,7 +1896,7 @@ impl Zustand {
     }
 
     fn regler(&mut self, h: HWND) {
-        if self.mixer_regler(h) {
+        if self.kamera.regler_bewegt(h) || self.mixer_regler(h) {
             return;
         }
         let u = self.u();
@@ -1908,6 +2094,76 @@ fn pegel_malen(d: &DRAWITEMSTRUCT, spitze: f32, modus: Modus, an: bool) {
             }
         }
     }
+}
+
+/// Zeilen der Kamera-Regler anlegen (verborgen, bis die Kamera sie meldet).
+fn kamera_zeilen(hwnd: HWND) -> windows::core::Result<Vec<MixerSteuer>> {
+    let statik = w!("STATIC");
+    (0..regler::HAUPT.len() as i32)
+        .map(|i| {
+            let z = MixerSteuer {
+                name: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0)?,
+                regler: kind(hwnd, TRACKBAR_CLASSW, "", WS_TABSTOP.0 | TBS_NOTICKS, 0)?,
+                zahl: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_RIGHT, 0)?,
+                stumm: kind(
+                    hwnd,
+                    w!("BUTTON"),
+                    "Auto",
+                    WS_TABSTOP.0 | BS_AUTOCHECKBOX as u32,
+                    BASIS_KAMERA_AUTO + i,
+                )?,
+            };
+            // SICHER: eigenes Steuerelement; die Funktion bleibt für das ganze Programm gültig.
+            let _ = unsafe { SetWindowSubclass(z.regler, Some(regler_unterklasse), 1, 0) };
+            for c in [z.name, z.regler, z.zahl, z.stumm] {
+                zeigen(c, false);
+            }
+            Ok(z)
+        })
+        .collect()
+}
+
+// Letzter Klick auf einen Kamera-Regler (Fenster, Zeit), für den Doppelklick. Nur im Fenster-Thread.
+static KLICK_FENSTER: AtomicIsize = AtomicIsize::new(0);
+static KLICK_ZEIT: AtomicIsize = AtomicIsize::new(0);
+
+/// Unterklasse der Kamera-Regler: Doppelklick meldet `WM_REGLER_STANDARD` an das Hauptfenster.
+/// Der Schieberegler kennt selbst keinen Doppelklick; ohne `CS_DBLCLKS` kommen zwei einfache
+/// Klicks, die hier nach der Doppelklickzeit von Windows erkannt werden.
+unsafe extern "system" fn regler_unterklasse(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    _daten: usize,
+) -> LRESULT {
+    if msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK {
+        // SICHER: Abfragen ohne Zeiger.
+        let (jetzt, grenze) = unsafe { (GetMessageTime() as isize, GetDoubleClickTime() as isize) };
+        let doppelt = msg == WM_LBUTTONDBLCLK
+            || (KLICK_FENSTER.load(Ordering::Relaxed) == hwnd.0 as isize
+                && jetzt.wrapping_sub(KLICK_ZEIT.load(Ordering::Relaxed)) <= grenze);
+        if doppelt {
+            KLICK_FENSTER.store(0, Ordering::Relaxed);
+            // SICHER: Elternfenster des eigenen Steuerelements; Nachricht mit Zahlen.
+            unsafe {
+                if let Ok(eltern) = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd) {
+                    let _ = PostMessageW(
+                        Some(eltern),
+                        WM_REGLER_STANDARD,
+                        WPARAM(hwnd.0 as usize),
+                        LPARAM(0),
+                    );
+                }
+            }
+        } else {
+            KLICK_FENSTER.store(hwnd.0 as isize, Ordering::Relaxed);
+            KLICK_ZEIT.store(jetzt, Ordering::Relaxed);
+        }
+    }
+    // SICHER: Standardbehandlung des Schiebereglers.
+    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
 /// Vorschau malen: neuestes Bild eingepasst (Seitenverhältnis bleibt), Ränder schwarz; ohne
@@ -2193,7 +2449,8 @@ unsafe extern "system" fn fensterfunktion(
         }
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
-                let k = z.mixer.kaestchen();
+                let mut k = z.mixer.kaestchen();
+                k.extend(z.kamera.kaestchen());
                 let kn = z.knoepfe();
                 z.modus = farben_anwenden(
                     hwnd,
@@ -2238,6 +2495,28 @@ unsafe extern "system" fn fensterfunktion(
                     let _ = unsafe { PostMessageW(Some(hwnd), msg, wparam, lparam) };
                 }
                 None => {}
+            }
+            return LRESULT(0);
+        }
+        WM_REGLER => {
+            match zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                Some(Ok(mut z)) => {
+                    let u = z.u();
+                    if z.kamera.regler_da(&u, lparam.0 as usize) {
+                        z.layout();
+                    }
+                }
+                Some(Err(_)) => {
+                    // SICHER: eigene Nachricht an das eigene Fenster.
+                    let _ = unsafe { PostMessageW(Some(hwnd), msg, wparam, lparam) };
+                }
+                None => {}
+            }
+            return LRESULT(0);
+        }
+        WM_REGLER_STANDARD => {
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.kamera.standard(HWND(wparam.0 as *mut core::ffi::c_void));
             }
             return LRESULT(0);
         }
@@ -2791,6 +3070,9 @@ pub fn starten(version: &str) -> Result<(), String> {
         .map_err(e)?,
         bild: kind(hwnd, statik, "", SS_OWNERDRAW, 0).map_err(e)?,
         status: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_NOTIFY, 0).map_err(e)?,
+        zeilen: kamera_zeilen(hwnd).map_err(e)?,
+        stand: Vec::new(),
+        stand_link: None,
         anhalten: kind(
             hwnd,
             w!("BUTTON"),
@@ -2850,6 +3132,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         kamera.anhalten,
         kamera.windows,
     ]);
+    tipp_ziele.extend(kamera.zeilen.iter().map(|z| z.regler));
     let tipp = tooltip(hwnd, &tipp_ziele);
     let mut z = Zustand {
         hwnd,
@@ -2867,6 +3150,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         ein,
         kamera,
         _mf: MediaFoundation::starten().ok(),
+        regler_masse: ReglerMasse::default(),
         hinweis,
         takt: 0,
         geraete_melder: audio::geraete_aufzaehler()
@@ -2891,10 +3175,11 @@ pub fn starten(version: &str) -> Result<(), String> {
     };
     z.schrift_setzen();
     let kn = z.knoepfe();
+    let k = z.kamera.kaestchen();
     z.modus = farben_anwenden(
         hwnd,
         [&z.aus.f, &z.ein.f],
-        &[],
+        &k,
         &kn,
         &[z.kamera.geraet],
         z.tipp,

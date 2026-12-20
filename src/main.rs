@@ -50,6 +50,7 @@ mod info;
 mod layout;
 mod mixer;
 mod pegel;
+mod regler;
 mod steuerung;
 #[cfg(test)]
 mod versionsressource;
