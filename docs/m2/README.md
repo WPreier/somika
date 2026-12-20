@@ -9,3 +9,4 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M2 (Ve
 | 20.12.2026 | **WOLFI-W1126** | 0.1.8 | Mikrofon anhören (W-34): **bestanden** (Rückmeldung „Test ok, alles perfekt“) | – |
 | ausstehend | **WOLFI-W1126** | 0.1.9 | Lautstärkemixer (W-35) | – |
 | ausstehend | **WOLFI-W1126** | 0.1.10 | Monoaudio und „Bei Anrufen“ (W-36) | – |
+| ausstehend | **WOLFI-W1126** | 0.1.11 | „Über somika“ und „Zurücksetzen“ (W-37) | – |

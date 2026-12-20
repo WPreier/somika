@@ -8,5 +8,5 @@
   * **in somika.exe:** `windows`, `windows-core`, `windows-link`, `windows-result`, `windows-strings`, `windows-collections`, `windows-future`, `windows-numerics`, `windows-reference`, `windows-threading`, `windows-time` (alle Microsoft, 0.101.0),
   * **nur beim Bauen:** `windows-implement`, `windows-interface` (Microsoft), `proc-macro2`, `quote`, `syn`, `unicode-ident` (David Tolnay u. a.).
 * 0.0.1 und 0.0.2 hatten noch kein Programm: [sbom/somika-0.0.1.cdx.json](../sbom/somika-0.0.1.cdx.json) ohne Komponenten.
-* Werkzeuge im Bau (nicht in der exe): Rust-Toolchain, `cargo-deny`, `cargo-cyclonedx`, später `cargo-auditable`.
+* Werkzeuge im Bau (nicht in der exe): Rust-Toolchain, `cargo-deny`, `cargo-cyclonedx`, `cargo-auditable` 0.7.8 (ab 0.1.11).
 * **Sorgfaltspflicht für Komponenten (Art. 13 Abs. 5):** Herkunft crates.io mit Prüfsumme in `Cargo.lock`, Lizenzprüfung (`deny.toml`: nur MIT, Apache-2.0, Unicode-3.0), RustSec-Prüfung, Prüfung der Pflege (Microsoft, regelmäßige Releases).

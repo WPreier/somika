@@ -46,6 +46,7 @@ mod ausgabe;
 mod bericht;
 mod einstellungen;
 mod farben;
+mod info;
 mod layout;
 mod mixer;
 mod pegel;

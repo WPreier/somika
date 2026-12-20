@@ -68,6 +68,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/verstaerkung.rs` | Mikrofonverstärkung: Knoten wählen, Regler ↔ dB, Anzeige; unter Linux getestet (ab 0.1.4) |
 | `src/win/topologie.rs` | Audio-Topologie (DeviceTopology API) lesen, Verstärkung finden und setzen (ab 0.1.4) |
 | `src/win/anhoeren.rs` | „Mikrofon anhören“: Aufnahme sofort auf dem Ausgabegerät wiedergeben, eigener Thread (ab 0.1.8) |
+| `src/info.rs` | Texte und erlaubte Links des Dialogs „Über somika“; unter Linux getestet (ab 0.1.11) |
 | `src/mixer.rs` | Lautstärkemixer: Sitzungen zu Apps zusammenfassen, benennen, ordnen; unter Linux getestet (ab 0.1.9) |
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |

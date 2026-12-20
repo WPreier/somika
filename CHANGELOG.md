@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.11] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-6 jetzt bauen“. Was: Programm, CI, Doku, CRA, Audit.
+
+* **Über somika** (Alt+Ü oder F1, Audit M-5): Task-Dialog mit Version, Architektur, Hersteller, Lizenz, Ort der somika.ini und Links zu Releases, Sicherheitsmeldung, Quellcode und Lizenz. Nur diese vier Adressen werden geöffnet, und nur auf Klick (`src/info.rs`, 3 Tests).
+* **Zurücksetzen …** (Alt+Z, Audit M-5): löscht nach Rückfrage (Vorgabe „Nein“) die somika.ini, setzt das Fenster mittig und speichert die Lage bis zum nächsten Start nicht. Windows-Einstellungen bleiben unberührt.
+* Fußzeile: Hinweiszeile links, die beiden Knöpfe rechts (`layout::fuss`, getestet).
+* **`cargo auditable`** im Release-Workflow (Audit M-4): Abhängigkeitsliste in der exe; der Workflow prüft, dass sie da ist.
+* M2 ist damit gebaut. Noch nicht auf echter Hardware geprüft (W-35 bis W-37); danach Audit M2 und 0.2.0.
+
 ## [0.1.10] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-5 jetzt bauen“. Was: Programm, Doku, CRA.
@@ -286,6 +296,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.11]: https://github.com/WPreier/somika/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/WPreier/somika/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/WPreier/somika/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/WPreier/somika/compare/v0.1.7...v0.1.8

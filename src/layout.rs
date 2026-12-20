@@ -285,6 +285,31 @@ pub fn audio(s: Rechteck, m: &Masse, ausgabe: bool) -> AudioFelder {
     }
 }
 
+/// Fußzeile (ab 0.1.11): Hinweistext links, rechts die Knöpfe „Zurücksetzen…“ und
+/// „Über somika“ (je `knopf` breit, zusammen höchstens die Hälfte der Zeile).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fuss {
+    pub hinweis: Rechteck,
+    pub zuruecksetzen: Rechteck,
+    pub info: Rechteck,
+}
+
+pub fn fuss(zeile: Rechteck, knopf: i32) -> Fuss {
+    let kb = knopf.min((zeile.b / 2 - 8) / 2).max(0);
+    let info = Rechteck::neu(zeile.rechts() - kb, zeile.y, kb, zeile.h);
+    let zuruecksetzen = Rechteck::neu(info.x - 8 - kb, zeile.y, kb, zeile.h);
+    Fuss {
+        hinweis: Rechteck::neu(
+            zeile.x,
+            zeile.y,
+            (zuruecksetzen.x - 8 - zeile.x).max(0),
+            zeile.h,
+        ),
+        zuruecksetzen,
+        info,
+    }
+}
+
 /// Platz für den Lautstärkemixer (ab 0.1.9): bei drei Spalten unter der Ausgabe, bei zwei
 /// Spalten unter der Eingabe. Bei einer Spalte oder wenn nicht einmal Titel und eine Zeile
 /// passen: None (Blättern folgt mit M5).
@@ -560,6 +585,21 @@ mod tests {
         assert_eq!(f.rest.y, f.titel.y + 28 + ZEILENABSTAND);
         // nur Platz für den Titel
         assert!(mixer(Rechteck::neu(0, 0, 300, 28), &M, 3).zeilen.is_empty());
+    }
+
+    #[test]
+    fn fusszeile() {
+        let z = Rechteck::neu(12, 680, 1156, 28);
+        let f = fuss(z, 110);
+        assert_eq!(f.info.rechts(), z.rechts());
+        assert!(f.zuruecksetzen.rechts() < f.info.x);
+        assert!(f.hinweis.rechts() < f.zuruecksetzen.x);
+        assert_eq!((f.info.b, f.zuruecksetzen.b), (110, 110));
+        assert_eq!(f.hinweis.x, z.x);
+        // schmal: Knöpfe zusammen höchstens die halbe Zeile
+        let f = fuss(Rechteck::neu(12, 0, 300, 28), 200);
+        assert!(f.info.b + f.zuruecksetzen.b + 8 <= 150);
+        assert!(f.hinweis.b >= 140);
     }
 
     #[test]

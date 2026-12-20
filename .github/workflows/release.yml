@@ -70,7 +70,11 @@ jobs:
       - name: Tests (nur x64, läuft auf dem Runner)
         if: matrix.kurz == 'x64'
         run: cargo test --locked --target ${{ matrix.ziel }}
-      - run: cargo build --locked --release --target ${{ matrix.ziel }}
+      # cargo auditable (ab 0.1.11, Audit M-4): schreibt die Liste der Abhängigkeiten mit
+      # Versionen in die exe (Abschnitt .dep-v0), damit Prüfwerkzeuge (cargo audit bin,
+      # Trivy, Syft) eine heruntergeladene exe gegen RustSec prüfen können.
+      - run: cargo install cargo-auditable --version 0.7.8 --locked
+      - run: cargo auditable build --locked --release --target ${{ matrix.ziel }}
       - name: Umbenennen und prüfen
         shell: pwsh
         run: |
@@ -79,6 +83,7 @@ jobs:
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $quelle)))
           if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }
           if ($text -match '(?i)ws2_32\.dll|winhttp\.dll|wininet\.dll|webio\.dll') { throw 'somika.exe bindet eine Netzwerk-Bibliothek ein' }
+          if (-not $text.Contains('.dep-v0')) { throw 'Abhängigkeitsliste von cargo auditable fehlt in somika.exe' }
           $info = (Get-Item $quelle).VersionInfo
           if ($info.ProductVersion -ne $v -or $info.FileVersion -ne $v) { throw "Versionsressource fehlt oder falsch (erwartet $v)" }
           New-Item -ItemType Directory -Force dist | Out-Null

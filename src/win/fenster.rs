@@ -20,6 +20,8 @@
 //!   `crate::mixer`), unter der Ausgabe (drei Spalten) bzw. unter der Eingabe (zwei Spalten).
 //! * 0.1.10: **Monoaudio** (Ausgabe) und **Bei Anrufen** (Ducking, Eingabe) über die Registry
 //!   des Benutzers (`super::system::audio_zahl_setzen`, `crate::steuerung`).
+//! * 0.1.11: Fußzeile mit **Zurücksetzen…** (löscht somika.ini nach Rückfrage) und **Über somika**
+//!   (auch F1): Task-Dialog mit Version, Hersteller, Lizenz und Links (`crate::info`).
 
 use super::anhoeren::{self, Anhoeren, WM_ANHOEREN_ENDE};
 use super::audio::{self, Endpunkt, Mixer, Pegel};
@@ -32,6 +34,7 @@ use super::topologie::Verstaerkung;
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
+use crate::info;
 use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
@@ -56,6 +59,11 @@ use windows::Win32::UI::Controls::{
     TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
     TTM_UPDATETIPTEXTW, TTS_ALWAYSTIP, TTS_NOPREFIX, TTTOOLINFOW,
 };
+use windows::Win32::UI::Controls::{
+    TASKDIALOGCONFIG, TD_INFORMATION_ICON, TDCBF_OK_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION,
+    TDF_ENABLE_HYPERLINKS, TDF_POSITION_RELATIVE_TO_WINDOW, TDN_HYPERLINK_CLICKED,
+    TaskDialogIndirect,
+};
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
 };
@@ -77,6 +85,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST,
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
+use windows::Win32::UI::WindowsAndMessaging::{
+    MB_ICONINFORMATION, MB_ICONQUESTION, SW_RESTORE, WM_HELP,
+};
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 // Kennungen der Steuerelemente: Basis je Bereich plus Versatz
@@ -97,6 +108,9 @@ const V_TESTTON: i32 = 5;
 const V_MONO: i32 = 6;
 const V_MONO_WINDOWS: i32 = 7;
 const V_DUCKING: i32 = 8;
+/// Knöpfe der Fußzeile
+const ID_ZURUECKSETZEN: i32 = 901;
+const ID_INFO: i32 = 902;
 const TAKT: usize = 1;
 /// Takt der Pegelanzeige (läuft nur, solange gemessen wird)
 const TAKT_PEGEL: usize = 2;
@@ -990,6 +1004,12 @@ struct Zustand {
     minimiert: bool,
     /// Lautstärkemixer je App
     mixer: MixerAnzeige,
+    /// Knöpfe der Fußzeile: Zurücksetzen…, Über somika
+    fuss: [HWND; 2],
+    /// Programmversion (für den Info-Dialog)
+    version: String,
+    /// Nach „Zurücksetzen“: Lage beim Schließen nicht speichern (bis zum nächsten Start)
+    nicht_speichern: bool,
     /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
     normal: Cell<RECT>,
     maximiert: Cell<bool>,
@@ -1009,6 +1029,7 @@ impl Zustand {
         let mut v = self.aus.f.alle();
         v.extend(self.ein.f.alle());
         v.extend([self.kamera, self.hinweis]);
+        v.extend(self.fuss);
         v.extend(self.mixer.alle());
         v
     }
@@ -1090,7 +1111,10 @@ impl Zustand {
             self.kamera,
             Rechteck::neu(k.x, k.y, k.b, (2 * m.zeile).min(k.h.max(m.zeile))),
         );
-        setzen(self.hinweis, ber.hinweis);
+        let fuss = layout::fuss(ber.hinweis, m.knopf);
+        setzen(self.hinweis, fuss.hinweis);
+        setzen(self.fuss[0], fuss.zuruecksetzen);
+        setzen(self.fuss[1], fuss.info);
         self.mixer
             .anordnen(layout::mixer_platz(&ber, m.zeile), m, dpi);
     }
@@ -1454,6 +1478,7 @@ fn farben_anwenden(
     hwnd: HWND,
     bereiche: [&Felder; 2],
     kaestchen: &[HWND],
+    knoepfe: &[HWND],
     tipp: Option<HWND>,
 ) -> Modus {
     let modus = super::system::farbmodus();
@@ -1506,6 +1531,9 @@ fn farben_anwenden(
         }
         for &k in kaestchen {
             kaestchen_thema(k, dunkel);
+        }
+        for &k in knoepfe {
+            thema(k, w!("DarkMode_Explorer"));
         }
         if let Some(t) = tipp {
             thema(t, w!("DarkMode_Explorer"));
@@ -1660,8 +1688,21 @@ unsafe extern "system" fn fensterfunktion(
             };
             return LRESULT(0);
         }
+        WM_HELP => {
+            info_zeigen(hwnd);
+            return LRESULT(1);
+        }
         WM_COMMAND => {
             let id = (wparam.0 & 0xFFFF) as i32;
+            // Dialoge ohne ausgeliehenen Zustand (eigene Nachrichtenschleife)
+            if id == ID_INFO {
+                info_zeigen(hwnd);
+                return LRESULT(0);
+            }
+            if id == ID_ZURUECKSETZEN {
+                zuruecksetzen(hwnd);
+                return LRESULT(0);
+            }
             if id == BASIS_EINGABE + V_TESTTON {
                 // Rückfrage ohne ausgeliehenen Zustand (das Meldungsfenster hat eine eigene
                 // Nachrichtenschleife, die wieder hier ankommt)
@@ -1769,7 +1810,7 @@ unsafe extern "system" fn fensterfunktion(
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 let k = z.mixer.kaestchen();
-                z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &k, z.tipp);
+                z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &k, &z.fuss, z.tipp);
                 z.ein.pegel_malen();
             }
         }
@@ -1918,6 +1959,143 @@ fn kaestchen_thema(h: HWND, dunkel: bool) {
             SetWindowTheme(h, PCWSTR::null(), PCWSTR::null())
         }
     };
+}
+
+/// Stil des Hauptfensters
+const FENSTER_STIL: WINDOW_STYLE = WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | WS_CLIPCHILDREN.0);
+
+/// Vorgabegröße des Fensters (1180 × 720 DIP Innenfläche) in Pixeln bei `dpi`.
+fn standard_groesse(dpi: u32) -> (i32, i32) {
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: layout::px(1180, dpi),
+        bottom: layout::px(720, dpi),
+    };
+    // SICHER: Zeiger auf lokale Struktur.
+    let _ =
+        unsafe { AdjustWindowRectExForDpi(&mut r, FENSTER_STIL, false, WS_EX_CONTROLPARENT, dpi) };
+    (r.right - r.left, r.bottom - r.top)
+}
+
+/// Info-Dialog „Über somika“ (Task-Dialog mit Links; Rückfall: Meldungsfenster ohne Links).
+fn info_zeigen(hwnd: HWND) {
+    let Some(version) = zustand(hwnd)
+        .and_then(|z| z.try_borrow().ok())
+        .map(|z| z.version.clone())
+    else {
+        return;
+    };
+    let ini = einstellungen::pfad()
+        .filter(|p| p.is_file())
+        .map(|p| p.display().to_string());
+    let inhalt = info::inhalt(&version, std::env::consts::ARCH, ini.as_deref());
+    let (titel, ueber, text, fuss) = (
+        hs("Über somika"),
+        hs(&info::ueberschrift(&version)),
+        hs(&inhalt),
+        hs(info::FUSS),
+    );
+    let mut konfig = TASKDIALOGCONFIG {
+        cbSize: core::mem::size_of::<TASKDIALOGCONFIG>() as u32,
+        hwndParent: hwnd,
+        dwFlags: TDF_ENABLE_HYPERLINKS
+            | TDF_ALLOW_DIALOG_CANCELLATION
+            | TDF_POSITION_RELATIVE_TO_WINDOW,
+        dwCommonButtons: TDCBF_OK_BUTTON,
+        pszWindowTitle: PCWSTR(titel.as_ptr()),
+        pszMainInstruction: PCWSTR(ueber.as_ptr()),
+        pszContent: PCWSTR(text.as_ptr()),
+        pszFooter: PCWSTR(fuss.as_ptr()),
+        pfCallback: Some(info_rueckruf),
+        ..Default::default()
+    };
+    konfig.Anonymous1.pszMainIcon = TD_INFORMATION_ICON;
+    // SICHER: Konfiguration mit gültigen, nullterminierten Texten, die bis nach dem Aufruf leben.
+    if unsafe { TaskDialogIndirect(&konfig, None, None, None) }.is_err() {
+        let t = hs(&format!(
+            "{}\n\n{}\n\n{}",
+            info::ueberschrift(&version),
+            info::ohne_links(&inhalt),
+            info::FUSS
+        ));
+        // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
+        unsafe {
+            MessageBoxW(
+                Some(hwnd),
+                &t,
+                w!("Über somika"),
+                MB_OK | MB_ICONINFORMATION,
+            )
+        };
+    }
+}
+
+/// Rückruf des Info-Dialogs: Klick auf einen Link öffnet ihn im Browser, aber nur Links aus
+/// `info::LINKS`.
+unsafe extern "system" fn info_rueckruf(
+    hwnd: HWND,
+    msg: u32,
+    _wparam: WPARAM,
+    lparam: LPARAM,
+    _daten: isize,
+) -> windows::core::HRESULT {
+    if msg == TDN_HYPERLINK_CLICKED.0 as u32 && lparam.0 != 0 {
+        let p = PCWSTR(lparam.0 as *const u16);
+        // SICHER: bei TDN_HYPERLINK_CLICKED zeigt lparam auf den nullterminierten Link.
+        let url = unsafe { p.to_string() }.unwrap_or_default();
+        if info::link_erlaubt(&url) {
+            einstellungen_oeffnen(hwnd, p);
+        }
+    }
+    windows::core::HRESULT(0)
+}
+
+/// „Zurücksetzen…“: nach Rückfrage somika.ini löschen und das Fenster an die Vorgabestelle setzen.
+fn zuruecksetzen(hwnd: HWND) {
+    // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
+    let antwort = unsafe {
+        MessageBoxW(
+            Some(hwnd),
+            w!(
+                "somika vergisst Fensterlage, Größe und Monitor (somika.ini wird gelöscht) und \
+                setzt das Fenster mittig auf den Hauptmonitor.\n\nWindows-Einstellungen \
+                (Lautstärke, Standardgeräte, Monoaudio, Bei Anrufen) bleiben, wie sie sind.\n\n\
+                Zurücksetzen?"
+            ),
+            w!("somika – Zurücksetzen"),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+        )
+    };
+    if antwort != IDYES {
+        return;
+    }
+    let geloescht = einstellungen::zuruecksetzen();
+    if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+        z.nicht_speichern = true;
+        let t = if geloescht.is_empty() {
+            "Zurückgesetzt (es gab keine somika.ini). Die Lage wird bis zum nächsten Start nicht gespeichert.".to_string()
+        } else {
+            "Zurückgesetzt: somika.ini gelöscht. Die Lage wird bis zum nächsten Start nicht gespeichert.".to_string()
+        };
+        z.u().hinweis(&t);
+    }
+    if let Some(p) = einstellungen::platzieren(None, &monitor::alle(), standard_groesse) {
+        let r = p.rechteck;
+        // SICHER: eigenes Fenster; der Zustand ist nicht ausgeliehen (löst WM_SIZE aus).
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                r.x,
+                r.y,
+                r.b,
+                r.h,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
 }
 
 /// Fensterlage mit Monitor in somika.ini schreiben. Fehler werden übergangen: Das Fenster ist
@@ -2120,24 +2298,14 @@ pub fn starten(version: &str) -> Result<(), String> {
         return Err(e(windows::core::Error::from_thread()));
     }
     let titel = format!("somika {version}");
-    let stil = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    let stil = FENSTER_STIL;
 
     // Startplatz: gemerkter Monitor und Lage aus somika.ini, sonst Hauptmonitor mittig mit
     // 1180 × 720 DIP (höchstens 80 % der Arbeitsfläche). Das Fenster wird gleich dort angelegt,
     // damit es von Anfang an die Skalierung dieses Monitors hat (kein WM_DPICHANGED beim Start).
     let ini = einstellungen::laden();
     let gemerkt = Fensterlage::aus_ini(&ini);
-    let standard = |dpi: u32| {
-        let mut r = RECT {
-            left: 0,
-            top: 0,
-            right: layout::px(1180, dpi),
-            bottom: layout::px(720, dpi),
-        };
-        // SICHER: Zeiger auf lokale Struktur.
-        let _ = unsafe { AdjustWindowRectExForDpi(&mut r, stil, false, WS_EX_CONTROLPARENT, dpi) };
-        (r.right - r.left, r.bottom - r.top)
-    };
+    let standard = standard_groesse;
     let platz = einstellungen::platzieren(gemerkt.as_ref(), &monitor::alle(), standard);
     let (px, py, pb, ph) = match platz {
         Some(p) => (p.rechteck.x, p.rechteck.y, p.rechteck.b, p.rechteck.h),
@@ -2188,7 +2356,20 @@ pub fn starten(version: &str) -> Result<(), String> {
         apps: Vec::new(),
         gescheitert: None,
     };
+    let knopf_stil = WS_TABSTOP.0 | BS_PUSHBUTTON as u32;
+    let fuss = [
+        kind(
+            hwnd,
+            w!("BUTTON"),
+            "&Zurücksetzen …",
+            knopf_stil,
+            ID_ZURUECKSETZEN,
+        )
+        .map_err(e)?,
+        kind(hwnd, w!("BUTTON"), "&Über somika", knopf_stil, ID_INFO).map_err(e)?,
+    ];
     let mut tipp_ziele = vec![aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format];
+    tipp_ziele.extend(fuss);
     tipp_ziele.extend(ein.f.boost.map(|[_, regler, _]| regler));
     tipp_ziele.extend(aus.f.mono.into_iter().flatten());
     tipp_ziele.extend(ein.f.ducking.map(|[_, liste]| liste));
@@ -2219,6 +2400,9 @@ pub fn starten(version: &str) -> Result<(), String> {
         tipp,
         minimiert: false,
         mixer,
+        fuss,
+        version: version.to_string(),
+        nicht_speichern: false,
         normal: Cell::new(RECT {
             left: px,
             top: py,
@@ -2228,7 +2412,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         maximiert: Cell::new(false),
     };
     z.schrift_setzen();
-    z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &[], z.tipp);
+    z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &[], &z.fuss, z.tipp);
     z.u().hinweis("Änderungen wirken sofort in Windows.");
     if let Some([k, w]) = z.aus.f.mono {
         let u = z.u();
@@ -2242,6 +2426,13 @@ pub fn starten(version: &str) -> Result<(), String> {
             "Öffnet Barrierefreiheit › Audio; dort wirkt das Umschalten sofort.",
         );
     }
+    z.u().tipp_setzen(
+        z.fuss[0],
+        "Vergisst Fensterlage und Monitor (löscht somika.ini). Windows-Einstellungen bleiben, \
+         wie sie sind.",
+    );
+    z.u()
+        .tipp_setzen(z.fuss[1], "Version, Hersteller, Lizenz, Updates (F1)");
     if let Some([_, liste]) = z.ein.f.ducking {
         z.u().tipp_setzen(
             liste,
@@ -2285,6 +2476,8 @@ pub fn starten(version: &str) -> Result<(), String> {
     }
     // SICHER: Zeiger aus Box::into_raw oben, das Fenster gibt es nicht mehr.
     let z = unsafe { Box::from_raw(zeiger) }.into_inner();
-    lage_speichern(z.normal.get(), z.maximiert.get(), ini);
+    if !z.nicht_speichern {
+        lage_speichern(z.normal.get(), z.maximiert.get(), ini);
+    }
     Ok(())
 }
