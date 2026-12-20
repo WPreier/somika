@@ -100,6 +100,30 @@ pub fn hoehe(breite: i32, seiten: (u32, u32), fenster: i32, platz: i32) -> i32 {
 /// Abstand zweier Zeilen im Puffer, negativ, wenn der Puffer von unten nach oben liegt (dann
 /// steht die oberste Zeile am Ende). Ergebnis false (und `ziel` leer), wenn der Puffer zu kurz
 /// ist oder die Angaben nicht zusammenpassen; dann wird nichts gelesen.
+/// Wie `zeilen_kopieren`, aber mit der Lage der obersten Bildzeile im Puffer (`zeile0`, so wie
+/// `IMF2DBuffer2::Lock2DSize` sie meldet): Bei negativem Abstand liegt sie am Ende des Puffers, die
+/// Zeilen darunter davor (Bild von unten nach oben gespeichert, üblich bei RGB, ab 0.2.2).
+pub fn zeilen_ab(
+    puffer: &[u8],
+    zeile0: usize,
+    b: u32,
+    h: u32,
+    schritt: i32,
+    ziel: &mut Vec<u8>,
+) -> bool {
+    ziel.clear();
+    let rueck = schritt.unsigned_abs() as usize * (h as usize).saturating_sub(1);
+    let anfang = if schritt >= 0 {
+        Some(zeile0)
+    } else {
+        zeile0.checked_sub(rueck)
+    };
+    match anfang {
+        Some(a) if a <= puffer.len() => zeilen_kopieren(&puffer[a..], b, h, schritt, ziel),
+        _ => false,
+    }
+}
+
 pub fn zeilen_kopieren(quelle: &[u8], b: u32, h: u32, schritt: i32, ziel: &mut Vec<u8>) -> bool {
     ziel.clear();
     let zeile = b as usize * 4;
@@ -156,6 +180,36 @@ mod tests {
             h,
             rate: (fps, 1),
         }
+    }
+
+    #[test]
+    fn zeilen_ab_zeile0() {
+        // 1 × 3 Bild, Zeilen A, B, C (je 4 Byte, Abstand 8), oben = A
+        let a = [1u8; 4];
+        let b = [2u8; 4];
+        let c = [3u8; 4];
+        let mut von_unten = Vec::new(); // Speicher: C _ B _ A
+        for (z, r) in [(c, true), (b, true), (a, false)] {
+            von_unten.extend_from_slice(&z);
+            if r {
+                von_unten.extend_from_slice(&[0; 4]);
+            }
+        }
+        let mut ziel = Vec::new();
+        assert!(zeilen_ab(&von_unten, 16, 1, 3, -8, &mut ziel));
+        assert_eq!(ziel, [a, b, c].concat());
+        // von oben: zeile0 = 0, Abstand positiv
+        let mut von_oben = Vec::new();
+        for z in [a, b, c] {
+            von_oben.extend_from_slice(&z);
+            von_oben.extend_from_slice(&[0; 4]);
+        }
+        assert!(zeilen_ab(&von_oben, 0, 1, 3, 8, &mut ziel));
+        assert_eq!(ziel, [a, b, c].concat());
+        // falsche Lage: nichts kopieren, kein Absturz
+        assert!(!zeilen_ab(&von_unten, 8, 1, 3, -8, &mut ziel));
+        assert!(!zeilen_ab(&von_oben, 40, 1, 3, 8, &mut ziel));
+        assert!(ziel.is_empty());
     }
 
     #[test]

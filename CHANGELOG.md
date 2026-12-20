@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.2] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Nicht ganz ok, Das Kamerabild ist upside down. Alles andere passt.“ (Test W-38 mit 0.2.1). Was: Programm, Doku.
+
+* **Kamera-Vorschau stand auf dem Kopf** (W-38a): Windows speichert RGB32-Bilder von unten nach oben, gab das aber nicht im Format an. somika liest jetzt die oberste Zeile und den Zeilenabstand direkt aus dem Bildpuffer (`IMF2DBuffer2`); sonst gilt „RGB ohne Angabe = von unten nach oben“. Neue Funktion `vorschau::zeilen_ab` mit Test (65 Tests).
+* Test W-38 sonst bestanden (Vorschau, Minimieren, Anhalten, belegt, abziehen, Datenschutz, dunkel).
+
 ## [0.2.1] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M3 starten“. Was: Programm, Doku, CRA.
@@ -315,6 +322,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.2]: https://github.com/WPreier/somika/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/WPreier/somika/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/WPreier/somika/compare/v0.1.11...v0.2.0
 [0.1.11]: https://github.com/WPreier/somika/compare/v0.1.10...v0.1.11

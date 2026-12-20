@@ -16,18 +16,19 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, WPARAM};
 use windows::Win32::Media::MediaFoundation::{
-    IMFAttributes, IMFMediaType, IMFSample, IMFSourceReader, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
-    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+    IMF2DBuffer2, IMFAttributes, IMFMediaType, IMFSample, IMFSourceReader,
+    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MF_E_INVALIDMEDIATYPE,
     MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
     MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING,
     MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED,
-    MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MFCreateAttributes,
-    MFCreateDeviceSource, MFCreateMediaType, MFCreateSourceReaderFromMediaSource,
-    MFGetStrideForBitmapInfoHeader, MFMediaType_Video, MFVideoFormat_RGB32,
+    MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MF2DBuffer_LockFlags_Read,
+    MFCreateAttributes, MFCreateDeviceSource, MFCreateMediaType,
+    MFCreateSourceReaderFromMediaSource, MFGetStrideForBitmapInfoHeader, MFMediaType_Video,
+    MFVideoFormat_RGB32,
 };
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
-use windows::core::{HSTRING, Result};
+use windows::core::{HSTRING, Interface, Result};
 
 /// Ein neues Bild liegt bereit (`lparam` = Nummer der Vorschau).
 pub const WM_BILD: u32 = WM_APP + 6;
@@ -177,11 +178,55 @@ fn ausgabe(leser: &IMFSourceReader, strom: u32) -> Result<(u32, u32, i32)> {
     unsafe {
         let t = leser.GetCurrentMediaType(strom)?;
         let (b, h) = paar(t.GetUINT64(&MF_MT_FRAME_SIZE)?);
+        // Fehlt die Angabe, ist RGB von unten nach oben gespeichert (negativer Abstand,
+        // Microsoft „Image Stride“); so liefert es z. B. die Logitech C920 (W-38, 0.2.2).
         let schritt = match t.GetUINT32(&MF_MT_DEFAULT_STRIDE) {
             Ok(s) => s as i32,
-            Err(_) => MFGetStrideForBitmapInfoHeader(MFVideoFormat_RGB32.data1, b)?,
+            Err(_) => -MFGetStrideForBitmapInfoHeader(MFVideoFormat_RGB32.data1, b)?.abs(),
         };
         Ok((b, h, schritt))
+    }
+}
+
+/// Bild über `IMF2DBuffer2` kopieren: Windows meldet dort die oberste Zeile und den echten
+/// Zeilenabstand (negativ, wenn von unten nach oben gespeichert). Ergebnis false: Puffer kann
+/// das nicht (dann der Weg über `MF_MT_DEFAULT_STRIDE`).
+fn zweidimensional(probe: &IMFSample, b: u32, h: u32, ziel: &mut Vec<u8>) -> bool {
+    // SICHER: Puffer stammt aus der Probe; er wird gesperrt, nur innerhalb des gemeldeten
+    // Speichers (Anfang, Länge) gelesen und wieder entsperrt.
+    unsafe {
+        let Ok(puffer) = probe.GetBufferByIndex(0) else {
+            return false;
+        };
+        let Ok(zwei) = puffer.cast::<IMF2DBuffer2>() else {
+            return false;
+        };
+        let mut zeile0: *mut u8 = core::ptr::null_mut();
+        let mut abstand = 0i32;
+        let mut anfang: *mut u8 = core::ptr::null_mut();
+        let mut laenge = 0u32;
+        if zwei
+            .Lock2DSize(
+                MF2DBuffer_LockFlags_Read,
+                &mut zeile0,
+                &mut abstand,
+                &mut anfang,
+                &mut laenge,
+            )
+            .is_err()
+        {
+            return false;
+        }
+        let ok = !anfang.is_null()
+            && zeile0 >= anfang
+            && (zeile0 as usize) < anfang as usize + laenge as usize
+            && {
+                let daten = core::slice::from_raw_parts(anfang, laenge as usize);
+                let versatz = zeile0 as usize - anfang as usize;
+                vorschau::zeilen_ab(daten, versatz, b, h, abstand, ziel)
+            };
+        let _ = zwei.Unlock2D();
+        ok
     }
 }
 
@@ -268,17 +313,19 @@ fn lesen(
             (b, h, schritt) = ausgabe(&leser, strom)?;
         }
         let Some(probe) = probe else { continue };
-        // SICHER: Puffer wird gesperrt, nur im gemeldeten Umfang gelesen und wieder entsperrt.
-        unsafe {
-            let puffer = probe.ConvertToContiguousBuffer()?;
-            let mut zeiger: *mut u8 = core::ptr::null_mut();
-            let mut laenge = 0u32;
-            puffer.Lock(&mut zeiger, None, Some(&mut laenge))?;
-            if !zeiger.is_null() {
-                let daten = core::slice::from_raw_parts(zeiger, laenge as usize);
-                vorschau::zeilen_kopieren(daten, b, h, schritt, &mut zwischen);
+        if !zweidimensional(&probe, b, h, &mut zwischen) {
+            // SICHER: Puffer wird gesperrt, nur im gemeldeten Umfang gelesen und wieder entsperrt.
+            unsafe {
+                let puffer = probe.ConvertToContiguousBuffer()?;
+                let mut zeiger: *mut u8 = core::ptr::null_mut();
+                let mut laenge = 0u32;
+                puffer.Lock(&mut zeiger, None, Some(&mut laenge))?;
+                if !zeiger.is_null() {
+                    let daten = core::slice::from_raw_parts(zeiger, laenge as usize);
+                    vorschau::zeilen_kopieren(daten, b, h, schritt, &mut zwischen);
+                }
+                let _ = puffer.Unlock();
             }
-            let _ = puffer.Unlock();
         }
         if zwischen.is_empty() {
             continue;
