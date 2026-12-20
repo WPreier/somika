@@ -107,6 +107,10 @@ Aufruf:
       Zeigt, wo somika.ini liegt und was darin steht (Fensterlage und Monitor), bzw.
       löscht sie (Werkseinstellungen). Bitte vorher das Fenster schließen.
 
+  somika konsole
+      Zeigt, wohin somika schreibt (Konsole, Pipe oder Datei) und in welcher Codepage
+      (Prüfung der Umlaute, z. B. mit „| Out-Host“). Ändert nichts.
+
   somika version     Version anzeigen
   somika hilfe       diese Hilfe
 
@@ -165,6 +169,7 @@ enum Befehl {
         zuruecksetzen: bool,
     },
     Verstaerkung,
+    Konsole,
     Version,
     Hilfe,
 }
@@ -207,6 +212,7 @@ fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
             Ok(Befehl::KameraStandard { nr, regler, aktion })
         }
         ["verstaerkung"] => Ok(Befehl::Verstaerkung),
+        ["konsole"] => Ok(Befehl::Konsole),
         ["einstellungen"] => Ok(Befehl::Einstellungen {
             zuruecksetzen: false,
         }),
@@ -244,6 +250,7 @@ fn ausfuehren(a: &[String]) -> Result<(), String> {
         Befehl::Mono { an } => mono(an),
         Befehl::Ducking { wert } => ducking(wert),
         Befehl::Verstaerkung => verstaerkung_liste(),
+        Befehl::Konsole => konsole(),
         Befehl::Einstellungen { zuruecksetzen } => einstellungen_befehl(zuruecksetzen),
     }
 }
@@ -503,6 +510,32 @@ fn verstaerkung_liste() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+fn konsole() -> Result<(), String> {
+    let i = win::system::konsolen_info();
+    zeile!(
+        "Ausgabe: {}",
+        if i.konsole {
+            "Konsole (Unicode)"
+        } else {
+            "umgeleitet (Pipe oder Datei)"
+        }
+    );
+    zeile!("Codepage der Konsole: {}", i.konsole_cp);
+    zeile!("OEM-Codepage: {}, ANSI-Codepage: {}", i.oem_cp, i.ansi_cp);
+    if !i.konsole {
+        zeile!("somika wandelt um in Codepage: {}", i.ziel_cp);
+    }
+    zeile!("Probe: Lautstärke, Größe, Übernehmen, „Anführungszeichen“, → Pfeil");
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn konsole() -> Result<(), String> {
+    zeile!("Probe: Lautstärke, Größe, Übernehmen, „Anführungszeichen“, → Pfeil");
+    Ok(())
+}
+
 #[cfg(not(windows))]
 fn verstaerkung_liste() -> Result<(), String> {
     Err("somika läuft nur unter Windows 11.".into())
@@ -634,6 +667,7 @@ mod tests {
             befehl_lesen(&s(&["verstaerkung"])),
             Ok(Befehl::Verstaerkung)
         );
+        assert_eq!(befehl_lesen(&s(&["konsole"])), Ok(Befehl::Konsole));
         assert!(befehl_lesen(&s(&["mono", "ja"])).is_err());
         assert_eq!(
             befehl_lesen(&s(&["ducking", "standard"])),

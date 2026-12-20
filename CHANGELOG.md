@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.6] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: Nachtest 0.1.5 auf WOLFI-W1126 (Umlaute weiter kaputt; PowerShell 5.1, Codepage 850). Was: Programm, CI, Doku.
+
+* **Fehler behoben (W-33b):** Die Korrektur aus 0.1.5 wirkte nicht. Mit `| Out-Host` war somika an keine Konsole angehängt; Windows lieferte keine brauchbare Codepage, und somika fiel auf UTF-8 zurück. Jetzt hängt sich somika immer an die Konsole des Aufrufers an und stellt umgeleitete Kanäle danach wieder her; umgewandelt wird in die Codepage dieser Konsole, ohne Konsole in die OEM-Codepage, nie mehr in UTF-8.
+* Neuer Befehl `somika konsole`: zeigt Art der Ausgabe, Codepages und eine Probezeile mit Umlauten. CI führt ihn aus.
+
 ## [0.1.5] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: Testergebnis `somika verstaerkung` auf WOLFI-W1126 (W-33). Was: Programm, CI, Doku.
@@ -245,6 +252,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.6]: https://github.com/WPreier/somika/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/WPreier/somika/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/WPreier/somika/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/WPreier/somika/compare/v0.1.2...v0.1.3

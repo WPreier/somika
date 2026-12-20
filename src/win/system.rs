@@ -14,35 +14,65 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
-/// Kommandozeile im Fensterprogramm: Wenn die Ausgabe nicht umgeleitet ist (keine Datei, keine
-/// Pipe), an die Konsole des aufrufenden Programms anhängen, damit `println!` dort erscheint.
+/// Kommandozeile im Fensterprogramm: an die Konsole des aufrufenden Programms anhängen, damit die
+/// Ausgabe dort erscheint und somika deren Codepage kennt (`schreiben`).
+///
+/// Ab 0.1.6 (Befund W-33b) auch dann, wenn die Ausgabe umgeleitet ist (`| Out-Host`, Datei):
+/// Ohne Konsole liefert Windows keine brauchbare Codepage. Umgeleitete Kanäle (Pipe, Datei)
+/// werden nach dem Anhängen ausdrücklich wiederhergestellt, damit die Ausgabe in der Pipe bleibt.
 pub fn konsole_verbinden() {
     use windows::Win32::System::Console::{
-        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE,
+        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
+        SetStdHandle,
     };
-    // SICHER: Aufrufe ohne Zeiger.
-    let umgeleitet = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }
-        .map(|h| !h.is_invalid() && !h.0.is_null())
-        .unwrap_or(false);
-    if !umgeleitet {
-        // SICHER: Aufruf ohne Zeiger; ohne aufrufende Konsole schlägt er fehl, das ist in Ordnung.
-        let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    // SICHER: Aufrufe ohne Zeiger; ohne aufrufende Konsole schlägt AttachConsole fehl, das ist in
+    // Ordnung. Wiederhergestellt werden nur Handles, die vorher gültig waren.
+    unsafe {
+        let gueltig = |k| {
+            GetStdHandle(k)
+                .ok()
+                .filter(|h| !h.is_invalid() && !h.0.is_null())
+        };
+        let (aus, fehl) = (gueltig(STD_OUTPUT_HANDLE), gueltig(STD_ERROR_HANDLE));
+        let _ = AttachConsole(ATTACH_PARENT_PROCESS);
+        if let Some(h) = aus {
+            let _ = SetStdHandle(STD_OUTPUT_HANDLE, h);
+        }
+        if let Some(h) = fehl {
+            let _ = SetStdHandle(STD_ERROR_HANDLE, h);
+        }
     }
 }
 
-/// Text der Kommandozeile ausgeben (ab 0.1.5, Befund W-33a).
-///
-/// In eine Konsole schreibt Rust selbst richtig (`WriteConsoleW`, Unicode). In eine Pipe oder
-/// Datei (z. B. `| Out-Host` in PowerShell) schreibt Rust aber UTF-8, und PowerShell liest das in
-/// der Codepage der Konsole (meist 850): aus „ä“ wird „├ñ“. Deshalb wandelt somika den Text dann
-/// in die Codepage der aufrufenden Konsole um (ohne Konsole: OEM-Codepage von Windows). Zeichen,
-/// die es dort nicht gibt (z. B. „ “), ersetzt Windows durch das ähnlichste („"“) oder „?“.
-pub fn schreiben(text: &str, fehler: bool) {
-    use std::io::Write;
-    use windows::Win32::Globalization::{GetOEMCP, WideCharToMultiByte};
+/// Wie somika die Ausgabe sieht (für `somika konsole`, ab 0.1.6).
+pub struct KonsolenInfo {
+    /// Standardausgabe ist eine Konsole (sonst Pipe oder Datei)
+    pub konsole: bool,
+    /// Codepage der Konsole (0 = keine Konsole)
+    pub konsole_cp: u32,
+    pub oem_cp: u32,
+    pub ansi_cp: u32,
+    /// Codepage, in die somika umgeleitete Ausgabe umwandelt
+    pub ziel_cp: u32,
+}
+
+pub fn konsolen_info() -> KonsolenInfo {
+    use windows::Win32::Globalization::{GetACP, GetOEMCP};
+    use windows::Win32::System::Console::GetConsoleOutputCP;
+    // SICHER: Aufrufe ohne Zeiger.
+    let (konsole_cp, oem_cp, ansi_cp) = unsafe { (GetConsoleOutputCP(), GetOEMCP(), GetACP()) };
+    KonsolenInfo {
+        konsole: ist_konsole(false),
+        konsole_cp,
+        oem_cp,
+        ansi_cp,
+        ziel_cp: if konsole_cp != 0 { konsole_cp } else { oem_cp },
+    }
+}
+
+fn ist_konsole(fehler: bool) -> bool {
     use windows::Win32::System::Console::{
-        CONSOLE_MODE, GetConsoleMode, GetConsoleOutputCP, GetStdHandle, STD_ERROR_HANDLE,
-        STD_OUTPUT_HANDLE,
+        CONSOLE_MODE, GetConsoleMode, GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
     };
     let kanal = if fehler {
         STD_ERROR_HANDLE
@@ -51,38 +81,52 @@ pub fn schreiben(text: &str, fehler: bool) {
     };
     let mut modus = CONSOLE_MODE::default();
     // SICHER: Zeiger auf lokalen Wert; ein ungültiges Handle liefert nur einen Fehler.
-    let konsole =
-        unsafe { GetStdHandle(kanal).is_ok_and(|h| GetConsoleMode(h, &mut modus).is_ok()) };
-    let bytes: Vec<u8> = if konsole || text.is_ascii() {
+    unsafe { GetStdHandle(kanal).is_ok_and(|h| GetConsoleMode(h, &mut modus).is_ok()) }
+}
+
+/// Text in die Codepage `cp` umwandeln (None, wenn Windows die Codepage nicht kennt).
+fn umwandeln(text: &str, cp: u32) -> Option<Vec<u8>> {
+    use windows::Win32::Globalization::WideCharToMultiByte;
+    let breit: Vec<u16> = text.encode_utf16().collect();
+    // SICHER: erst Größe abfragen, dann in einen passend großen Puffer schreiben.
+    unsafe {
+        let n = WideCharToMultiByte(cp, 0, &breit, None, None, None);
+        if n <= 0 {
+            return None;
+        }
+        let mut puffer = vec![0u8; n as usize];
+        let n = WideCharToMultiByte(cp, 0, &breit, Some(&mut puffer), None, None);
+        (n > 0).then(|| {
+            puffer.truncate(n as usize);
+            puffer
+        })
+    }
+}
+
+/// Text der Kommandozeile ausgeben (ab 0.1.5, Befunde W-33a und W-33b).
+///
+/// In eine Konsole schreibt Rust selbst richtig (`WriteConsoleW`, Unicode). In eine Pipe oder
+/// Datei (z. B. `| Out-Host` in PowerShell) schreibt Rust aber UTF-8, und PowerShell liest das in
+/// der Codepage der Konsole (meist 850): aus „ä“ wird „├ñ“. Deshalb wandelt somika den Text dann
+/// in die Codepage der Konsole um, an die `konsole_verbinden` angehängt hat; ohne Konsole in die
+/// OEM-Codepage von Windows. Nie mehr Rückfall auf UTF-8 (das war der Fehler in 0.1.5). Zeichen,
+/// die es in der Codepage nicht gibt (z. B. „„“), ersetzt Windows durch ein ähnliches oder „?“.
+pub fn schreiben(text: &str, fehler: bool) {
+    use std::io::Write;
+    let bytes: Vec<u8> = if ist_konsole(fehler) || text.is_ascii() {
         text.as_bytes().to_vec()
     } else {
-        // SICHER: Aufrufe ohne Zeiger.
-        let cp = match unsafe { GetConsoleOutputCP() } {
-            0 => unsafe { GetOEMCP() },
-            cp => cp,
-        };
-        let breit: Vec<u16> = text.encode_utf16().collect();
-        // SICHER: erst Größe abfragen, dann in einen passend großen Puffer schreiben.
-        unsafe {
-            let n = WideCharToMultiByte(cp, 0, &breit, None, None, None);
-            let mut puffer = vec![0u8; n.max(0) as usize];
-            let n = WideCharToMultiByte(cp, 0, &breit, Some(&mut puffer), None, None);
-            if n > 0 {
-                puffer.truncate(n as usize);
-                puffer
-            } else {
-                text.as_bytes().to_vec()
-            }
-        }
+        let info = konsolen_info();
+        umwandeln(text, info.ziel_cp)
+            .or_else(|| umwandeln(text, info.oem_cp))
+            .unwrap_or_else(|| {
+                text.chars()
+                    .map(|c| if c.is_ascii() { c } else { '?' })
+                    .collect::<String>()
+                    .into_bytes()
+            })
     };
-    let _ = if konsole {
-        // in die Konsole: Rust schreibt Unicode
-        if fehler {
-            std::io::stderr().write_all(text.as_bytes())
-        } else {
-            std::io::stdout().write_all(text.as_bytes())
-        }
-    } else if fehler {
+    let _ = if fehler {
         std::io::stderr().write_all(&bytes)
     } else {
         std::io::stdout().write_all(&bytes)

@@ -214,6 +214,16 @@ Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofon
 
 **Stand 0.1.5 (20.12.2026):** Erster Test (W-33): Die Logitech C920 hat keine Verstärkung, somika erkennt das richtig. Dabei gefunden (W-33a): Über `| Out-Host` kamen Umlaute kaputt an („Lautst├ñrke“). Ab 0.1.5 schreibt somika in eine Pipe oder Datei in der Codepage der Konsole; direkt in die Konsole wie bisher Unicode. CI zeigt `somika verstaerkung` und eine Zeile der Hilfe über eine Pipe an.
 
+**Stand 0.1.6 (20.12.2026):** Die Korrektur aus 0.1.5 wirkte auf WOLFI-W1126 nicht (W-33b, PowerShell 5.1, Codepage 850): Ohne angehängte Konsole fiel somika auf UTF-8 zurück. Jetzt hängt sich somika immer an die Konsole des Aufrufers an (Pipe und Datei bleiben erhalten) und wandelt in deren Codepage um, ohne Konsole in die OEM-Codepage. Neuer Befehl `somika konsole` zeigt Art der Ausgabe und Codepages.
+
+### So prüfst Du die Umlaute (ab somika 0.1.6)
+
+```
+.\somika-0.1.6-x64.exe konsole | Out-Host
+```
+
+Erwartet: „Ausgabe: umgeleitet (Pipe oder Datei)“, „Codepage der Konsole: 850“, „somika wandelt um in Codepage: 850“ und die Probezeile mit richtigen Umlauten (`„“` können als `"` erscheinen, weil es sie in Codepage 850 nicht gibt). Danach noch einmal `.\somika-0.1.6-x64.exe verstaerkung | Out-Host`.
+
 ### So testest Du die Mikrofonverstärkung (ab somika 0.1.4)
 
 1. In PowerShell im Ordner der exe: `.\somika-0.1.4-x64.exe verstaerkung | Out-Host`. Bitte die ganze Ausgabe an mich schicken (sie enthält nur Gerätenamen und dB-Werte).

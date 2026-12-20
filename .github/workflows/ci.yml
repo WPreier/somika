@@ -78,6 +78,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           # Umlaute in einer Pipe (ab 0.1.5, W-33a): nur anzeigen, die Codepage des CI-Rechners
           # kann anders sein als auf einem deutschen Windows
+          & $exe konsole | Out-Host
           $zeile = (& $exe hilfe | Select-String 'Öffnet das Fenster' | Select-Object -First 1)
           Write-Host "Codepage $([Console]::OutputEncoding.CodePage), Zeile: $zeile"
           # Manifest eingebettet?
