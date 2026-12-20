@@ -4,7 +4,7 @@ Hersteller (CRA Art. 13): Wolfgang Preier, Penguin Power Communication (PPC), Sp
 
 ## Schwachstellen melden
 
-Bitte vertraulich an **preier@ppc.at** (später `security@ppc.at`, siehe [Fragen](docs/06-fragen-und-vorschlaege.md)) oder über GitHub „Report a vulnerability“ (Private Vulnerability Reporting), **nicht** als öffentliches Issue.
+Bitte vertraulich an **preier@ppc.at** (später `security@ppc.at`, siehe [Fragen](docs/06-fragen-und-vorschlaege.md)) oder über GitHub: Reiter **Security** › **„Report a vulnerability“** (Private Vulnerability Reporting, https://github.com/WPreier/somika/security/advisories/new; sichtbar, sobald der Hersteller es eingeschaltet hat). Bitte **nicht** als öffentliches Issue: Das Repository ist öffentlich, ein Issue sieht jeder.
 
 * Eingangsbestätigung binnen 2 Werktagen, erste Bewertung binnen 7 Tagen.
 * Korrektur je nach Schwere (CVSS 4.0): kritisch 7 Tage, hoch 30 Tage, mittel/niedrig mit dem nächsten Release.

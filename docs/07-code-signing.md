@@ -70,7 +70,7 @@ Für die CRA-Unterlagen ist die Signatur ein Nachweis zu Anhang I Teil I 2 f (In
 ## 7.7 Weg C: Certum Open Source Code Signing
 
 1. Im Shop <https://shop.certum.eu> „Open Source Code Signing“ (Set mit Karte und Lesegerät, oder Cloud-Variante mit der App SimplySign) kaufen.
-2. Identität mit Ausweis bestätigen, Link auf das Open-Source-Projekt angeben (das Repository sollte dafür öffentlich sein, Frage F-08).
+2. Identität mit Ausweis bestätigen, Link auf das Open-Source-Projekt angeben (das Repository ist seit 20.12.2026 öffentlich, Frage F-08).
 3. Signieren wie bei B, Zeitstempel `http://time.certum.pl`.
 
 ## 7.8 Was ich (Claude) dafür vorbereite

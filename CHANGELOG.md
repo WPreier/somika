@@ -2,6 +2,17 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.1] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „somika ist jetzt public, bitte passe alles daran an“. Was: Doku, SECURITY.md, Release-Hinweise.
+
+* Das Repository ist seit 20.12.2026 **öffentlich**. Releases lassen sich jetzt **ohne Anmeldung** herunterladen; README, docs/04 und die Release-Hinweise sagen das.
+* Vor der Anpassung geprüft: keine Schlüssel oder Zugangsdaten in Dateien oder Git-Geschichte.
+* `SECURITY.md`: Weg zu „Report a vulnerability“ mit Link; Hinweis, dass ein Issue jetzt jeder sieht.
+* Fragen F-08 und F-13 erledigt. Offen beim Hersteller: unter Settings › Security „Private vulnerability reporting“ einschalten.
+* Sicherheitsaudit 2026-12-19 um einen Nachtrag ergänzt.
+* Programm unverändert gegenüber 0.1.0 (nur die Versionsnummer).
+
 ## [0.1.0] (19.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 19.12.2026: „0.1.0 jetzt“. Was: CI, Doku, CRA, Audit.
@@ -199,6 +210,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.1]: https://github.com/WPreier/somika/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/WPreier/somika/compare/v0.0.20...v0.1.0
 [0.0.20]: https://github.com/WPreier/somika/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/WPreier/somika/compare/v0.0.18...v0.0.19

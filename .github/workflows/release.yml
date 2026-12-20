@@ -121,7 +121,7 @@ jobs:
           {
             echo
             echo "---"
-            echo "**Herunterladen:** \`somika-$v-x64.exe\` für die meisten PCs, \`somika-$v-arm64.exe\` für Copilot+-PCs mit Snapdragon. Keine Installation: exe in einen Ordner kopieren und starten."
+            echo "**Herunterladen:** \`somika-$v-x64.exe\` für die meisten PCs, \`somika-$v-arm64.exe\` für Copilot+-PCs mit Snapdragon. Keine Installation: exe in einen Ordner kopieren und starten. Download ohne Anmeldung."
             echo
             echo "**Prüfen:** \`Get-FileHash -Algorithm SHA256 .\\somika-$v-x64.exe\` muss den Wert aus \`SHA256SUMS\` zeigen. Die exe ist noch nicht signiert (siehe docs/07-code-signing.md); Windows SmartScreen kann deshalb warnen."
           } >> notizen.md
