@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.4] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-2 jetzt bauen“. Was: Programm, Doku.
+
+* **Mikrofonverstärkung** (M2-2): neue Zeile „Verstärkung“ in der Eingabe mit Regler und Wert in dB (Alt+V), wie „Mikrofonverstärkung“ unter Eigenschaften › Pegel in Windows. Gelesen aus der Audio-Topologie des Treibers (`src/win/topologie.rs`); welcher Knoten die Verstärkung ist, entscheidet `src/verstaerkung.rs` (7 Tests, u. a. Logitech C920 ohne Verstärkung, W-08). Ohne Verstärkung: Regler gesperrt, „–“.
+* Neuer Befehl `somika verstaerkung`: listet je Mikrofon alle Teile der Topologie mit Bereich und Wert und die Wahl von somika. Ändert nichts.
+* Layout: Eingabe hat 8 Zeilen (`layout::audio_hoehe`).
+* Noch nicht auf echter Hardware geprüft (Test W-33 in docs/04).
+
 ## [0.1.3] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Automatisch lassen“ (Antwort auf F-14). Was: Doku, CRA.
@@ -228,6 +237,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.4]: https://github.com/WPreier/somika/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/WPreier/somika/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/WPreier/somika/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/WPreier/somika/compare/v0.1.0...v0.1.1

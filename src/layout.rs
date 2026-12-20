@@ -159,6 +159,10 @@ pub struct AudioFelder {
     pub balance: Rechteck,
     pub format_text: Rechteck,
     pub format: Rechteck,
+    /// Nur Eingabe (ab 0.1.4): Mikrofonverstärkung; bei der Ausgabe leer
+    pub boost_text: Rechteck,
+    pub boost: Rechteck,
+    pub boost_zahl: Rechteck,
     pub testton: Rechteck,
     pub windows: Rechteck,
     /// Höhe des ganzen Bereichs
@@ -169,8 +173,20 @@ pub struct AudioFelder {
 /// „In Windows öffnen“.
 pub const AUSGABE_ZEILEN: i32 = 7;
 
+/// Zeilen der Eingabe: wie Ausgabe, dazu „Verstärkung“ (ab 0.1.4).
+pub const EINGABE_ZEILEN: i32 = 8;
+
+fn zeilen_hoehe(n: i32, zeile: i32) -> i32 {
+    n * zeile + (n - 1) * ZEILENABSTAND
+}
+
 pub fn ausgabe_hoehe(zeile: i32) -> i32 {
-    AUSGABE_ZEILEN * zeile + (AUSGABE_ZEILEN - 1) * ZEILENABSTAND
+    zeilen_hoehe(AUSGABE_ZEILEN, zeile)
+}
+
+/// Höhe, die ein Audio-Bereich höchstens braucht (die Eingabe), für die Anordnung untereinander.
+pub fn audio_hoehe(zeile: i32) -> i32 {
+    zeilen_hoehe(EINGABE_ZEILEN, zeile)
 }
 
 /// Felder eines Audio-Bereichs. `mit_testton`: Ausgabe (Knopf „Testton“ links unten); ohne steht
@@ -188,12 +204,29 @@ pub fn audio(s: Rechteck, m: &Masse, mit_testton: bool) -> AudioFelder {
     let laut_zahl = Rechteck::neu(stumm.x - 4 - m.zahl, y(3), m.zahl, z);
     let laut = Rechteck::neu(feld_x, y(3), (laut_zahl.x - 4 - feld_x).max(0), z);
     let knopf = m.knopf.min(feld_b);
+    // Eingabe: Zeile 5 Verstärkung (Regler so breit wie die Lautstärke, Zahl rechts daneben),
+    // danach Format und Knöpfe eine Zeile tiefer
+    let (z_format, z_knoepfe) = if mit_testton { (5, 6) } else { (6, 7) };
+    let (boost_text, boost, boost_zahl) = if mit_testton {
+        Default::default()
+    } else {
+        (
+            beschriftung(5),
+            Rechteck::neu(feld_x, y(5), laut.b, z),
+            Rechteck::neu(
+                laut.rechts() + 4,
+                y(5),
+                (s.rechts() - laut.rechts() - 4).max(0),
+                z,
+            ),
+        )
+    };
     // letzte Zeile: [Testton] [In Windows öffnen], zusammen höchstens so breit wie der Bereich
     let tt_b = m.knopf.min((s.b - 8) / 2).max(0);
     let testton = if mit_testton {
-        Rechteck::neu(s.x, y(6), tt_b, z)
+        Rechteck::neu(s.x, y(z_knoepfe), tt_b, z)
     } else {
-        Rechteck::neu(s.x, y(6), 0, z)
+        Rechteck::neu(s.x, y(z_knoepfe), 0, z)
     };
     let win_x = if mit_testton {
         testton.rechts() + 8
@@ -214,11 +247,18 @@ pub fn audio(s: Rechteck, m: &Masse, mit_testton: bool) -> AudioFelder {
         stumm,
         balance_text: beschriftung(4),
         balance: Rechteck::neu(feld_x, y(4), (laut_zahl.rechts() - feld_x).max(0), z),
-        format_text: beschriftung(5),
-        format: Rechteck::neu(feld_x, y(5), feld_b, z),
+        format_text: beschriftung(z_format),
+        format: Rechteck::neu(feld_x, y(z_format), feld_b, z),
+        boost_text,
+        boost,
+        boost_zahl,
         testton,
-        windows: Rechteck::neu(win_x, y(6), win_b, z),
-        hoehe: ausgabe_hoehe(z),
+        windows: Rechteck::neu(win_x, y(z_knoepfe), win_b, z),
+        hoehe: if mit_testton {
+            ausgabe_hoehe(z)
+        } else {
+            audio_hoehe(z)
+        },
     }
 }
 
@@ -268,7 +308,7 @@ mod tests {
     #[test]
     fn bereiche_ueberlappen_nicht() {
         for breite in [480, 600, 640, 800, 959, 960, 1180, 1600, 2560] {
-            let b = bereiche(breite, 720, 28, ausgabe_hoehe(28));
+            let b = bereiche(breite, 720, 28, audio_hoehe(28));
             assert!(b.ausgabe.b >= AUDIO_MIN.min(breite - 2 * RAND), "{breite}");
             assert!(b.ausgabe.rechts() <= breite - RAND, "{breite}");
             assert!(b.kamera.rechts() <= breite - RAND, "{breite}");
@@ -343,12 +383,17 @@ mod tests {
             assert_eq!(f.testton.b, 0);
             assert_eq!(f.windows.x, s.x);
             assert!(innerhalb(&f.windows, &s) && f.windows.b >= 110);
-            // alles andere wie bei der Ausgabe
+            // oben wie bei der Ausgabe
             let a = audio(s, &M, true);
-            assert_eq!(
-                (f.geraet, f.laut, f.balance, f.format),
-                (a.geraet, a.laut, a.balance, a.format)
-            );
+            assert_eq!((f.geraet, f.laut, f.balance), (a.geraet, a.laut, a.balance));
+            // Verstärkung: Regler unter der Lautstärke, Zahl rechts daneben, Format darunter
+            assert_eq!((f.boost.x, f.boost.b), (f.laut.x, f.laut.b));
+            assert!(f.boost_zahl.x > f.boost.rechts() && innerhalb(&f.boost_zahl, &s));
+            assert!(f.boost_zahl.b >= M.zahl + M.stumm);
+            assert!(f.boost.unten() < f.format.y && f.format.unten() < f.windows.y);
+            assert_eq!(f.windows.unten(), s.y + f.hoehe);
+            assert_eq!(f.hoehe, audio_hoehe(28));
+            assert_eq!(a.boost.b, 0);
         }
     }
 

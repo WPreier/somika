@@ -5,3 +5,4 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M2 (Ve
 | Datum | Rechner | Version | Was | Bericht |
 |---|---|---|---|---|
 | ausstehend | **WOLFI-W1126** | 0.1.2 | Bereich Eingabe, Pegelanzeige, Alt+A und Alt+E (W-32) | – |
+| ausstehend | **WOLFI-W1126** | 0.1.4 | Mikrofonverstärkung, `somika verstaerkung` (W-33) | – |

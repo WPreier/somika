@@ -12,6 +12,8 @@
 //! * 0.1.2: Bereich **Eingabe** mit demselben Aufbau (`Bereich`, `Seite`); statt Balance eine
 //!   **Pegelanzeige** (`super::pegelmesser`, `crate::pegel`), die nur misst, solange das Fenster
 //!   nicht minimiert ist. Zugriffstasten Alt+A (Ausgabe) und Alt+E (Eingabe).
+//! * 0.1.4: Eingabe mit **Verstärkung** (Mikrofonverstärkung aus der Audio-Topologie,
+//!   `super::topologie`, `crate::verstaerkung`).
 
 use super::audio::{self, Endpunkt, Pegel};
 use super::fehler;
@@ -19,11 +21,13 @@ use super::melder::{self, GeraeteAnmeldung, PegelAnmeldung, WM_GERAETE, WM_PEGEL
 use super::monitor;
 use super::pegelmesser::Pegelmesser;
 use super::testton::{self, WM_TESTTON_ENDE};
+use super::topologie::Verstaerkung;
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
 use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::pegel::{self, Stufe};
+use crate::verstaerkung;
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::Foundation::COLORREF;
@@ -100,7 +104,15 @@ const SS_RIGHT: u32 = 0x0002;
 /// Höhe der Pegelanzeige in DIP (docs/03: 10)
 const PEGEL_HOEHE: i32 = 10;
 
-const BESCHRIFTUNGEN: [&str; 6] = ["Gerät", "Rolle", "Lautstärke", "Balance", "Pegel", "Format"];
+const BESCHRIFTUNGEN: [&str; 7] = [
+    "Gerät",
+    "Rolle",
+    "Lautstärke",
+    "Balance",
+    "Pegel",
+    "Verstärkung",
+    "Format",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Seite {
@@ -137,6 +149,8 @@ struct Felder {
     zweit: HWND,
     format_text: HWND,
     format: HWND,
+    /// Nur Eingabe: Beschriftung, Regler und Zahl der Verstärkung
+    boost: Option<[HWND; 3]>,
     testton: Option<HWND>,
     windows: HWND,
 }
@@ -161,6 +175,7 @@ impl Felder {
             self.windows,
         ];
         v.extend(self.testton);
+        v.extend(self.boost.into_iter().flatten());
         v
     }
 
@@ -220,6 +235,10 @@ struct Bereich {
     /// Nur Eingabe: Messen ist für dieses Gerät gescheitert (kein neuer Versuch, bis das Gerät
     /// wechselt oder das Fenster wieder sichtbar wird; sonst stünde der Fehler alle 5 s neu da)
     gescheitert: Option<String>,
+    /// Nur Eingabe: Mikrofonverstärkung des gewählten Geräts (None: hat keine)
+    verstaerkung: Option<Verstaerkung>,
+    /// zuletzt angezeigter Wert der Verstärkung in dB
+    boost_db: Option<f32>,
 }
 
 fn hs(t: &str) -> HSTRING {
@@ -324,6 +343,8 @@ impl Bereich {
             messer: None,
             spitze: 0.0,
             gescheitert: None,
+            verstaerkung: None,
+            boost_db: None,
         }
     }
 
@@ -398,15 +419,22 @@ impl Bereich {
                 if u.melder {
                     self.pegel_melder = PegelAnmeldung::neu(e.lautstaerke(), u.hwnd).ok();
                 }
+                self.verstaerkung = if self.f.boost.is_some() {
+                    Verstaerkung::finden(&g.id, e.bereich_db()).ok().flatten()
+                } else {
+                    None
+                };
                 self.aktuell = Some((g.id.clone(), e));
                 self.pegel = None;
             }
             Err(e) => {
                 self.pegel_melder = None;
                 self.aktuell = None;
+                self.verstaerkung = None;
                 u.hinweis(&format!("{}: {}", g.name, fehler(&e)));
             }
         }
+        self.boost_einrichten(u);
         self.rolle_anzeigen();
         self.anzeigen();
         if messen {
@@ -432,8 +460,68 @@ impl Bereich {
         aktiv_setzen(self.f.als_standard, !beides);
     }
 
+    /// Nur Eingabe: Regler der Verstärkung für das gewählte Gerät einrichten.
+    fn boost_einrichten(&mut self, u: &Umgebung) {
+        let Some([_, regler, zahl]) = self.f.boost else {
+            return;
+        };
+        self.boost_db = None;
+        match &self.verstaerkung {
+            Some(v) => {
+                let (n, _) = verstaerkung::raster(v.teil.bereich);
+                senden(regler, TBM_SETRANGEMIN, 0, 0);
+                senden(regler, TBM_SETRANGEMAX, 1, n as isize);
+                senden(regler, TBM_SETPAGESIZE, 0, 1);
+                aktiv_setzen(regler, true);
+                u.tipp_setzen(
+                    regler,
+                    &format!(
+                        "„{}“ im Treiber, {} bis {}",
+                        v.teil.name,
+                        verstaerkung::text(v.teil.bereich.0),
+                        verstaerkung::text(v.teil.bereich.1)
+                    ),
+                );
+            }
+            None => {
+                senden(regler, TBM_SETPOS, 1, 0);
+                aktiv_setzen(regler, false);
+                text_setzen(zahl, "–");
+                u.tipp_setzen(
+                    regler,
+                    "Dieses Mikrofon hat keine einstellbare Verstärkung.",
+                );
+            }
+        }
+        self.boost_anzeigen();
+    }
+
+    /// Nur Eingabe: Wert der Verstärkung lesen und anzeigen (wenn er sich geändert hat).
+    fn boost_anzeigen(&mut self) {
+        let (Some([_, regler, zahl]), Some(v)) = (self.f.boost, &self.verstaerkung) else {
+            return;
+        };
+        let neu = v.lesen().ok();
+        if neu == self.boost_db {
+            return;
+        }
+        match neu {
+            Some(db) => {
+                // SICHER: Aufruf ohne Zeiger.
+                if unsafe { GetCapture() } != regler {
+                    let pos = verstaerkung::stellung(v.teil.bereich, db);
+                    senden(regler, TBM_SETPOS, 1, pos as isize);
+                }
+                text_setzen(zahl, &verstaerkung::text(db));
+            }
+            None => text_setzen(zahl, "?"),
+        }
+        self.boost_db = neu;
+    }
+
     /// Lautstärke, Stumm und Balance vom Gerät lesen und anzeigen (wenn sich etwas geändert hat).
     fn anzeigen(&mut self) {
+        self.boost_anzeigen();
         let neu = self.aktuell.as_ref().and_then(|(_, e)| e.lesen().ok());
         if neu == self.pegel {
             return;
@@ -580,6 +668,20 @@ impl Bereich {
 
     /// Ein Regler dieses Bereichs wurde bewegt. Ergebnis: Regler gehört zu diesem Bereich.
     fn regler(&mut self, u: &Umgebung, h: HWND) -> bool {
+        if let Some([_, regler, zahl]) = self.f.boost
+            && h == regler
+        {
+            if let Some(v) = &self.verstaerkung {
+                let pos = senden(h, TBM_GETPOS, 0, 0) as i32;
+                let db = verstaerkung::db(v.teil.bereich, pos);
+                text_setzen(zahl, &verstaerkung::text(db));
+                match v.setzen(db) {
+                    Ok(()) => self.boost_db = Some(db),
+                    Err(x) => u.hinweis(&format!("Verstärkung: {}", fehler(&x))),
+                }
+            }
+            return true;
+        }
         let ist_balance = self.seite.ausgabe() && h == self.f.zweit;
         if h != self.f.laut && !ist_balance {
             return false;
@@ -649,6 +751,11 @@ impl Bereich {
         setzen(s.zweit, f.balance, 0);
         setzen(s.format_text, f.format_text, 0);
         setzen(s.format, f.format, 0);
+        if let Some([t, r, z]) = s.boost {
+            setzen(t, f.boost_text, 0);
+            setzen(r, f.boost, 0);
+            setzen(z, f.boost_zahl, 0);
+        }
         if let Some(t) = s.testton {
             setzen(t, f.testton, 0);
         }
@@ -752,7 +859,7 @@ impl Zustand {
         let dpi = self.dpi;
         let (b, h) = (layout::dip(rc.right, dpi), layout::dip(rc.bottom, dpi));
         let m = &self.masse;
-        let ber = layout::bereiche(b, h, m.zeile, layout::ausgabe_hoehe(m.zeile));
+        let ber = layout::bereiche(b, h, m.zeile, layout::audio_hoehe(m.zeile));
         let fa = layout::audio(ber.ausgabe, m, true);
         let fe = layout::audio(ber.eingabe, m, false);
         self.aus.setzen(&fa, dpi, m.zeile, self.schrift, self.hwnd);
@@ -1300,7 +1407,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     let knopf = w!("BUTTON");
     let b = seite.basis();
     let aus = seite.ausgabe();
-    // Zugriffstasten: Ausgabe A G S L U B W T; Eingabe E R D M F
+    // Zugriffstasten: Ausgabe A G S L U B W T; Eingabe E R D M V F
     let (titel, geraet, standard, laut, stumm, windows) = if aus {
         (
             "&AUSGABE",
@@ -1353,6 +1460,15 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
             kind(hwnd, statik, "", SS_OWNERDRAW, 0)?,
         )
     };
+    let boost = if aus {
+        None
+    } else {
+        Some([
+            kind(hwnd, statik, "&Verstärkung", st, 0)?,
+            kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_NOTICKS, 0)?,
+            kind(hwnd, statik, "", wert | SS_RIGHT, 0)?,
+        ])
+    };
     let format_text = kind(hwnd, statik, "Format", st, 0)?;
     let format = kind(hwnd, statik, "", wert | SS_NOTIFY, 0)?;
     let testton = if aus {
@@ -1397,6 +1513,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
         zweit,
         format_text,
         format,
+        boost,
         testton,
         windows,
     })
@@ -1494,10 +1611,9 @@ pub fn starten(version: &str) -> Result<(), String> {
     let statik = w!("STATIC");
     let kamera = kind(hwnd, statik, "KAMERA\r\nfolgt mit 0.3.0", 0, 0).map_err(e)?;
     let hinweis = kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?;
-    let tipp = tooltip(
-        hwnd,
-        &[aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format],
-    );
+    let mut tipp_ziele = vec![aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format];
+    tipp_ziele.extend(ein.f.boost.map(|[_, regler, _]| regler));
+    let tipp = tooltip(hwnd, &tipp_ziele);
     let mut z = Zustand {
         hwnd,
         dpi,

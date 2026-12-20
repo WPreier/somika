@@ -14,6 +14,7 @@ pub mod pegelmesser;
 pub mod policy_config;
 pub mod system;
 pub mod testton;
+pub mod topologie;
 
 /// Fehler von Windows als lesbarer Text mit HRESULT.
 pub fn fehler(e: &windows::core::Error) -> String {

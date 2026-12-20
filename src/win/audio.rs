@@ -440,6 +440,18 @@ impl Endpunkt {
         }
     }
 
+    /// Bereich der normalen Lautstärke in dB (kleinster, größter).
+    pub fn bereich_db(&self) -> Option<(f32, f32)> {
+        let (mut min, mut max, mut schritt) = (0f32, 0f32, 0f32);
+        // SICHER: Zeiger auf lokale Werte.
+        unsafe {
+            self.lautstaerke
+                .GetVolumeRange(&mut min, &mut max, &mut schritt)
+                .ok()?
+        };
+        Some((min, max))
+    }
+
     /// Format aus den Einstellungen als Text, z. B. „2 Kanäle, 16 Bit, 48000 Hz“.
     pub fn format_text(&self) -> String {
         match geraeteformat(&self.geraet) {

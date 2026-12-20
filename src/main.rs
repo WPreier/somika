@@ -20,6 +20,7 @@ mod pegel;
 mod steuerung;
 #[cfg(test)]
 mod versionsressource;
+mod verstaerkung;
 #[cfg(windows)]
 mod win;
 
@@ -32,7 +33,7 @@ somika – Sound, Mikrofon und Kamera auf einer Seite
 
 Aufruf:
   somika
-      Öffnet das Fenster (Bereich Ausgabe; Eingabe und Kamera folgen).
+      Öffnet das Fenster (Bereiche Ausgabe und Eingabe; Kamera folgt).
 
   In PowerShell bitte „| Out-Host“ anhängen, damit PowerShell auf die Ausgabe wartet,
   z. B.: .\\somika.exe probe | Out-Host
@@ -65,6 +66,11 @@ Aufruf:
   somika ducking [stumm|80|50|nichts|standard]
       „Wenn Windows Kommunikationsaktivität erkennt“ anzeigen bzw. ändern (Vorversuch M0-5).
       standard = Wert löschen (Windows-Vorgabe: andere Töne um 80 % verringern).
+
+  somika verstaerkung
+      Zeigt für jedes aktive Mikrofon die Lautstärke-Teile im Treiber (Audio-Topologie) und
+      welcher davon als Mikrofonverstärkung gilt (wie Eigenschaften › Pegel in Windows).
+      Ändert nichts.
 
   somika einstellungen [zuruecksetzen]
       Zeigt, wo somika.ini liegt und was darin steht (Fensterlage und Monitor), bzw.
@@ -127,6 +133,7 @@ enum Befehl {
     Einstellungen {
         zuruecksetzen: bool,
     },
+    Verstaerkung,
     Version,
     Hilfe,
 }
@@ -168,6 +175,7 @@ fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
             };
             Ok(Befehl::KameraStandard { nr, regler, aktion })
         }
+        ["verstaerkung"] => Ok(Befehl::Verstaerkung),
         ["einstellungen"] => Ok(Befehl::Einstellungen {
             zuruecksetzen: false,
         }),
@@ -204,6 +212,7 @@ fn ausfuehren(a: &[String]) -> Result<(), String> {
         Befehl::KameraStandard { nr, regler, aktion } => kamera_standard(nr, regler, aktion),
         Befehl::Mono { an } => mono(an),
         Befehl::Ducking { wert } => ducking(wert),
+        Befehl::Verstaerkung => verstaerkung_liste(),
         Befehl::Einstellungen { zuruecksetzen } => einstellungen_befehl(zuruecksetzen),
     }
 }
@@ -408,6 +417,66 @@ fn kamera_standard(
     Err("somika läuft nur unter Windows 11.".into())
 }
 
+#[cfg(windows)]
+fn verstaerkung_liste() -> Result<(), String> {
+    let _com = vorbereiten()?;
+    let geraete = win::audio::aktive_geraete(false).map_err(|e| win::fehler(&e))?;
+    if geraete.is_empty() {
+        println!("Kein aktives Mikrofon gefunden.");
+    }
+    for g in geraete {
+        println!("{}{}", g.name, if g.standard { " (Standard)" } else { "" });
+        let endpunkt = win::audio::Endpunkt::oeffnen(&g.id)
+            .ok()
+            .and_then(|e| e.bereich_db());
+        if let Some((min, max)) = endpunkt {
+            println!(
+                "  normale Lautstärke: {} bis {}",
+                verstaerkung::text(min),
+                verstaerkung::text(max)
+            );
+        }
+        match win::topologie::knoten(&g.id) {
+            Ok(k) => {
+                for k in &k {
+                    let bereich =
+                        k.stufe
+                            .as_ref()
+                            .map_or(String::new(), |(s, (min, max, schritt))| {
+                                // SICHER: Aufruf ohne Zeiger.
+                                let jetzt = unsafe { s.GetLevel(0) }
+                                    .map(verstaerkung::text)
+                                    .unwrap_or_else(|_| "?".into());
+                                format!(
+                                    ": {} bis {}, Schritt {schritt} dB, jetzt {jetzt}",
+                                    verstaerkung::text(*min),
+                                    verstaerkung::text(*max)
+                                )
+                            });
+                    println!("  {:>2}. {} „{}“{bereich}", k.abstand, k.art, k.name);
+                }
+            }
+            Err(e) => println!("  Topologie nicht lesbar: {}", win::fehler(&e)),
+        }
+        match win::topologie::Verstaerkung::finden(&g.id, endpunkt) {
+            Ok(Some(v)) => println!(
+                "  → Mikrofonverstärkung: „{}“, {} bis {}\n",
+                v.teil.name,
+                verstaerkung::text(v.teil.bereich.0),
+                verstaerkung::text(v.teil.bereich.1)
+            ),
+            Ok(None) => println!("  → keine Mikrofonverstärkung gefunden\n"),
+            Err(e) => println!("  → Fehler: {}\n", win::fehler(&e)),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn verstaerkung_liste() -> Result<(), String> {
+    Err("somika läuft nur unter Windows 11.".into())
+}
+
 #[cfg(not(windows))]
 fn mono(_an: Option<bool>) -> Result<(), String> {
     Err("somika läuft nur unter Windows 11.".into())
@@ -530,6 +599,10 @@ mod tests {
             Ok(Befehl::Mono { an: Some(true) })
         );
         assert_eq!(befehl_lesen(&s(&["mono"])), Ok(Befehl::Mono { an: None }));
+        assert_eq!(
+            befehl_lesen(&s(&["verstaerkung"])),
+            Ok(Befehl::Verstaerkung)
+        );
         assert!(befehl_lesen(&s(&["mono", "ja"])).is_err());
         assert_eq!(
             befehl_lesen(&s(&["ducking", "standard"])),

@@ -65,6 +65,8 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor); Ausgabe und Eingabe als gemeinsamer Audio-Bereich |
 | `src/pegel.rs` | Pegelanzeige: Segmente, Farbstufen, Abklingen; unter Linux getestet (ab 0.1.2) |
 | `src/win/pegelmesser.rs` | Aufnahme-Strom für die Pegelanzeige, verwirft die Daten sofort (ab 0.1.2) |
+| `src/verstaerkung.rs` | Mikrofonverstärkung: Knoten wählen, Regler ↔ dB, Anzeige; unter Linux getestet (ab 0.1.4) |
+| `src/win/topologie.rs` | Audio-Topologie (DeviceTopology API) lesen, Verstärkung finden und setzen (ab 0.1.4) |
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |
 | `sicherheit/audits/` | Sicherheitsaudit je Meilenstein (ab 0.1.0) |

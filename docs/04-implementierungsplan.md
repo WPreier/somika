@@ -202,13 +202,24 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 Eingabegerät, Eingangslautstärke, Pegelanzeige (eigener Capture-Strom, nur solange sichtbar), Mikrofonverstärkung (DeviceTopology), Format, „Mikrofon anhören“ (Loopback in eigenem Strom, mit Rückkopplungswarnung), Lautstärkemixer je App mit Programmsymbol, Ducking-Einstellung, Monoaudio. Monoaudio nach F-12 Variante a: Kontrollkästchen schreibt die Registry, Hinweis „Wirkt nach Ab- und Anmelden“, Verknüpfung „Sofort in Windows umschalten“.
 
-Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · M2-2 Mikrofonverstärkung · M2-3 „Mikrofon anhören“ · M2-4 Lautstärkemixer · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
+Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofonverstärkung (0.1.4) · M2-3 „Mikrofon anhören“ · M2-4 Lautstärkemixer · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
 
 **Stand 0.1.2 (20.12.2026):** **Bereich Eingabe** (M2-1) in der mittleren Spalte, gleich aufgebaut wie Ausgabe: Gerät (nur aktive Mikrofone), Rolle mit „Als Standard“, Lautstärke mit Zahl und Stumm, **Pegel**, Format, „In Windows öffnen“. Der Code der Ausgabe wurde dafür zu einem gemeinsamen Audio-Bereich umgebaut (Ausgabe und Eingabe teilen sich Layout, Benachrichtigungen, Tooltips und Farben).
 
 * **Pegelanzeige:** 20 Segmente, grün bis 70 %, gelb bis 90 %, rot darüber (Farben für hell und dunkel mit Kontrast ≥ 3 : 1 getestet, im Hochkontrast Systemfarben). Steigt sofort, fällt in einer Sekunde ab. Windows misst den Pegel eines Mikrofons nur, solange ein Programm aufnimmt; somika öffnet dafür einen eigenen Aufnahme-Strom, **nur solange das Fenster nicht minimiert ist**, und verwirft die Daten sofort, ungelesen. Windows zeigt währenddessen das Mikrofon-Symbol in der Taskleiste („somika verwendet Ihr Mikrofon“). Automatisch, ohne eigenen Knopf (Entscheidung F-14, 20.12.2026). Ist das Mikrofon für Desktop-Apps gesperrt (Einstellungen › Datenschutz und Sicherheit › Mikrofon), steht das einmal in der Hinweiszeile.
 * **Zugriffstasten:** Alt+**A** springt zur Auswahl Ausgabe, Alt+**E** zur Auswahl Eingabe (docs/03). Eingabe: Als Standar**d**, Lautstä**r**ke, Stu**m**m, In Windows ö**f**fnen.
 * Bekannt: Im ganz schmalen Fenster (unter 640 Punkte) passt die Eingabe nicht mehr ganz hinein; Bildlauf folgt in M5.
+
+**Stand 0.1.4 (20.12.2026):** **Mikrofonverstärkung** (M2-2) als neue Zeile „Verstärkung“ in der Eingabe, wie Weitere Sound-Einstellungen › Aufnahme › Eigenschaften › Pegel › „Mikrofonverstärkung“. somika liest dazu die Audio-Topologie des Treibers (DeviceTopology API, `src/win/topologie.rs`): vom Endpunkt rückwärts bis zum Mikrofon alle Lautstärke-Knoten. Als Verstärkung gilt ein Knoten, dessen Name nach Verstärkung klingt („Boost“, „Verstärkung“), sonst einer, der nur anhebt (ab 0 dB) und nicht der normalen Lautstärke entspricht (`src/verstaerkung.rs`, getestet). Hat das Mikrofon keine Verstärkung (z. B. viele USB-Mikrofone und Webcams), ist der Regler gesperrt und zeigt „–“. Der Tooltip über dem Regler nennt den Namen im Treiber. Änderungen von außen (z. B. in den Windows-Eigenschaften) zeigt somika bei der nächsten Meldung von Windows, spätestens nach 5 s. Neuer Befehl **`somika verstaerkung`** listet für jedes Mikrofon alle Teile der Topologie und die Wahl; damit lässt sich prüfen, ob somika den richtigen Knoten nimmt. Zugriffstaste Alt+**V**.
+
+### So testest Du die Mikrofonverstärkung (ab somika 0.1.4)
+
+1. In PowerShell im Ordner der exe: `.\somika-0.1.4-x64.exe verstaerkung | Out-Host`. Bitte die ganze Ausgabe an mich schicken (sie enthält nur Gerätenamen und dB-Werte).
+2. Windows öffnen: Weitere Sound-Einstellungen (`mmsys.cpl`) › Aufnahme › Mikrofon › Eigenschaften › **Pegel**. Gibt es dort „Mikrofonverstärkung“? Bereich (z. B. 0 bis +30 dB)?
+3. somika starten. Zeigt die Zeile **Verstärkung** denselben Wert wie Windows? Ohne Verstärkung in Windows: Regler gesperrt, „–“.
+4. Regler in somika um eine Stufe bewegen (Maus oder Alt+V und Pfeiltasten). Fenster „Pegel“ in Windows schließen und neu öffnen: gleicher Wert? Pegel in somika wird lauter?
+5. Umgekehrt in Windows ändern und „Übernehmen“: Folgt somika (spätestens nach 5 s)?
+6. Verstärkung wieder auf den alten Wert stellen.
 
 ### So testest Du den Bereich Eingabe (ab somika 0.1.2)
 
