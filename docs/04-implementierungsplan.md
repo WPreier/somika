@@ -309,8 +309,8 @@ Begonnen am 20.12.2026 (Auftrag „M3 starten“). Aufteilung:
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
 | M3-1 | Bereich **Kamera**: Auswahl, Hot-Plug, Live-Vorschau, Statuszeile, Freigabe beim Minimieren, verständliche Fehler, „In Windows öffnen“ | 0.2.1, 0.2.2 | **fertig**, auf WOLFI-W1126 bestanden (W-38, W-38a) |
-| M3-2 | Regler Helligkeit, Kontrast, Weißabgleich (ProcAmp) und Belichtung, Fokus (CameraControl) mit „Auto“; Standardwert per Doppelklick | 0.2.3 | gebaut, Test W-39 offen |
-| M3-3 | „Weitere Regler“ (aufklappbar), Netzfrequenz als Auswahl 50/60 Hz, Gegenlicht als Schalter, Belichtung als Zeit | 0.2.x | offen |
+| M3-2 | Regler Helligkeit, Kontrast, Weißabgleich (ProcAmp) und Belichtung, Fokus (CameraControl) mit „Auto“; Standardwert per Doppelklick | 0.2.3 | **fertig**, auf WOLFI-W1126 bestanden (W-39) |
+| M3-3 | „Weitere Regler“ (aufklappbar), Netzfrequenz als Auswahl 50/60 Hz, Gegenlicht als Schalter, Belichtung als Zeit (schon 0.2.3) | 0.2.4 | gebaut, Test W-40 offen |
 | M3-4 | Drehung (`MF_MT_VIDEO_ROTATION`), dann Tests, Sicherheitsaudit M3 und **0.3.0** | 0.3.0 | offen |
 
 **Stand 0.2.1 (20.12.2026):** **M3-1.** Die rechte Spalte zeigt jetzt den Bereich **KAMERA** (Alt+K springt zur Auswahl): Gerät, darunter die **Live-Vorschau**, eine Statuszeile und die Knöpfe **Vorschau anhalten** (Alt+C) und **In Windows öffnen** (Alt+Ö). Die Vorschau startet von selbst, sobald das Fenster sichtbar ist (wie die Pegelanzeige, F-14; Rückfrage F-15), und endet beim Minimieren (R-04): Dann ist die Kamera für andere Programme frei, die Kamera-LED geht aus. somika wählt das größte Format bis 1280 × 720 mit mindestens 15 Bildern/s, lässt es von Windows in RGB32 umwandeln und malt es mit GDI, Seitenverhältnis wie die Kamera, höchstens 55 % der Fensterhöhe (`src/vorschau.rs`, `src/win/vorschau.rs`, `layout::kamera`, alles außer dem Windows-Teil unter Linux getestet). Die Statuszeile zeigt Format und Bildrate („Vorschau 1280 × 720, 30 Bilder/s“) oder einen verständlichen Fehler: Kamera von einer anderen App belegt, getrennt, vom Windows-Datenschutz gesperrt (dann öffnet „In Windows öffnen“ Datenschutz › Kamera). Neue oder abgezogene Kameras erkennt somika ohne Neustart (`WM_DEVICECHANGE`, nach 500 ms nachlesen). Kein Bild wird gespeichert, nichts verlässt den Rechner. **Nächster Schritt:** Test W-38 auf WOLFI-W1126, dann M3-2 (Regler).
@@ -329,6 +329,22 @@ Begonnen am 20.12.2026 (Auftrag „M3 starten“). Aufteilung:
 6. **Fokus:** „Auto“ aus, Regler ziehen: Wird das Bild unscharf und wieder scharf? „Auto“ wieder an.
 7. „■ Vorschau anhalten“: Sind die Regler gesperrt? Starten: wieder frei, Werte gleich?
 8. Mit der Tastatur: Tab bis zu einem Regler, Pfeiltasten und Bild-auf/ab: Ändert sich der Wert?
+
+Rückmeldung: „Test ok“ oder was anders war.
+
+**W-39 bestanden** am 20.12.2026 mit 0.2.3 („Test ok weiter“).
+
+**Stand 0.2.4 (20.12.2026):** **M3-3, weitere Regler.** Unter den fünf Hauptreglern steht der Knopf **„▸ Weitere Regler (N)“**; er klappt die übrigen Regler auf, die die Kamera meldet, in dieser Reihenfolge: Sättigung, Schärfe, Gamma, Farbton, Verstärkung, Gegenlicht, Netzfrequenz, Farbe ein, Zoom, Schwenken, Neigen, Drehen, Blende (`regler::WEITERE`). Regler mit dem Bereich 0–1 (bei der C920 **Gegenlicht**) sind ein **Schalter** „Ein“ statt eines Schiebereglers (Befund W-10). Die **Netzfrequenz** ist eine **Auswahl** „50 Hz (Europa)“ / „60 Hz (Amerika)“ (UVC: 1 und 2; dazu „Aus“ und „Automatisch“, wenn die Kamera sie meldet); in Europa vermeidet 50 Hz das Flimmern unter Lampen. **Schwenken und Neigen** sind gesperrt, solange der Zoom ganz draußen steht (Befund W-12), und werden frei, sobald man hineinzoomt. Aufgeklappt bleibt die Vorschau mindestens 90 DIP hoch; passen nicht alle Regler hinein, sagt das der Tooltip des Knopfs („Fenster höher ziehen“; Bildlauf folgt mit M5). Zuklappen mit „▾ Weniger Regler“. Getestet: `regler::alle`, `Art`, `auswahl`, `gesperrt` (4 neue Tests), `layout::kamera` mit weiteren Reglern (1 neuer Test); 75 Tests. Bekannt: Mit der Tab-Taste kommt der Knopf „Weitere Regler“ erst nach den aufgeklappten Reglern (Reihenfolge der Tab-Taste wird in M5 geprüft). **Nächster Schritt:** Test W-40, dann M3-4 (Drehung, Zeitlimit), Audit M3 und 0.3.0.
+
+### So testest Du die weiteren Regler (ab somika 0.2.4, Test W-40)
+
+1. Steht unter Fokus der Knopf „▸ Weitere Regler (N)“? Klicken: Erscheinen Sättigung, Schärfe, Verstärkung, Gegenlicht, Netzfrequenz, Zoom, Schwenken, Neigen (bei der C920; was fehlt, meldet die Kamera nicht)? Wird die Vorschau kleiner?
+2. **Gegenlicht:** Ist es ein Kästchen „Ein“? Umschalten: Wird das Bild im Gegenlicht heller?
+3. **Netzfrequenz:** Auswahl mit 50 Hz und 60 Hz? Auf 60 Hz stellen und unter einer Deckenlampe schauen: Flimmern Streifen? Wieder auf **50 Hz** stellen.
+4. **Zoom:** Steht der Zoom ganz links, sind Schwenken und Neigen gesperrt? Zoom etwas nach rechts: Werden sie frei, und verschiebt Schwenken den Bildausschnitt? Zoom wieder ganz nach links (Doppelklick).
+5. Sättigung und Schärfe ziehen und mit Doppelklick zurück: Wirkt es?
+6. Fenster niedriger ziehen: Bleibt die Vorschau sichtbar, verschwinden unten Regler, und sagt der Tooltip von „▾ Weniger Regler“, wie viele fehlen?
+7. „▾ Weniger Regler“: Sind nur noch die fünf Hauptregler da?
 
 Rückmeldung: „Test ok“ oder was anders war.
 

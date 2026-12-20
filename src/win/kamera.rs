@@ -600,9 +600,9 @@ impl Steuer {
         ok.then_some((w, f & VideoProcAmp_Flags_Auto.0 != 0))
     }
 
-    /// Die Hauptregler, die diese Kamera hat (`crate::regler::HAUPT`).
+    /// Alle Regler des Kamera-Bereichs, die diese Kamera hat (`crate::regler::alle`).
     pub fn lesen(&self) -> Vec<crate::regler::Info> {
-        crate::regler::haupt()
+        crate::regler::alle()
             .into_iter()
             .filter_map(|r| {
                 let (b, auto) = self.bereich(r)?;

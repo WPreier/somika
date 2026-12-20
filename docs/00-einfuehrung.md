@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.2.3 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.2.4 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -64,7 +64,8 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | **0.2.0** | **M2 abgeschlossen:** Eingabe, Lautstärkemixer, Monoaudio, Bei Anrufen, Info-Dialog; Sicherheitsaudit | fertig (20.12.2026), ohne Code-Signatur |
 | 0.2.1 | M3-1: Bereich Kamera mit Auswahl, Live-Vorschau, Statuszeile; Vorschau nur bei sichtbarem Fenster | fertig (20.12.2026), W-38: Bild stand auf dem Kopf (W-38a) |
 | 0.2.2 | Kamera-Vorschau richtig herum (Zeilenabstand aus dem Bildpuffer) | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-38a) |
-| 0.2.3 | M3-2: Kamera-Regler Helligkeit, Kontrast, Weißabgleich, Belichtung, Fokus mit „Auto“, Standard per Doppelklick | fertig (20.12.2026), Test W-39 offen |
+| 0.2.3 | M3-2: Kamera-Regler Helligkeit, Kontrast, Weißabgleich, Belichtung, Fokus mit „Auto“, Standard per Doppelklick | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-39) |
+| 0.2.4 | M3-3: Weitere Regler (aufklappbar), Gegenlicht und Farbe als Schalter, Netzfrequenz als Auswahl, Schwenken/Neigen nur mit Zoom | fertig (20.12.2026), Test W-40 offen |
 | 0.3.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

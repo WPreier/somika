@@ -4,6 +4,10 @@
 //! Kamera-Regler im Fenster (M3-2, ab 0.2.3): welche Regler, Umrechnung Schieberegler ↔ Wert,
 //! Anzeige mit Einheit. Ohne Windows-Code, daher auch unter Linux getestet.
 //!
+//! Ab 0.2.4 (M3-3) auch die **weiteren Regler** (aufklappbar), Schalter für Regler mit dem
+//! Bereich 0–1 (Gegenlicht, Farbe ein), die Auswahl für die Netzfrequenz und die Sperre von
+//! Schwenken und Neigen, solange der Zoom ganz draußen steht.
+//!
 //! Die Werte kommen vom Treiber (`GetRange`, `Get`) und werden nie ungeprüft benutzt (R-05):
 //! unsinnige Bereiche fallen weg, Schritte unter 1 gelten als 1, Werte werden in den Bereich
 //! gezwungen.
@@ -20,12 +24,50 @@ pub const HAUPT: [&str; 5] = [
     "fokus",
 ];
 
-/// Die Hauptregler aus `steuerung::KAMERA_REGLER`.
+/// Die Hauptregler aus `steuerung::KAMERA_REGLER` (für die Tests).
+#[cfg(test)]
 pub fn haupt() -> Vec<KameraRegler> {
     HAUPT
         .iter()
         .filter_map(|s| steuerung::regler_finden(s))
         .collect()
+}
+
+/// Die weiteren Regler (unter „Weitere Regler“), in dieser Reihenfolge: erst Bild, dann Optik.
+pub const WEITERE: [&str; 13] = [
+    "saettigung",
+    "schaerfe",
+    "gamma",
+    "farbton",
+    "verstaerkung",
+    "gegenlicht",
+    "netzfrequenz",
+    "farbe",
+    "zoom",
+    "schwenken",
+    "neigen",
+    "drehen",
+    "blende",
+];
+
+/// Alle Regler des Kamera-Bereichs: erst die Hauptregler, dann die weiteren.
+pub fn alle() -> Vec<KameraRegler> {
+    HAUPT
+        .iter()
+        .chain(WEITERE.iter())
+        .filter_map(|s| steuerung::regler_finden(s))
+        .collect()
+}
+
+/// Wie ein Regler bedient wird.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Art {
+    /// Schieberegler mit Wert
+    Regler,
+    /// Kontrollkästchen (Bereich genau 0 bis 1)
+    Schalter,
+    /// Auswahlliste (Netzfrequenz)
+    Auswahl,
 }
 
 /// Höchstens so viele Stellungen hat ein Schieberegler.
@@ -53,6 +95,40 @@ pub enum Befehl {
 }
 
 impl Info {
+    pub fn art(&self) -> Art {
+        if self.regler.schluessel == "netzfrequenz" {
+            Art::Auswahl
+        } else if (self.min, self.max) == (0, 1) {
+            Art::Schalter
+        } else {
+            Art::Regler
+        }
+    }
+
+    /// Gehört zu den Hauptreglern (immer sichtbar)?
+    pub fn ist_haupt(&self) -> bool {
+        HAUPT.contains(&self.regler.schluessel)
+    }
+
+    /// Einträge der Auswahl (Wert, Text) im Bereich des Treibers. Netzfrequenz nach UVC:
+    /// 0 = aus, 1 = 50 Hz, 2 = 60 Hz, 3 = automatisch; höchstens 8 Einträge.
+    pub fn auswahl(&self) -> Vec<(i32, String)> {
+        (self.min..=self.max)
+            .step_by(self.schritt.max(1) as usize)
+            .take(8)
+            .map(|w| {
+                let t = match (self.regler.schluessel, w) {
+                    ("netzfrequenz", 0) => "Aus".to_string(),
+                    ("netzfrequenz", 1) => "50 Hz (Europa)".to_string(),
+                    ("netzfrequenz", 2) => "60 Hz (Amerika)".to_string(),
+                    ("netzfrequenz", 3) => "Automatisch".to_string(),
+                    _ => format!("Wert {w}"),
+                };
+                (w, t)
+            })
+            .collect()
+    }
+
     /// Aus den Angaben des Treibers; None, wenn der Bereich nichts zum Einstellen bietet.
     pub fn neu(
         regler: KameraRegler,
@@ -132,6 +208,21 @@ pub fn belichtung(w: i32) -> String {
     }
 }
 
+/// Ist Regler `i` gerade gesperrt, weil ein anderer es verlangt? Schwenken und Neigen wirken nur,
+/// wenn hineingezoomt ist (W-12): Steht der Zoom auf dem kleinsten Wert, sind sie gesperrt.
+pub fn gesperrt(liste: &[Info], i: usize) -> bool {
+    let Some(x) = liste.get(i) else {
+        return false;
+    };
+    if !matches!(x.regler.schluessel, "schwenken" | "neigen") {
+        return false;
+    }
+    liste
+        .iter()
+        .find(|z| z.regler.schluessel == "zoom")
+        .is_some_and(|z| z.wert <= z.min)
+}
+
 /// Zeigen zwei Listen dieselben Regler (dann nur Werte nachführen, kein neues Layout)?
 pub fn gleiche_regler(a: &[Info], b: &[Info]) -> bool {
     a.len() == b.len()
@@ -204,6 +295,54 @@ mod tests {
             info("kontrast", (0, 255, 1, 128), false).anzeige(128),
             "128"
         );
+    }
+
+    #[test]
+    fn alle_regler() {
+        let a = alle();
+        assert_eq!(a.len(), 18);
+        assert_eq!(a[..5], haupt()[..]);
+        assert_eq!(a[5].name, "Sättigung");
+        // jeder Regler aus steuerung genau einmal
+        for r in steuerung::KAMERA_REGLER {
+            assert_eq!(a.iter().filter(|x| **x == r).count(), 1, "{}", r.name);
+        }
+    }
+
+    #[test]
+    fn arten() {
+        assert_eq!(info("gegenlicht", (0, 1, 1, 0), false).art(), Art::Schalter);
+        assert_eq!(info("farbe", (0, 1, 1, 1), false).art(), Art::Schalter);
+        // Gegenlicht mit größerem Bereich bleibt ein Regler
+        assert_eq!(info("gegenlicht", (0, 2, 1, 0), false).art(), Art::Regler);
+        let n = info("netzfrequenz", (1, 2, 1, 2), false);
+        assert_eq!(n.art(), Art::Auswahl);
+        assert_eq!(
+            n.auswahl(),
+            [
+                (1, "50 Hz (Europa)".to_string()),
+                (2, "60 Hz (Amerika)".to_string())
+            ]
+        );
+        assert_eq!(info("netzfrequenz", (0, 3, 1, 1), false).auswahl().len(), 4);
+        assert!(info("helligkeit", (0, 255, 1, 128), false).ist_haupt());
+        assert!(!n.ist_haupt());
+    }
+
+    #[test]
+    fn schwenken_nur_mit_zoom() {
+        let mut l = vec![
+            info("zoom", (100, 500, 1, 100), false),
+            info("schwenken", (-10, 10, 1, 0), false),
+            info("neigen", (-10, 10, 1, 0), false),
+            info("fokus", (0, 250, 5, 0), true),
+        ];
+        assert!(gesperrt(&l, 1) && gesperrt(&l, 2));
+        assert!(!gesperrt(&l, 0) && !gesperrt(&l, 3) && !gesperrt(&l, 9));
+        l[0].wert = 200;
+        assert!(!gesperrt(&l, 1) && !gesperrt(&l, 2));
+        // ohne Zoom nie gesperrt
+        assert!(!gesperrt(&l[1..], 0));
     }
 
     #[test]

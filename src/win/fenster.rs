@@ -50,7 +50,7 @@ use crate::layout::ReglerMasse;
 use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
-use crate::regler::{self, Befehl, Info};
+use crate::regler::{self, Art, Befehl, Info};
 use crate::steuerung;
 use crate::verstaerkung;
 use crate::vorschau;
@@ -143,6 +143,11 @@ const TAKT_KAMERA: usize = 4;
 const TAKT_KAMERA_MS: u32 = 500;
 /// Kamera-Regler: Kennung des Kästchens „Auto“ der Zeile i ist `BASIS_KAMERA_AUTO + i`
 const BASIS_KAMERA_AUTO: i32 = 410;
+/// Schalter der Zeile i: `BASIS_KAMERA_SCHALTER + i`, Auswahl: `BASIS_KAMERA_AUSWAHL + i` (ab 0.2.4)
+const BASIS_KAMERA_SCHALTER: i32 = 440;
+const BASIS_KAMERA_AUSWAHL: i32 = 470;
+/// Knopf „Weitere Regler“
+const ID_WEITERE: i32 = 404;
 /// Doppelklick auf einen Kamera-Regler (`wparam` = Fenster des Reglers)
 const WM_REGLER_STANDARD: u32 = WM_APP + 9;
 /// `E_ACCESSDENIED`: der Windows-Datenschutz sperrt die Kamera
@@ -1016,6 +1021,30 @@ impl MixerAnzeige {
     }
 }
 
+/// Eine Zeile der Kamera-Regler: je nach Art sind Regler, Wert und Auto sichtbar, oder der
+/// Schalter, oder die Auswahl (ab 0.2.4).
+struct KameraZeile {
+    name: HWND,
+    regler: HWND,
+    zahl: HWND,
+    auto: HWND,
+    schalter: HWND,
+    auswahl: HWND,
+}
+
+impl KameraZeile {
+    fn alle(&self) -> [HWND; 6] {
+        [
+            self.name,
+            self.regler,
+            self.zahl,
+            self.auto,
+            self.schalter,
+            self.auswahl,
+        ]
+    }
+}
+
 /// Kamera-Bereich (ab 0.2.1).
 struct KameraAnzeige {
     titel: HWND,
@@ -1044,8 +1073,12 @@ struct KameraAnzeige {
     seiten: Cell<(u32, u32)>,
     /// Statuszeile zeigt schon Format und Bildrate der laufenden Vorschau
     status_gezeigt: bool,
-    /// Zeilen der Regler (so viele wie `regler::HAUPT`, angelegt beim Start)
-    zeilen: Vec<MixerSteuer>,
+    /// Zeilen der Regler (so viele wie `regler::alle`, angelegt beim Start)
+    zeilen: Vec<KameraZeile>,
+    /// Knopf „Weitere Regler“ / „Weniger Regler“ (ab 0.2.4)
+    weitere_knopf: HWND,
+    /// Weitere Regler aufgeklappt
+    aufgeklappt: bool,
     /// Regler der Kamera mit dem zuletzt gemeldeten Stand (Zeile i = `stand[i]`)
     stand: Vec<Info>,
     /// Kamera, zu der `stand` gehört
@@ -1060,36 +1093,76 @@ impl KameraAnzeige {
             self.geraet,
             self.bild,
             self.status,
+            self.weitere_knopf,
             self.anhalten,
             self.windows,
         ];
         for z in &self.zeilen {
-            v.extend([z.name, z.regler, z.zahl, z.stumm]);
+            v.extend(z.alle());
         }
         v
     }
 
     fn kaestchen(&self) -> Vec<HWND> {
-        self.zeilen.iter().map(|z| z.stumm).collect()
+        self.zeilen
+            .iter()
+            .flat_map(|z| [z.auto, z.schalter])
+            .collect()
     }
 
-    /// Regler neu einrichten (Name, Bereich) für die gemeldete Liste.
+    fn listen(&self) -> Vec<HWND> {
+        let mut v = vec![self.geraet];
+        v.extend(self.zeilen.iter().map(|z| z.auswahl));
+        v
+    }
+
+    /// Hauptregler und weitere Regler der gemeldeten Liste.
+    fn anzahl(&self) -> (usize, usize) {
+        let haupt = self.stand.iter().filter(|i| i.ist_haupt()).count();
+        (haupt, self.stand.len() - haupt)
+    }
+
+    /// Regler neu einrichten (Name, Bereich, Einträge) für die gemeldete Liste.
     fn regler_einrichten(&self, u: &Umgebung) {
         for (z, i) in self.zeilen.iter().zip(&self.stand) {
             text_setzen(z.name, i.regler.name);
-            senden(z.regler, TBM_SETRANGEMIN, 0, 0);
-            senden(z.regler, TBM_SETRANGEMAX, 1, i.stellungen() as isize);
-            senden(z.regler, TBM_SETPAGESIZE, 0, i.seite() as isize);
-            u.tipp_setzen(
-                z.regler,
-                &format!(
-                    "{}: {} bis {}, Standard {} (Doppelklick stellt ihn ein)",
-                    i.regler.name,
-                    i.anzeige(i.min),
-                    i.anzeige(i.max),
-                    i.anzeige(i.standard)
-                ),
-            );
+            match i.art() {
+                Art::Regler => {
+                    senden(z.regler, TBM_SETRANGEMIN, 0, 0);
+                    senden(z.regler, TBM_SETRANGEMAX, 1, i.stellungen() as isize);
+                    senden(z.regler, TBM_SETPAGESIZE, 0, i.seite() as isize);
+                    let extra = if matches!(i.regler.schluessel, "schwenken" | "neigen") {
+                        " Wirkt nur, wenn hineingezoomt ist."
+                    } else {
+                        ""
+                    };
+                    u.tipp_setzen(
+                        z.regler,
+                        &format!(
+                            "{}: {} bis {}, Standard {} (Doppelklick stellt ihn ein).{extra}",
+                            i.regler.name,
+                            i.anzeige(i.min),
+                            i.anzeige(i.max),
+                            i.anzeige(i.standard)
+                        ),
+                    );
+                }
+                Art::Schalter => {}
+                Art::Auswahl => {
+                    senden(z.auswahl, CB_RESETCONTENT, 0, 0);
+                    for (_, t) in i.auswahl() {
+                        let t = hs(&t);
+                        senden(z.auswahl, CB_ADDSTRING, 0, t.as_ptr() as isize);
+                    }
+                    if i.regler.schluessel == "netzfrequenz" {
+                        u.tipp_setzen(
+                            z.auswahl,
+                            "Frequenz des Stromnetzes. In Europa 50 Hz, sonst flimmert das Bild \
+                             unter Lampen.",
+                        );
+                    }
+                }
+            }
         }
     }
 
@@ -1098,21 +1171,31 @@ impl KameraAnzeige {
         let laeuft = self.vorschau.is_some();
         // SICHER: Aufruf ohne Zeiger.
         let gezogen = unsafe { GetCapture() };
-        for (z, i) in self.zeilen.iter().zip(&self.stand) {
-            if z.regler != gezogen {
-                senden(z.regler, TBM_SETPOS, 1, i.stellung(i.wert) as isize);
+        let haken = |an: bool| if an { BST_CHECKED.0 as usize } else { 0 };
+        for (n, (z, i)) in self.zeilen.iter().zip(&self.stand).enumerate() {
+            let frei = laeuft && !regler::gesperrt(&self.stand, n);
+            match i.art() {
+                Art::Regler => {
+                    if z.regler != gezogen {
+                        senden(z.regler, TBM_SETPOS, 1, i.stellung(i.wert) as isize);
+                    }
+                    text_setzen(z.zahl, &i.anzeige(i.wert));
+                    senden(z.auto, BM_SETCHECK, haken(i.auto), 0);
+                    aktiv_setzen(z.regler, frei && !i.auto);
+                    aktiv_setzen(z.auto, frei && i.auto_moeglich);
+                    aktiv_setzen(z.zahl, frei);
+                }
+                Art::Schalter => {
+                    senden(z.schalter, BM_SETCHECK, haken(i.wert != 0), 0);
+                    aktiv_setzen(z.schalter, frei);
+                }
+                Art::Auswahl => {
+                    let pos = i.auswahl().iter().position(|(w, _)| *w == i.wert);
+                    senden(z.auswahl, CB_SETCURSEL, pos.map_or(usize::MAX, |p| p), 0);
+                    aktiv_setzen(z.auswahl, frei);
+                }
             }
-            text_setzen(z.zahl, &i.anzeige(i.wert));
-            senden(
-                z.stumm,
-                BM_SETCHECK,
-                if i.auto { BST_CHECKED.0 as usize } else { 0 },
-                0,
-            );
-            aktiv_setzen(z.regler, laeuft && !i.auto);
-            aktiv_setzen(z.stumm, laeuft && i.auto_moeglich);
-            aktiv_setzen(z.name, laeuft);
-            aktiv_setzen(z.zahl, laeuft);
+            aktiv_setzen(z.name, frei);
         }
     }
 
@@ -1150,16 +1233,44 @@ impl KameraAnzeige {
             text_setzen(self.zeilen[n].zahl, &i.anzeige(i.wert));
             v.befehl(Befehl::Wert(n, i.wert));
         }
+        // Zoom gibt Schwenken und Neigen frei oder sperrt sie
+        self.regler_anzeigen();
         true
     }
 
     /// Kästchen „Auto“ der Zeile n.
     fn auto_umgeschaltet(&mut self, n: usize) {
         let Some(z) = self.zeilen.get(n) else { return };
-        let an = senden(z.stumm, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+        let an = senden(z.auto, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
         if let (Some(i), Some(v)) = (self.stand.get_mut(n), &self.vorschau) {
             i.auto = an;
             v.befehl(Befehl::Auto(n, an));
+        }
+        self.regler_anzeigen();
+    }
+
+    /// Schalter (Gegenlicht, Farbe ein) der Zeile n.
+    fn schalter_umgeschaltet(&mut self, n: usize) {
+        let Some(z) = self.zeilen.get(n) else { return };
+        let an = senden(z.schalter, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+        if let (Some(i), Some(v)) = (self.stand.get_mut(n), &self.vorschau) {
+            i.wert = i32::from(an);
+            v.befehl(Befehl::Wert(n, i.wert));
+        }
+        self.regler_anzeigen();
+    }
+
+    /// Auswahl (Netzfrequenz) der Zeile n.
+    fn auswahl_geaendert(&mut self, n: usize) {
+        let Some(z) = self.zeilen.get(n) else { return };
+        let pos = senden(z.auswahl, CB_GETCURSEL, 0, 0);
+        if let (Some(i), Some(v)) = (self.stand.get_mut(n), &self.vorschau)
+            && let Some((w, _)) = usize::try_from(pos)
+                .ok()
+                .and_then(|p| i.auswahl().get(p).cloned())
+        {
+            i.wert = w;
+            v.befehl(Befehl::Wert(n, w));
         }
         self.regler_anzeigen();
     }
@@ -1184,7 +1295,7 @@ impl KameraAnzeige {
         u.tipp_setzen(self.status, t);
     }
 
-    fn anordnen(&self, f: &KameraFelder, zeile: i32, dpi: u32) {
+    fn anordnen(&self, u: &Umgebung, f: &KameraFelder, zeile: i32, dpi: u32) {
         setzen_dip(self.titel, f.titel, dpi);
         setzen_dip(self.geraet_text, f.geraet_text, dpi);
         // Auswahlliste: Höhe schließt die aufgeklappte Liste ein
@@ -1196,17 +1307,61 @@ impl KameraAnzeige {
         setzen_dip(self.status, f.status, dpi);
         setzen_dip(self.anhalten, f.anhalten, dpi);
         setzen_dip(self.windows, f.windows, dpi);
-        for (i, z) in self.zeilen.iter().enumerate() {
-            let sichtbar = i < f.regler.len();
-            if let Some(r) = f.regler.get(i) {
+        // Knopf „Weitere Regler“
+        let (_, weitere) = self.anzahl();
+        let knopf = f.weitere_knopf.b > 0;
+        if knopf {
+            setzen_dip(self.weitere_knopf, f.weitere_knopf, dpi);
+            let fehlen = weitere - f.weitere_gezeigt;
+            if self.aufgeklappt {
+                text_setzen(self.weitere_knopf, "▾ Weniger Regler");
+                u.tipp_setzen(
+                    self.weitere_knopf,
+                    &if fehlen > 0 {
+                        format!(
+                            "{fehlen} weitere Regler passen nicht hinein: Fenster höher ziehen."
+                        )
+                    } else {
+                        "Nur die wichtigsten Regler zeigen.".to_string()
+                    },
+                );
+            } else {
+                text_setzen(self.weitere_knopf, &format!("▸ Weitere Regler ({weitere})"));
+                u.tipp_setzen(
+                    self.weitere_knopf,
+                    "Sättigung, Schärfe, Gegenlicht, Netzfrequenz, Zoom … (soweit die Kamera sie hat)",
+                );
+            }
+        }
+        zeigen(self.weitere_knopf, knopf);
+        for (n, z) in self.zeilen.iter().enumerate() {
+            let art = self.stand.get(n).map(Info::art);
+            let sichtbar = n < f.regler.len();
+            if let Some(r) = f.regler.get(n) {
                 setzen_dip(z.name, r.name, dpi);
                 setzen_dip(z.regler, r.regler, dpi);
                 setzen_dip(z.zahl, r.zahl, dpi);
-                setzen_dip(z.stumm, r.stumm, dpi);
+                setzen_dip(z.auto, r.stumm, dpi);
+                // Schalter und Auswahl nehmen den Platz von Regler, Wert und Auto ein
+                let breit = Rechteck::neu(
+                    r.regler.x,
+                    r.regler.y,
+                    r.stumm.rechts() - r.regler.x,
+                    r.regler.h,
+                );
+                setzen_dip(z.schalter, breit, dpi);
+                let mut liste = breit;
+                liste.b = liste.b.min(220);
+                liste.h += 4 * zeile;
+                setzen_dip(z.auswahl, liste, dpi);
             }
-            for c in [z.name, z.regler, z.zahl, z.stumm] {
-                zeigen(c, sichtbar);
+            zeigen(z.name, sichtbar);
+            let regler = sichtbar && art == Some(Art::Regler);
+            for c in [z.regler, z.zahl, z.auto] {
+                zeigen(c, regler);
             }
+            zeigen(z.schalter, sichtbar && art == Some(Art::Schalter));
+            zeigen(z.auswahl, sichtbar && art == Some(Art::Auswahl));
         }
     }
 
@@ -1446,7 +1601,11 @@ impl Zustand {
     /// Knöpfe außerhalb der Audio-Bereiche (Fußzeile, Kamera)
     fn knoepfe(&self) -> Vec<HWND> {
         let mut v = self.fuss.to_vec();
-        v.extend([self.kamera.anhalten, self.kamera.windows]);
+        v.extend([
+            self.kamera.anhalten,
+            self.kamera.windows,
+            self.kamera.weitere_knopf,
+        ]);
         v
     }
 
@@ -1480,6 +1639,11 @@ impl Zustand {
             "Weißabgleich",
             "Belichtung",
             "Fokus",
+            "Sättigung",
+            "Verstärkung",
+            "Netzfrequenz",
+            "Schwenken",
+            "Farbe ein",
             "7500 K",
             "1/2048 s",
             "Auto",
@@ -1505,9 +1669,11 @@ impl Zustand {
         };
         self.regler_masse = ReglerMasse {
             anzahl: 0,
-            beschriftung: rg[..5].iter().map(|s| d(s.cx)).max().unwrap_or(60) + 8,
-            zahl: d(rg[5].cx.max(rg[6].cx)) + 6,
-            auto: d(rg[7].cx) + 26,
+            weitere: 0,
+            knopf: false,
+            beschriftung: rg[..10].iter().map(|s| d(s.cx)).max().unwrap_or(60) + 8,
+            zahl: d(rg[10].cx.max(rg[11].cx)) + 6,
+            auto: d(rg[12].cx) + 26,
         };
     }
 
@@ -1551,12 +1717,15 @@ impl Zustand {
                 )
             };
         };
+        let (haupt, weitere) = self.kamera.anzahl();
         let rm = ReglerMasse {
-            anzahl: self.kamera.stand.len(),
+            anzahl: haupt,
+            weitere: if self.kamera.aufgeklappt { weitere } else { 0 },
+            knopf: weitere > 0,
             ..self.regler_masse
         };
         let fk = layout::kamera(ber.kamera, m, self.kamera.seiten.get(), h, &rm);
-        self.kamera.anordnen(&fk, m.zeile, dpi);
+        self.kamera.anordnen(&self.u(), &fk, m.zeile, dpi);
         let fuss = layout::fuss(ber.hinweis, m.knopf);
         setzen(self.hinweis, fuss.hinweis);
         setzen(self.fuss[0], fuss.zuruecksetzen);
@@ -1852,11 +2021,26 @@ impl Zustand {
                 self.kamera.windows_oeffnen(self.hwnd);
                 return;
             }
-            _ if (BASIS_KAMERA_AUTO..BASIS_KAMERA_AUTO + regler::HAUPT.len() as i32)
-                .contains(&id) =>
-            {
+            ID_WEITERE => {
+                self.kamera.aufgeklappt = !self.kamera.aufgeklappt;
+                self.layout();
+                return;
+            }
+            _ if (BASIS_KAMERA_AUTO..BASIS_KAMERA_SCHALTER).contains(&id) => {
                 self.kamera
                     .auto_umgeschaltet((id - BASIS_KAMERA_AUTO) as usize);
+                return;
+            }
+            _ if (BASIS_KAMERA_SCHALTER..BASIS_KAMERA_AUSWAHL).contains(&id) => {
+                self.kamera
+                    .schalter_umgeschaltet((id - BASIS_KAMERA_SCHALTER) as usize);
+                return;
+            }
+            _ if (BASIS_KAMERA_AUSWAHL..BASIS_KAMERA_AUSWAHL + 30).contains(&id) => {
+                if code == CBN_SELCHANGE {
+                    self.kamera
+                        .auswahl_geaendert((id - BASIS_KAMERA_AUSWAHL) as usize);
+                }
                 return;
             }
             _ => {}
@@ -2097,25 +2281,29 @@ fn pegel_malen(d: &DRAWITEMSTRUCT, spitze: f32, modus: Modus, an: bool) {
 }
 
 /// Zeilen der Kamera-Regler anlegen (verborgen, bis die Kamera sie meldet).
-fn kamera_zeilen(hwnd: HWND) -> windows::core::Result<Vec<MixerSteuer>> {
+fn kamera_zeilen(hwnd: HWND) -> windows::core::Result<Vec<KameraZeile>> {
     let statik = w!("STATIC");
-    (0..regler::HAUPT.len() as i32)
+    let knopf = w!("BUTTON");
+    let kaestchen = WS_TABSTOP.0 | BS_AUTOCHECKBOX as u32;
+    (0..regler::alle().len() as i32)
         .map(|i| {
-            let z = MixerSteuer {
+            let z = KameraZeile {
                 name: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0)?,
                 regler: kind(hwnd, TRACKBAR_CLASSW, "", WS_TABSTOP.0 | TBS_NOTICKS, 0)?,
                 zahl: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_RIGHT, 0)?,
-                stumm: kind(
+                auto: kind(hwnd, knopf, "Auto", kaestchen, BASIS_KAMERA_AUTO + i)?,
+                schalter: kind(hwnd, knopf, "Ein", kaestchen, BASIS_KAMERA_SCHALTER + i)?,
+                auswahl: kind(
                     hwnd,
-                    w!("BUTTON"),
-                    "Auto",
-                    WS_TABSTOP.0 | BS_AUTOCHECKBOX as u32,
-                    BASIS_KAMERA_AUTO + i,
+                    w!("COMBOBOX"),
+                    "",
+                    WS_TABSTOP.0 | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
+                    BASIS_KAMERA_AUSWAHL + i,
                 )?,
             };
             // SICHER: eigenes Steuerelement; die Funktion bleibt für das ganze Programm gültig.
             let _ = unsafe { SetWindowSubclass(z.regler, Some(regler_unterklasse), 1, 0) };
-            for c in [z.name, z.regler, z.zahl, z.stumm] {
+            for c in z.alle() {
                 zeigen(c, false);
             }
             Ok(z)
@@ -2457,7 +2645,7 @@ unsafe extern "system" fn fensterfunktion(
                     [&z.aus.f, &z.ein.f],
                     &k,
                     &kn,
-                    &[z.kamera.geraet],
+                    &z.kamera.listen(),
                     z.tipp,
                 );
                 z.ein.pegel_malen();
@@ -3071,6 +3259,15 @@ pub fn starten(version: &str) -> Result<(), String> {
         bild: kind(hwnd, statik, "", SS_OWNERDRAW, 0).map_err(e)?,
         status: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_NOTIFY, 0).map_err(e)?,
         zeilen: kamera_zeilen(hwnd).map_err(e)?,
+        weitere_knopf: kind(
+            hwnd,
+            w!("BUTTON"),
+            "▸ Weitere Regler",
+            WS_TABSTOP.0 | BS_PUSHBUTTON as u32,
+            ID_WEITERE,
+        )
+        .map_err(e)?,
+        aufgeklappt: false,
         stand: Vec::new(),
         stand_link: None,
         anhalten: kind(
@@ -3132,7 +3329,8 @@ pub fn starten(version: &str) -> Result<(), String> {
         kamera.anhalten,
         kamera.windows,
     ]);
-    tipp_ziele.extend(kamera.zeilen.iter().map(|z| z.regler));
+    tipp_ziele.extend(kamera.zeilen.iter().flat_map(|z| [z.regler, z.auswahl]));
+    tipp_ziele.push(kamera.weitere_knopf);
     let tipp = tooltip(hwnd, &tipp_ziele);
     let mut z = Zustand {
         hwnd,
@@ -3181,7 +3379,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         [&z.aus.f, &z.ein.f],
         &k,
         &kn,
-        &[z.kamera.geraet],
+        &z.kamera.listen(),
         z.tipp,
     );
     z.u().hinweis("Änderungen wirken sofort in Windows.");

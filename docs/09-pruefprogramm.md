@@ -71,7 +71,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/info.rs` | Texte und erlaubte Links des Dialogs „Über somika“; unter Linux getestet (ab 0.1.11) |
 | `src/vorschau.rs` | Kamera-Vorschau: Format wählen, einpassen, Höhe, Zeilen kopieren, Fehlertexte, Statuszeile; unter Linux getestet (ab 0.2.1) |
 | `src/win/vorschau.rs` | Kamera-Vorschau: eigener Thread mit Source Reader von Media Foundation (RGB32), neuestes Bild für das Fenster (ab 0.2.1) |
-| `src/regler.rs` | Kamera-Regler im Fenster: welche, Prüfung der Treiberwerte, Schieberegler ↔ Wert, Anzeige mit Einheit; unter Linux getestet (ab 0.2.3) |
+| `src/regler.rs` | Kamera-Regler im Fenster: welche (Haupt- und weitere Regler), Art (Regler, Schalter, Auswahl), Prüfung der Treiberwerte, Schieberegler ↔ Wert, Anzeige mit Einheit, Sperre Schwenken/Neigen; unter Linux getestet (ab 0.2.3, erweitert 0.2.4) |
 | `src/mixer.rs` | Lautstärkemixer: Sitzungen zu Apps zusammenfassen, benennen, ordnen; unter Linux getestet (ab 0.1.9) |
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |

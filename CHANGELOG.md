@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.4] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (W-39 mit 0.2.3 bestanden). Was: Programm, Doku, CRA.
+
+* **Weitere Regler** (M3-3): Knopf „▸ Weitere Regler (N)“ klappt Sättigung, Schärfe, Gamma, Farbton, Verstärkung, Gegenlicht, Netzfrequenz, Farbe ein, Zoom, Schwenken, Neigen, Drehen und Blende auf, soweit die Kamera sie hat. Die Vorschau bleibt dabei mindestens 90 DIP hoch.
+* **Gegenlicht** und **Farbe ein** (Bereich 0–1) als Schalter, **Netzfrequenz** als Auswahl 50 Hz / 60 Hz (UVC), **Schwenken/Neigen** gesperrt, solange der Zoom ganz draußen steht.
+* Tests: `regler::alle`, `Art`, `auswahl`, `gesperrt`, `layout::kamera` mit weiteren Reglern; 75 Tests.
+* Test W-39 (Kamera-Regler) auf WOLFI-W1126 bestanden. Weitere Regler noch nicht auf echter Hardware geprüft (W-40).
+
 ## [0.2.3] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (W-38a mit 0.2.2 bestanden). Was: Programm, Doku, CRA.
@@ -331,6 +340,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.4]: https://github.com/WPreier/somika/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/WPreier/somika/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/WPreier/somika/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/WPreier/somika/compare/v0.2.0...v0.2.1

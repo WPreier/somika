@@ -387,7 +387,12 @@ pub fn mixer(s: Rechteck, m: &Masse, anzahl: usize) -> MixerFelder {
 /// „Vorschau anhalten“ und „In Windows öffnen“.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct KameraFelder {
+    /// Hauptregler, dann die gezeigten weiteren Regler
     pub regler: Vec<MixerZeile>,
+    /// Knopf „Weitere Regler“ (Breite 0: kein Knopf)
+    pub weitere_knopf: Rechteck,
+    /// So viele weitere Regler passen hinein (höchstens `ReglerMasse::weitere`)
+    pub weitere_gezeigt: usize,
     pub titel: Rechteck,
     pub geraet_text: Rechteck,
     pub geraet: Rechteck,
@@ -400,11 +405,19 @@ pub struct KameraFelder {
 /// Kamera-Bereich: die Vorschau ist so breit wie der Bereich, ihre Höhe folgt dem Seitenverhältnis
 /// des Bildes (`seiten`, vorher 16:9), höchstens 55 % der Fensterhöhe `fenster` und höchstens der
 /// Platz, der unter Titel und Gerät bleibt, wenn Status und Knöpfe darunter passen.
+/// So hoch bleibt die Vorschau mindestens, wenn die weiteren Regler aufgeklappt sind (DIP).
+pub const MIN_BILD: i32 = 90;
+
 /// Maße der Regler-Zeilen im Kamera-Bereich: Anzahl, breiteste Beschriftung, breitester Wert
 /// („7500 K“, „1/2048 s“), Breite des Kästchens „Auto“.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ReglerMasse {
+    /// Hauptregler (immer sichtbar)
     pub anzahl: usize,
+    /// Weitere Regler, die gezeigt werden sollen (aufgeklappt; ab 0.2.4)
+    pub weitere: usize,
+    /// Zeile mit dem Knopf „Weitere Regler“ (die Kamera hat weitere)
+    pub knopf: bool,
     pub beschriftung: i32,
     pub zahl: i32,
     pub auto: i32,
@@ -422,14 +435,23 @@ pub fn kamera(
     let besch = m.beschriftung.max(rm.beschriftung).min(s.b * 2 / 5);
     let feld_x = s.x + besch;
     let bild_y = s.y + 2 * schritt;
-    let n = rm.anzahl as i32;
-    let platz = (s.h - (4 + n) * schritt).max(0);
+    // Aufgeklappt: weitere Regler nur, solange die Vorschau mindestens `MIN_BILD` hoch bleibt
+    let k = i32::from(rm.knopf);
+    let mut w = rm.weitere as i32;
+    while w > 0 && s.h - (4 + rm.anzahl as i32 + k + w) * schritt < MIN_BILD {
+        w -= 1;
+    }
+    let n = rm.anzahl as i32 + w;
+    let platz = (s.h - (4 + n + k) * schritt).max(0);
     let bild_h = crate::vorschau::hoehe(s.b, seiten, fenster, platz);
     let bild = Rechteck::neu(s.x, bild_y, s.b, bild_h);
     let status_y = bild.unten() + ZEILENABSTAND;
+    let haupt = rm.anzahl as i32;
     let regler = (0..n)
         .map(|i| {
-            let yy = status_y + (i + 1) * schritt;
+            // nach den Hauptreglern kommt die Zeile mit dem Knopf
+            let zeile = if i < haupt { i } else { i + k };
+            let yy = status_y + (zeile + 1) * schritt;
             let auto = Rechteck::neu(s.rechts() - rm.auto, yy, rm.auto, z);
             let zahl = Rechteck::neu(auto.x - 4 - rm.zahl, yy, rm.zahl, z);
             MixerZeile {
@@ -440,13 +462,25 @@ pub fn kamera(
             }
         })
         .collect();
-    let knopf_y = status_y + (n + 1) * schritt;
+    let weitere_knopf = if rm.knopf {
+        Rechteck::neu(
+            s.x,
+            status_y + (haupt + 1) * schritt,
+            m.knopf.max(160).min(s.b),
+            z,
+        )
+    } else {
+        Rechteck::default()
+    };
+    let knopf_y = status_y + (n + k + 1) * schritt;
     let an_b = m.knopf.min((s.b - 8) / 2).max(0);
     let anhalten = Rechteck::neu(s.x, knopf_y, an_b, z);
     let win_x = anhalten.rechts() + 8;
     let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
     KameraFelder {
         regler,
+        weitere_knopf,
+        weitere_gezeigt: w as usize,
         titel: Rechteck::neu(s.x, s.y, s.b, z),
         geraet_text: Rechteck::neu(s.x, s.y + schritt, besch, z),
         geraet: Rechteck::neu(feld_x, s.y + schritt, (s.rechts() - feld_x).max(0), z),
@@ -737,6 +771,8 @@ mod tests {
     fn kamera_regler_zeilen() {
         let rm = ReglerMasse {
             anzahl: 5,
+            weitere: 0,
+            knopf: false,
             beschriftung: 96,
             zahl: 64,
             auto: 56,
@@ -764,6 +800,40 @@ mod tests {
         let mit = kamera(s, &M, (16, 9), 2000, &rm);
         assert_eq!(ohne.bild.h - mit.bild.h, 5 * (28 + ZEILENABSTAND));
         assert_eq!(mit.windows.unten(), s.unten());
+    }
+
+    #[test]
+    fn kamera_weitere_regler() {
+        let rm = ReglerMasse {
+            anzahl: 5,
+            weitere: 13,
+            knopf: true,
+            beschriftung: 96,
+            zahl: 64,
+            auto: 56,
+        };
+        let schritt = 28 + ZEILENABSTAND;
+        // genug Platz: alle 13, Knopf zwischen Haupt- und weiteren Reglern
+        let s = Rechteck::neu(0, 0, 400, 1400);
+        let f = kamera(s, &M, (16, 9), 2000, &rm);
+        assert_eq!((f.regler.len(), f.weitere_gezeigt), (18, 13));
+        assert!(f.regler[4].name.unten() < f.weitere_knopf.y);
+        assert!(f.weitere_knopf.unten() < f.regler[5].name.y);
+        assert!(f.regler[17].name.unten() < f.anhalten.y);
+        assert!(f.windows.unten() <= s.unten());
+        // wenig Platz: Vorschau bleibt mindestens MIN_BILD hoch, weniger weitere Regler
+        let s = Rechteck::neu(0, 0, 400, 680);
+        let f = kamera(s, &M, (16, 9), 720, &rm);
+        assert!(f.weitere_gezeigt < 13 && f.bild.h >= MIN_BILD, "{f:?}");
+        assert_eq!(f.regler.len(), 5 + f.weitere_gezeigt);
+        assert!(f.windows.unten() <= s.unten());
+        // eine Zeile mehr hätte die Vorschau unter MIN_BILD gedrückt
+        let n = 4 + 5 + 1 + f.weitere_gezeigt as i32 + 1;
+        assert!(s.h - n * schritt < MIN_BILD);
+        // zugeklappt: nur der Knopf
+        let f = kamera(s, &M, (16, 9), 720, &ReglerMasse { weitere: 0, ..rm });
+        assert_eq!((f.regler.len(), f.weitere_gezeigt), (5, 0));
+        assert!(f.weitere_knopf.b > 0 && f.weitere_knopf.unten() < f.anhalten.y);
     }
 
     #[test]
