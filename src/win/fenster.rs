@@ -18,6 +18,8 @@
 //!   Rückfrage, wenn das kein Kopfhörer ist; endet beim Minimieren und bei Gerätewechsel.
 //! * 0.1.9: **Lautstärkemixer** je App für das gewählte Ausgabegerät (`super::audio::Mixer`,
 //!   `crate::mixer`), unter der Ausgabe (drei Spalten) bzw. unter der Eingabe (zwei Spalten).
+//! * 0.1.10: **Monoaudio** (Ausgabe) und **Bei Anrufen** (Ducking, Eingabe) über die Registry
+//!   des Benutzers (`super::system::audio_zahl_setzen`, `crate::steuerung`).
 
 use super::anhoeren::{self, Anhoeren, WM_ANHOEREN_ENDE};
 use super::audio::{self, Endpunkt, Mixer, Pegel};
@@ -33,6 +35,7 @@ use crate::farben::{self, Modus};
 use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
+use crate::steuerung;
 use crate::verstaerkung;
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicIsize, Ordering};
@@ -91,6 +94,9 @@ const V_ALS_STANDARD: i32 = 2;
 const V_STUMM: i32 = 3;
 const V_WINDOWS: i32 = 4;
 const V_TESTTON: i32 = 5;
+const V_MONO: i32 = 6;
+const V_MONO_WINDOWS: i32 = 7;
+const V_DUCKING: i32 = 8;
 const TAKT: usize = 1;
 /// Takt der Pegelanzeige (läuft nur, solange gemessen wird)
 const TAKT_PEGEL: usize = 2;
@@ -117,7 +123,7 @@ const SS_RIGHT: u32 = 0x0002;
 /// Höhe der Pegelanzeige in DIP (docs/03: 10)
 const PEGEL_HOEHE: i32 = 10;
 
-const BESCHRIFTUNGEN: [&str; 7] = [
+const BESCHRIFTUNGEN: [&str; 8] = [
     "Gerät",
     "Rolle",
     "Lautstärke",
@@ -125,6 +131,7 @@ const BESCHRIFTUNGEN: [&str; 7] = [
     "Pegel",
     "Verstärkung",
     "Format",
+    "Bei Anrufen",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +171,10 @@ struct Felder {
     format: HWND,
     /// Nur Eingabe: Beschriftung, Regler und Zahl der Verstärkung
     boost: Option<[HWND; 3]>,
+    /// Nur Ausgabe: Kästchen Monoaudio und Knopf „In Windows umschalten“
+    mono: Option<[HWND; 2]>,
+    /// Nur Eingabe: Beschriftung und Auswahl „Bei Anrufen“
+    ducking: Option<[HWND; 2]>,
     testton: Option<HWND>,
     windows: HWND,
 }
@@ -189,12 +200,15 @@ impl Felder {
         ];
         v.extend(self.testton);
         v.extend(self.boost.into_iter().flatten());
+        v.extend(self.mono.into_iter().flatten());
+        v.extend(self.ducking.into_iter().flatten());
         v
     }
 
     fn knoepfe(&self) -> Vec<HWND> {
         let mut v = vec![self.als_standard, self.windows];
         v.extend(self.testton);
+        v.extend(self.mono.map(|[_, k]| k));
         v
     }
 }
@@ -533,7 +547,32 @@ impl Bereich {
     }
 
     /// Lautstärke, Stumm und Balance vom Gerät lesen und anzeigen (wenn sich etwas geändert hat).
+    /// Monoaudio bzw. „Bei Anrufen“ aus der Registry anzeigen (nur bei Änderung setzen).
+    fn registry_anzeigen(&self) {
+        if let Some([k, _]) = self.f.mono {
+            let an = super::system::audio_zahl(steuerung::MONO)
+                .ok()
+                .flatten()
+                .unwrap_or(0)
+                != 0;
+            let jetzt = senden(k, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+            if an != jetzt {
+                let c = if an { BST_CHECKED.0 as usize } else { 0 };
+                senden(k, BM_SETCHECK, c, 0);
+            }
+        }
+        if let Some([_, liste]) = self.f.ducking
+            && let Ok(w) = super::system::audio_zahl(steuerung::DUCKING)
+        {
+            let (i, _) = steuerung::ducking_index(w);
+            if senden(liste, CB_GETCURSEL, 0, 0) != i as isize {
+                senden(liste, CB_SETCURSEL, i, 0);
+            }
+        }
+    }
+
     fn anzeigen(&mut self) {
+        self.registry_anzeigen();
         self.boost_anzeigen();
         let neu = self.aktuell.as_ref().and_then(|(_, e)| e.lesen().ok());
         if neu == self.pegel {
@@ -661,18 +700,39 @@ impl Bereich {
                 }
                 self.anzeigen();
             }
-            (V_WINDOWS, _) => {
-                // SICHER: feste, nullterminierte Zeichenketten; öffnet die Windows-Einstellungen.
-                unsafe {
-                    ShellExecuteW(
-                        Some(u.hwnd),
-                        w!("open"),
-                        w!("ms-settings:sound"),
-                        PCWSTR::null(),
-                        PCWSTR::null(),
-                        SW_SHOWNORMAL,
-                    )
+            (V_WINDOWS, _) => einstellungen_oeffnen(u.hwnd, w!("ms-settings:sound")),
+            (V_MONO_WINDOWS, _) => {
+                einstellungen_oeffnen(u.hwnd, w!("ms-settings:easeofaccess-audio"));
+            }
+            (V_MONO, _) => {
+                let Some([k, _]) = self.f.mono else {
+                    return false;
                 };
+                let an = senden(k, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+                match super::system::audio_zahl_setzen(steuerung::MONO, Some(u32::from(an))) {
+                    Ok(()) => u.hinweis(&format!(
+                        "Monoaudio {} gespeichert. Wirkt nach Ab- und Anmelden; sofort: „In Windows umschalten“.",
+                        if an { "ein" } else { "aus" }
+                    )),
+                    Err(x) => u.hinweis(&format!("Monoaudio: {x}")),
+                }
+                self.registry_anzeigen();
+            }
+            (V_DUCKING, CBN_SELCHANGE) => {
+                let Some([_, liste]) = self.f.ducking else {
+                    return false;
+                };
+                let i = senden(liste, CB_GETCURSEL, 0, 0);
+                if (0..steuerung::DUCKING_STUFEN.len() as isize).contains(&i) {
+                    match super::system::audio_zahl_setzen(steuerung::DUCKING, Some(i as u32)) {
+                        Ok(()) => u.hinweis(&format!(
+                            "Bei Anrufen: {} (wirkt sofort).",
+                            steuerung::DUCKING_STUFEN[i as usize]
+                        )),
+                        Err(x) => u.hinweis(&format!("Bei Anrufen: {x}")),
+                    }
+                }
+                self.registry_anzeigen();
             }
             _ => {}
         }
@@ -771,6 +831,27 @@ impl Bereich {
         }
         if let Some(t) = s.testton {
             setzen(t, f.testton, 0);
+        }
+        if let Some([k, w]) = s.mono {
+            setzen(k, f.mono, 0);
+            setzen(w, f.mono_windows, 0);
+        }
+        if let Some([t, liste]) = s.ducking {
+            setzen(t, f.ducking_text, 0);
+            setzen(liste, f.ducking, 4 * zeile);
+            let breit = messen(hwnd, schrift, &steuerung::DUCKING_STUFEN)
+                .iter()
+                .map(|s| s.cx)
+                .max()
+                .unwrap_or(0)
+                + layout::px(24, dpi);
+            let feld = layout::px(f.ducking.b, dpi);
+            senden(
+                liste,
+                CB_SETDROPPEDWIDTH,
+                breit.clamp(feld, 2 * feld) as usize,
+                0,
+            );
         }
         setzen(s.windows, f.windows, 0);
         // Aufgeklappte Liste so breit wie der längste Name, höchstens doppelte Feldbreite
@@ -942,6 +1023,8 @@ impl Zustand {
             "In Windows öffnen",
             "Ag",
             "■ Anhören beenden",
+            "In Windows umschalten",
+            "Monoaudio",
         ]);
         let g = messen(self.hwnd, self.schrift, &texte);
         let d = |px: i32| layout::dip(px, dpi);
@@ -952,7 +1035,13 @@ impl Zustand {
             beschriftung: beschriftung.max(64),
             zahl: (d(g[n].cx) + 6).clamp(28, 64),
             stumm: d(g[n + 1].cx) + 26,
-            knopf: d(g[n + 2].cx.max(g[n + 3].cx).max(g[n + 5].cx)) + 24,
+            knopf: d(g[n + 2]
+                .cx
+                .max(g[n + 3].cx)
+                .max(g[n + 5].cx)
+                .max(g[n + 6].cx))
+                + 24,
+            kaestchen: d(g[n + 7].cx) + 26,
         };
     }
 
@@ -1405,9 +1494,15 @@ fn farben_anwenden(
                 thema(k, w!("DarkMode_Explorer"));
             }
             thema(f.geraet, w!("DarkMode_CFD"));
+            if let Some([_, liste]) = f.ducking {
+                thema(liste, w!("DarkMode_CFD"));
+            }
             // Kontrollkästchen: mit Thema malt Windows den Text immer schwarz; ohne Thema gilt
             // die Textfarbe aus WM_CTLCOLORSTATIC.
             kaestchen_thema(f.stumm, dunkel);
+            if let Some([k, _]) = f.mono {
+                kaestchen_thema(k, dunkel);
+            }
         }
         for &k in kaestchen {
             kaestchen_thema(k, dunkel);
@@ -1777,6 +1872,21 @@ fn tipp_anmelden(tipp: HWND, eltern: HWND, ziel: HWND) {
     senden(tipp, TTM_ADDTOOLW, 0, &info as *const _ as isize);
 }
 
+/// Eine Seite der Windows-Einstellungen öffnen (`ms-settings:…`).
+fn einstellungen_oeffnen(hwnd: HWND, ziel: PCWSTR) {
+    // SICHER: feste, nullterminierte Zeichenketten; öffnet die Windows-Einstellungen.
+    unsafe {
+        ShellExecuteW(
+            Some(hwnd),
+            w!("open"),
+            ziel,
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+}
+
 /// Steuerelement zeigen oder verbergen.
 fn zeigen(h: HWND, an: bool) {
     // SICHER: eigenes Steuerelement.
@@ -1830,7 +1940,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     let knopf = w!("BUTTON");
     let b = seite.basis();
     let aus = seite.ausgabe();
-    // Zugriffstasten: Ausgabe A G S L U B W T; Eingabe E R D M V H F
+    // Zugriffstasten: Ausgabe A G S L U B O I W T; Eingabe E R D M V N H F; Mixer X
     let (titel, geraet, standard, laut, stumm, windows) = if aus {
         (
             "&AUSGABE",
@@ -1894,6 +2004,38 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     };
     let format_text = kind(hwnd, statik, "Format", st, 0)?;
     let format = kind(hwnd, statik, "", wert | SS_NOTIFY, 0)?;
+    // Ausgabe: Monoaudio; Eingabe: Bei Anrufen (ab 0.1.10)
+    let (mono, ducking) = if aus {
+        let k = kind(
+            hwnd,
+            knopf,
+            "Mon&oaudio",
+            t | BS_AUTOCHECKBOX as u32,
+            b + V_MONO,
+        )?;
+        let w = kind(
+            hwnd,
+            knopf,
+            "&In Windows umschalten",
+            t | BS_PUSHBUTTON as u32,
+            b + V_MONO_WINDOWS,
+        )?;
+        (Some([k, w]), None)
+    } else {
+        let text = kind(hwnd, statik, "Bei A&nrufen", st, 0)?;
+        let liste = kind(
+            hwnd,
+            w!("COMBOBOX"),
+            "",
+            t | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
+            b + V_DUCKING,
+        )?;
+        for stufe in steuerung::DUCKING_STUFEN {
+            let h = hs(stufe);
+            senden(liste, CB_ADDSTRING, 0, h.as_ptr() as isize);
+        }
+        (None, Some([text, liste]))
+    };
     // links unten: Testton (Ausgabe) bzw. Mikrofon anhören (Eingabe)
     let testton = Some(kind(
         hwnd,
@@ -1938,6 +2080,8 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
         format_text,
         format,
         boost,
+        mono,
+        ducking,
         testton,
         windows,
     })
@@ -2046,6 +2190,8 @@ pub fn starten(version: &str) -> Result<(), String> {
     };
     let mut tipp_ziele = vec![aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format];
     tipp_ziele.extend(ein.f.boost.map(|[_, regler, _]| regler));
+    tipp_ziele.extend(aus.f.mono.into_iter().flatten());
+    tipp_ziele.extend(ein.f.ducking.map(|[_, liste]| liste));
     let tipp = tooltip(hwnd, &tipp_ziele);
     let mut z = Zustand {
         hwnd,
@@ -2057,6 +2203,7 @@ pub fn starten(version: &str) -> Result<(), String> {
             zahl: 28,
             stumm: 64,
             knopf: 120,
+            kaestchen: 96,
         },
         aus,
         ein,
@@ -2083,6 +2230,25 @@ pub fn starten(version: &str) -> Result<(), String> {
     z.schrift_setzen();
     z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &[], z.tipp);
     z.u().hinweis("Änderungen wirken sofort in Windows.");
+    if let Some([k, w]) = z.aus.f.mono {
+        let u = z.u();
+        u.tipp_setzen(
+            k,
+            "Monoaudio (Barrierefreiheit › Audio): links und rechts zusammen. somika speichert die \
+             Einstellung; Windows übernimmt sie erst nach Ab- und Anmelden.",
+        );
+        u.tipp_setzen(
+            w,
+            "Öffnet Barrierefreiheit › Audio; dort wirkt das Umschalten sofort.",
+        );
+    }
+    if let Some([_, liste]) = z.ein.f.ducking {
+        z.u().tipp_setzen(
+            liste,
+            "Was Windows mit anderen Tönen macht, wenn es ein Gespräch erkennt \
+             (Systemsteuerung › Sound › Kommunikation).",
+        );
+    }
     z.liste_laden();
     z.mixer_lesen();
     z.mixer_takt();

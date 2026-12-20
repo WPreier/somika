@@ -215,7 +215,7 @@ pub fn audio_zahl(name: &str) -> Result<Option<u32>, String> {
 }
 
 /// Zahl unter `HKCU\Software\Microsoft\Multimedia\Audio` schreiben (`Some`) oder löschen
-/// (`None`). Nur die beiden Namen aus `steuerung` sind erlaubt (Risikobewertung R-07).
+/// (`None`). Nur die beiden Namen aus `steuerung` sind erlaubt (Risikobewertung R-12).
 pub fn audio_zahl_setzen(name: &str, wert: Option<u32>) -> Result<(), String> {
     if name != crate::steuerung::MONO && name != crate::steuerung::DUCKING {
         return Err(format!("Registry-Wert {name} wird nicht verändert"));

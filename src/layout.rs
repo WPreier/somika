@@ -68,6 +68,8 @@ pub struct Masse {
     pub stumm: i32,
     /// Breite eines Textknopfs („Als Standard“, gemessen + 24)
     pub knopf: i32,
+    /// Breite des Kästchens „Monoaudio“ (Text gemessen + Kästchen, ab 0.1.10)
+    pub kaestchen: i32,
 }
 
 pub fn zeilenhoehe(schrift: i32) -> i32 {
@@ -158,6 +160,12 @@ pub struct AudioFelder {
     pub balance: Rechteck,
     pub format_text: Rechteck,
     pub format: Rechteck,
+    /// Nur Ausgabe (ab 0.1.10): Kästchen Monoaudio und Knopf „In Windows umschalten“
+    pub mono: Rechteck,
+    pub mono_windows: Rechteck,
+    /// Nur Eingabe (ab 0.1.10): „Bei Anrufen“ (Ducking) mit Auswahl
+    pub ducking_text: Rechteck,
+    pub ducking: Rechteck,
     /// Nur Eingabe (ab 0.1.4): Mikrofonverstärkung; bei der Ausgabe leer
     pub boost_text: Rechteck,
     pub boost: Rechteck,
@@ -168,12 +176,13 @@ pub struct AudioFelder {
     pub hoehe: i32,
 }
 
-/// Zeilen der Ausgabe: Titel, Gerät, Rolle, Lautstärke, Balance, Format, Knöpfe „Testton“ und
-/// „In Windows öffnen“.
-pub const AUSGABE_ZEILEN: i32 = 7;
+/// Zeilen der Ausgabe: Titel, Gerät, Rolle, Lautstärke, Balance, Format, Monoaudio (ab 0.1.10),
+/// Knöpfe „Testton“ und „In Windows öffnen“.
+pub const AUSGABE_ZEILEN: i32 = 8;
 
-/// Zeilen der Eingabe: wie Ausgabe, dazu „Verstärkung“ (ab 0.1.4).
-pub const EINGABE_ZEILEN: i32 = 8;
+/// Zeilen der Eingabe: Titel, Gerät, Rolle, Lautstärke, Pegel, Verstärkung (ab 0.1.4), Format,
+/// „Bei Anrufen“ (ab 0.1.10), Knöpfe.
+pub const EINGABE_ZEILEN: i32 = 9;
 
 fn zeilen_hoehe(n: i32, zeile: i32) -> i32 {
     n * zeile + (n - 1) * ZEILENABSTAND
@@ -188,8 +197,8 @@ pub fn audio_hoehe(zeile: i32) -> i32 {
     zeilen_hoehe(EINGABE_ZEILEN, zeile)
 }
 
-/// Felder eines Audio-Bereichs. `ausgabe`: 7 Zeilen; sonst Eingabe mit der Zeile „Verstärkung“
-/// (8 Zeilen). Unten links steht immer ein Knopf (Testton bzw. Mikrofon anhören), rechts
+/// Felder eines Audio-Bereichs. `ausgabe`: 8 Zeilen mit „Monoaudio“; sonst Eingabe mit den Zeilen
+/// „Verstärkung“ und „Bei Anrufen“ (9 Zeilen). Unten links steht immer ein Knopf (Testton bzw. Mikrofon anhören), rechts
 /// daneben „In Windows öffnen“.
 pub fn audio(s: Rechteck, m: &Masse, ausgabe: bool) -> AudioFelder {
     let z = m.zeile;
@@ -206,7 +215,25 @@ pub fn audio(s: Rechteck, m: &Masse, ausgabe: bool) -> AudioFelder {
     let knopf = m.knopf.min(feld_b);
     // Eingabe: Zeile 5 Verstärkung (Regler so breit wie die Lautstärke, Zahl rechts daneben),
     // danach Format und Knöpfe eine Zeile tiefer
-    let (z_format, z_knoepfe) = if ausgabe { (5, 6) } else { (6, 7) };
+    let (z_format, z_extra, z_knoepfe) = if ausgabe { (5, 6, 7) } else { (6, 7, 8) };
+    // Ausgabe: [☐ Monoaudio]  …  [In Windows umschalten]; Eingabe: Bei Anrufen [Auswahl]
+    let (mono, mono_windows, ducking_text, ducking) = if ausgabe {
+        let kb = m.kaestchen.min(s.b / 2).max(0);
+        let wb = m.knopf.min((s.b - kb - 8).max(0));
+        (
+            Rechteck::neu(s.x, y(z_extra), kb, z),
+            Rechteck::neu(s.rechts() - wb, y(z_extra), wb, z),
+            Rechteck::default(),
+            Rechteck::default(),
+        )
+    } else {
+        (
+            Rechteck::default(),
+            Rechteck::default(),
+            beschriftung(z_extra),
+            Rechteck::neu(feld_x, y(z_extra), feld_b, z),
+        )
+    };
     let (boost_text, boost, boost_zahl) = if ausgabe {
         Default::default()
     } else {
@@ -241,6 +268,10 @@ pub fn audio(s: Rechteck, m: &Masse, ausgabe: bool) -> AudioFelder {
         balance: Rechteck::neu(feld_x, y(4), (laut_zahl.rechts() - feld_x).max(0), z),
         format_text: beschriftung(z_format),
         format: Rechteck::neu(feld_x, y(z_format), feld_b, z),
+        mono,
+        mono_windows,
+        ducking_text,
+        ducking,
         boost_text,
         boost,
         boost_zahl,
@@ -348,6 +379,7 @@ mod tests {
         zahl: 28,
         stumm: 64,
         knopf: 110,
+        kaestchen: 96,
     };
 
     fn innerhalb(r: &Rechteck, s: &Rechteck) -> bool {
@@ -436,6 +468,13 @@ mod tests {
             assert_eq!(f.balance.rechts(), f.laut_zahl.rechts());
             assert_eq!(f.windows.unten(), s.y + f.hoehe);
             assert!(f.testton.rechts() < f.windows.x && f.testton.b >= 100);
+            // Monoaudio zwischen Format und Knöpfen, Knopf rechts daneben
+            assert!(f.format.unten() < f.mono.y && f.mono.unten() < f.windows.y);
+            assert_eq!(f.mono.y, f.mono_windows.y);
+            assert!(f.mono.rechts() < f.mono_windows.x && innerhalb(&f.mono_windows, &s));
+            assert_eq!(f.mono_windows.rechts(), s.rechts());
+            assert_eq!(f.ducking.b, 0);
+            assert_eq!(f.hoehe, ausgabe_hoehe(28));
         }
     }
 
@@ -456,6 +495,11 @@ mod tests {
             assert!(f.boost_zahl.x > f.boost.rechts() && innerhalb(&f.boost_zahl, &s));
             assert!(f.boost_zahl.b >= M.zahl + M.stumm);
             assert!(f.boost.unten() < f.format.y && f.format.unten() < f.windows.y);
+            // „Bei Anrufen“ zwischen Format und Knöpfen, Auswahl so breit wie das Gerät
+            assert!(f.format.unten() < f.ducking.y && f.ducking.unten() < f.windows.y);
+            assert_eq!((f.ducking.x, f.ducking.b), (f.geraet.x, f.geraet.b));
+            assert_eq!(f.ducking_text.y, f.ducking.y);
+            assert_eq!(f.mono.b, 0);
             assert_eq!(f.windows.unten(), s.y + f.hoehe);
             assert_eq!(f.hoehe, audio_hoehe(28));
             assert_eq!(a.boost.b, 0);

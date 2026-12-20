@@ -110,6 +110,25 @@ pub fn ducking_text(wert: Option<u32>) -> &'static str {
     }
 }
 
+/// Einträge der Auswahl „Bei Anrufen“ im Fenster (ab 0.1.10). Der Index ist der Registry-Wert
+/// (0 bis 3), wie in der Systemsteuerung „Sound › Kommunikation“.
+pub const DUCKING_STUFEN: [&str; 4] = [
+    "Alle anderen Töne stummschalten",
+    "Andere Töne um 80 % verringern",
+    "Andere Töne um 50 % verringern",
+    "Nichts unternehmen",
+];
+
+/// Index in `DUCKING_STUFEN` zum Registry-Wert; nicht gesetzt oder unbekannt = Vorgabe von
+/// Windows (80 %). Ergebnis: Index und ob der Wert bekannt war.
+pub fn ducking_index(wert: Option<u32>) -> (usize, bool) {
+    match wert {
+        Some(w) if (w as usize) < DUCKING_STUFEN.len() => (w as usize, true),
+        None => (1, true),
+        Some(_) => (1, false),
+    }
+}
+
 /// Ducking-Wert als Kommandozeilen-Wort (zum Zurückstellen).
 pub fn ducking_wort(wert: Option<u32>) -> &'static str {
     match wert {
@@ -151,6 +170,13 @@ mod tests {
         assert_eq!(ducking_wert("stumm"), Some(Some(0)));
         assert_eq!(ducking_wert("standard"), Some(None));
         assert_eq!(ducking_wert("70"), None);
+        assert_eq!(ducking_index(None), (1, true));
+        assert_eq!(ducking_index(Some(3)), (3, true));
+        assert_eq!(ducking_index(Some(9)), (1, false));
+        for (i, t) in DUCKING_STUFEN.iter().enumerate() {
+            // gleiche Bedeutung wie die Texte der Kommandozeile
+            assert!(t.eq_ignore_ascii_case(ducking_text(Some(i as u32))), "{t}");
+        }
         for w in [None, Some(0), Some(1), Some(2), Some(3)] {
             let zurueck = ducking_wert(ducking_wort(w)).unwrap();
             assert_eq!(ducking_text(zurueck), ducking_text(w));

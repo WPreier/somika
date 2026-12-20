@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.10] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-5 jetzt bauen“. Was: Programm, Doku, CRA.
+
+* **Monoaudio** (M2-5, F-12 Variante a): Kästchen in der Ausgabe (Alt+O) und Knopf „In Windows umschalten“ (Alt+I, öffnet Barrierefreiheit › Audio). Nach dem Umschalten steht „Wirkt nach Ab- und Anmelden“ in der Hinweiszeile.
+* **Bei Anrufen** (Ducking): Auswahl in der Eingabe (Alt+N) mit den vier Stufen der Systemsteuerung, wirkt sofort.
+* Beide folgen Änderungen in Windows spätestens nach 5 s. Ausgabe 8 Zeilen, Eingabe 9 Zeilen; neue Tests in `src/layout.rs` und `src/steuerung.rs` (`DUCKING_STUFEN`, `ducking_index`).
+* Neues Risiko R-12 (Registry-Werte anderer Bereiche) in der Risikobewertung; Nutzerinformation ergänzt. Noch nicht auf echter Hardware geprüft (W-36).
+
 ## [0.1.9] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok, alles perfekt, bitte weiter machen.“ Was: Programm, Doku, CRA.
@@ -277,6 +286,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.10]: https://github.com/WPreier/somika/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/WPreier/somika/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/WPreier/somika/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/WPreier/somika/compare/v0.1.6...v0.1.7

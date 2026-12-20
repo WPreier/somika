@@ -202,7 +202,7 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 Eingabegerät, Eingangslautstärke, Pegelanzeige (eigener Capture-Strom, nur solange sichtbar), Mikrofonverstärkung (DeviceTopology), Format, „Mikrofon anhören“ (Loopback in eigenem Strom, mit Rückkopplungswarnung), Lautstärkemixer je App mit Programmsymbol, Ducking-Einstellung, Monoaudio. Monoaudio nach F-12 Variante a: Kontrollkästchen schreibt die Registry, Hinweis „Wirkt nach Ab- und Anmelden“, Verknüpfung „Sofort in Windows umschalten“.
 
-Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofonverstärkung (0.1.4) · **M2-3** „Mikrofon anhören“ (0.1.8) · **M2-4** Lautstärkemixer (0.1.9) · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
+Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofonverstärkung (0.1.4) · **M2-3** „Mikrofon anhören“ (0.1.8) · **M2-4** Lautstärkemixer (0.1.9) · **M2-5** Ducking und Monoaudio (0.1.10) · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
 
 **Stand 0.1.2 (20.12.2026):** **Bereich Eingabe** (M2-1) in der mittleren Spalte, gleich aufgebaut wie Ausgabe: Gerät (nur aktive Mikrofone), Rolle mit „Als Standard“, Lautstärke mit Zahl und Stumm, **Pegel**, Format, „In Windows öffnen“. Der Code der Ausgabe wurde dafür zu einem gemeinsamen Audio-Bereich umgebaut (Ausgabe und Eingabe teilen sich Layout, Benachrichtigungen, Tooltips und Farben).
 
@@ -219,6 +219,18 @@ Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · **M2-2** Mikrofon
 **Stand 0.1.8 (20.12.2026):** **Mikrofon anhören** (M2-3): Knopf „Mikrofon anhören“ (Alt+H) unten links in der Eingabe. somika gibt das gewählte Mikrofon sofort über das in somika gewählte **Ausgabegerät** wieder (eigener Thread, `src/win/anhoeren.rs`); Windows wandelt Abtastrate und Kanäle um. Die Einstellung „Dieses Gerät als Wiedergabequelle verwenden“ in Windows bleibt unberührt. Verzögerung etwa 20 bis 70 ms (höchstens 60 ms Vorrat, darüber wird verworfen). **Rückkopplung:** Ist das Ausgabegerät kein Kopfhörer oder Headset (Bauart von Windows), fragt somika vorher („Trotzdem anhören?“, Vorgabe Nein). Anhören endet beim zweiten Klick, beim Minimieren und wenn sich Mikrofon oder Ausgabegerät ändern (R-04). Nichts wird gespeichert.
 
 **Stand 0.1.9 (20.12.2026):** Test W-34 („Mikrofon anhören“) und W-32 (Bereich Eingabe) auf WOLFI-W1126 bestanden. **Lautstärkemixer** (M2-4): Gruppe „LAUTSTÄRKEMIXER“ mit einer Zeile je App, die das in somika gewählte Ausgabegerät nutzt: Name, Lautstärke (0 bis 100, relativ zur Gerätelautstärke wie in Windows), Zahl, Stumm. Bei drei Spalten steht er unter der Ausgabe, bei zwei Spalten unter der Eingabe; im ganz schmalen Fenster fehlt er noch (Bildlauf in M5). Mehrere Sitzungen eines Programms sind eine Zeile. Namen wie im Prüfprogramm (W-07), aber ohne „.exe“; gleiche Namen bekommen die Prozess-ID. somika liest die Sitzungen jede Sekunde nach (nicht, solange es minimiert ist) und ändert nur, was sich geändert hat (`src/mixer.rs` getestet, `src/win/audio.rs` `Mixer`). Passen nicht alle Apps hinein, steht darunter „+ N weitere Apps (Fenster höher ziehen)“. Programmsymbole und Ausgabegerät je App folgen später.
+
+**Stand 0.1.10 (20.12.2026):** **Monoaudio und „Bei Anrufen“** (M2-5), umgesetzt nach den Schreibversuchen M0-5 (W-22, W-23) und Entscheidung F-12 Variante a. In der Ausgabe unter „Format“ das Kästchen **Monoaudio** (Alt+O) und der Knopf **In Windows umschalten** (Alt+I). somika schreibt den Wert in die Registry des Benutzers; Windows übernimmt ihn erst nach Ab- und Anmelden, das steht nach dem Umschalten in der Hinweiszeile. Sofort wirkt das Umschalten über den Knopf in den Windows-Einstellungen. In der Eingabe unter „Format“ die Auswahl **Bei Anrufen** (Alt+N) mit den vier Stufen der Systemsteuerung (Sound › Kommunikation); sie wirkt sofort. Beide Felder folgen Änderungen in Windows spätestens nach 5 s. Neues Risiko R-12 (nur diese zwei Werte, nur auf Klick). Die Bereiche sind eine Zeile höher; der Mixer rückt nach unten.
+
+### So testest Du Monoaudio und „Bei Anrufen“ (ab somika 0.1.10)
+
+1. somika starten. Zeigt **Monoaudio** denselben Zustand wie Windows (Einstellungen › Barrierefreiheit › Audio)? Zeigt **Bei Anrufen** dasselbe wie `mmsys.cpl` › Reiter Kommunikation (ohne frühere Änderung: „Andere Töne um 80 % verringern“)?
+2. **Bei Anrufen** auf „Nichts unternehmen“ stellen. `mmsys.cpl` › Kommunikation neu öffnen: „Nichts unternehmen“ gewählt? Hinweiszeile „… (wirkt sofort)“?
+3. Umgekehrt in `mmsys.cpl` eine andere Stufe wählen und „OK“: folgt somika spätestens nach 5 s? Danach auf „Andere Töne um 80 % verringern“ zurückstellen.
+4. **Monoaudio** anklicken: Hinweiszeile „Monoaudio ein gespeichert. Wirkt nach Ab- und Anmelden …“? Windows-Einstellungen › Barrierefreiheit › Audio (Seite neu öffnen): steht Monoaudio auf Ein?
+5. **In Windows umschalten** (Alt+I): öffnet sich Barrierefreiheit › Audio? Dort aus- und einschalten: folgt somika innerhalb von 5 s? Wirkt es sofort hörbar (Testton in somika: links/rechts kommt beide Male aus beiden Seiten)?
+6. Monoaudio wieder **aus** (in somika oder Windows).
+7. Tastatur: Alt+O, Alt+I und Alt+N; im Dunkelmodus Text gut lesbar?
 
 ### So testest Du den Lautstärkemixer (ab somika 0.1.9)
 
