@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.3] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Automatisch lassen“ (Antwort auf F-14). Was: Doku, CRA.
+
+* Entscheidung F-14: Die Pegelanzeige misst weiter automatisch, solange das Fenster sichtbar ist; kein Knopf „Pegel messen“. Eingetragen in docs/03, docs/04, docs/06 und Risikobewertung R-04.
+* Programm unverändert gegenüber 0.1.2 (nur die Versionsnummer).
+
 ## [0.1.2] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „dann mach weiter“ (M2). Was: Programm, Doku, CRA.
@@ -221,6 +228,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.3]: https://github.com/WPreier/somika/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/WPreier/somika/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/WPreier/somika/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/WPreier/somika/compare/v0.0.20...v0.1.0
