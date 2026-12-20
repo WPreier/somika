@@ -1191,7 +1191,7 @@ impl KameraAnzeige {
                 }
                 Art::Auswahl => {
                     let pos = i.auswahl().iter().position(|(w, _)| *w == i.wert);
-                    senden(z.auswahl, CB_SETCURSEL, pos.map_or(usize::MAX, |p| p), 0);
+                    senden(z.auswahl, CB_SETCURSEL, pos.unwrap_or(usize::MAX), 0);
                     aktiv_setzen(z.auswahl, frei);
                 }
             }

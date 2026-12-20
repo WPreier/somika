@@ -2,7 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
-## [0.2.4] (20.12.2026)
+## [0.2.5] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (Fortsetzung von 0.2.4). Was: Programm, Doku.
+
+* **0.2.4 nicht veröffentlicht:** Der Bau in der CI (Rust 1.100) scheiterte an der neuen Clippy-Regel `map_or_identity` in `src/win/fenster.rs`; der Release-Workflow brach deshalb vor dem Release ab. Zeile korrigiert, sonst gleich wie 0.2.4.
+* Lokale Prüfung jetzt mit derselben Rust-Version wie die CI (1.100.1).
+
+## [0.2.4] (20.12.2026) – nicht veröffentlicht
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (W-39 mit 0.2.3 bestanden). Was: Programm, Doku, CRA.
 
@@ -340,7 +347,8 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
-[0.2.4]: https://github.com/WPreier/somika/compare/v0.2.3...v0.2.4
+[0.2.5]: https://github.com/WPreier/somika/compare/v0.2.3...v0.2.5
+[0.2.4]: https://github.com/WPreier/somika/commit/2b4c813
 [0.2.3]: https://github.com/WPreier/somika/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/WPreier/somika/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/WPreier/somika/compare/v0.2.0...v0.2.1
