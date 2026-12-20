@@ -1,44 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Wolfgang Preier, Penguin Power Communication (PPC). Mitautor: Claude (Anthropic).
 
-//! Das Programmfenster (M1). Native Win32-Oberfläche mit Common Controls 6, Systemschrift,
+//! Das Programmfenster (M1, M2). Native Win32-Oberfläche mit Common Controls 6, Systemschrift,
 //! DPI je Monitor (`PerMonitorV2`). Layout aus `crate::layout` (reine Funktionen, getestet).
 //!
-//! Stand 0.0.13: Bereich **Ausgabe** (Gerät, Standard, Lautstärke, Stumm, Balance, Format,
-//! „In Windows öffnen“). Eingabe und Kamera sind Platzhalter. Änderungen von außen werden
-//! alle 400 ms nachgelesen. Ab 0.0.15 meldet Windows Änderungen selbst (`super::melder`, M1-4);
-//! der Takt bleibt nur als Rückfall (alle 5 s, oder 400 ms, falls die Anmeldung scheitert).
-//!
-//! Ab 0.0.14 merkt sich das Fenster Lage, Größe, Maximiert und den Monitor in `somika.ini`
-//! (`crate::einstellungen`, `super::monitor`).
+//! * 0.0.13: Bereich **Ausgabe** (Gerät, Standard, Lautstärke, Stumm, Balance, Format,
+//!   „In Windows öffnen“).
+//! * 0.0.14: Lage, Größe, Maximiert und Monitor in `somika.ini` (`crate::einstellungen`).
+//! * 0.0.15: Windows meldet Änderungen selbst (`super::melder`); Nachlesen nur als Rückfall
+//!   (alle 5 s, oder 400 ms, falls die Anmeldung scheitert).
+//! * 0.1.2: Bereich **Eingabe** mit demselben Aufbau (`Bereich`, `Seite`); statt Balance eine
+//!   **Pegelanzeige** (`super::pegelmesser`, `crate::pegel`), die nur misst, solange das Fenster
+//!   nicht minimiert ist. Zugriffstasten Alt+A (Ausgabe) und Alt+E (Eingabe).
 
 use super::audio::{self, Endpunkt, Pegel};
 use super::fehler;
 use super::melder::{self, GeraeteAnmeldung, PegelAnmeldung, WM_GERAETE, WM_PEGEL};
 use super::monitor;
+use super::pegelmesser::Pegelmesser;
 use super::testton::{self, WM_TESTTON_ENDE};
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
-use crate::layout::{self, Masse, Rechteck};
+use crate::layout::{self, AudioFelder, Masse, Rechteck};
+use crate::pegel::{self, Stufe};
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::Foundation::COLORREF;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
-    COLOR_BTNFACE, CreateFontIndirectW, CreateSolidBrush, DeleteObject, FillRect, GetDC,
-    GetSysColorBrush, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ, RDW_ALLCHILDREN,
-    RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow, ReleaseDC, SelectObject, SetBkColor,
-    SetTextColor,
+    COLOR_BTNFACE, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, CreateFontIndirectW, CreateSolidBrush,
+    DeleteObject, FillRect, GetDC, GetSysColorBrush, GetTextExtentPoint32W, HBRUSH, HDC, HFONT,
+    HGDIOBJ, InvalidateRect, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow,
+    ReleaseDC, SelectObject, SetBkColor, SetTextColor,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::{
-    BST_CHECKED, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
-    SetWindowTheme, TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN, TBM_SETTICFREQ,
-    TBS_AUTOTICKS, TBS_BOTH, TBS_NOTICKS, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
-    TTF_SUBCLASS, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_UPDATETIPTEXTW, TTS_ALWAYSTIP,
-    TTS_NOPREFIX, TTTOOLINFOW,
+    BST_CHECKED, DRAWITEMSTRUCT, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX,
+    InitCommonControlsEx, SetWindowTheme, TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX,
+    TBM_SETRANGEMIN, TBM_SETTICFREQ, TBS_AUTOTICKS, TBS_BOTH, TBS_NOTICKS, TOOLTIPS_CLASSW,
+    TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
+    TTM_UPDATETIPTEXTW, TTS_ALWAYSTIP, TTS_NOPREFIX, TTTOOLINFOW,
 };
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
@@ -51,11 +54,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
     GetMessageW, GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IsDialogMessageW, IsIconic,
     IsZoomed, KillTimer, LoadCursorW, MB_ICONERROR, MB_OK, MINMAXINFO, MSG, MessageBoxW,
-    MoveWindow, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassExW,
+    MoveWindow, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED,
     SPI_GETNONCLIENTMETRICS, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER,
     SendMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CTLCOLORBTN,
-    WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND,
+    WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_ERASEBKGND,
     WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
     WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN,
     WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE,
@@ -63,13 +66,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
-// Kennungen der Steuerelemente
-const ID_GERAET: i32 = 101;
-const ID_ALS_STANDARD: i32 = 102;
-const ID_STUMM: i32 = 103;
-const ID_WINDOWS: i32 = 104;
-const ID_TESTTON: i32 = 105;
+// Kennungen der Steuerelemente: Basis je Bereich plus Versatz
+const BASIS_AUSGABE: i32 = 100;
+const BASIS_EINGABE: i32 = 200;
+const V_GERAET: i32 = 1;
+const V_ALS_STANDARD: i32 = 2;
+const V_STUMM: i32 = 3;
+const V_WINDOWS: i32 = 4;
+const V_TESTTON: i32 = 5;
 const TAKT: usize = 1;
+/// Takt der Pegelanzeige (läuft nur, solange gemessen wird)
+const TAKT_PEGEL: usize = 2;
+const TAKT_PEGEL_MS: u32 = 50;
 /// `TBM_GETPOS` (= `WM_USER`; in windows-rs nicht einzeln angelegt)
 const TBM_GETPOS: u32 = 0x0400;
 const TAKT_MS: u32 = 400;
@@ -85,10 +93,36 @@ const SS_ZEILE: u32 = 0x0200 | 0x4000;
 const SS_NOPREFIX: u32 = 0x0080;
 /// `SS_NOTIFY`: Text bekommt Mausnachrichten (für den Tooltip).
 const SS_NOTIFY: u32 = 0x0100;
+/// `SS_OWNERDRAW`: somika malt das Feld selbst (Pegelanzeige, `WM_DRAWITEM`).
+const SS_OWNERDRAW: u32 = 0x000D;
+/// `SS_RIGHT`
+const SS_RIGHT: u32 = 0x0002;
+/// Höhe der Pegelanzeige in DIP (docs/03: 10)
+const PEGEL_HOEHE: i32 = 10;
 
-const BESCHRIFTUNGEN: [&str; 5] = ["Gerät", "Rolle", "Lautstärke", "Balance", "Format"];
+const BESCHRIFTUNGEN: [&str; 6] = ["Gerät", "Rolle", "Lautstärke", "Balance", "Pegel", "Format"];
 
-struct Steuer {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Seite {
+    Ausgabe,
+    Eingabe,
+}
+
+impl Seite {
+    fn basis(self) -> i32 {
+        match self {
+            Seite::Ausgabe => BASIS_AUSGABE,
+            Seite::Eingabe => BASIS_EINGABE,
+        }
+    }
+    fn ausgabe(self) -> bool {
+        self == Seite::Ausgabe
+    }
+}
+
+/// Steuerelemente eines Audio-Bereichs. `zweit` ist bei der Ausgabe der Balance-Regler, bei der
+/// Eingabe die Pegelanzeige.
+struct Felder {
     titel: HWND,
     geraet_text: HWND,
     geraet: HWND,
@@ -99,20 +133,17 @@ struct Steuer {
     laut: HWND,
     laut_zahl: HWND,
     stumm: HWND,
-    balance_text: HWND,
-    balance: HWND,
+    zweit_text: HWND,
+    zweit: HWND,
     format_text: HWND,
     format: HWND,
-    testton: HWND,
+    testton: Option<HWND>,
     windows: HWND,
-    eingabe: HWND,
-    kamera: HWND,
-    hinweis: HWND,
 }
 
-impl Steuer {
-    fn alle(&self) -> [HWND; 19] {
-        [
+impl Felder {
+    fn alle(&self) -> Vec<HWND> {
+        let mut v = vec![
             self.titel,
             self.geraet_text,
             self.geraet,
@@ -123,42 +154,72 @@ impl Steuer {
             self.laut,
             self.laut_zahl,
             self.stumm,
-            self.balance_text,
-            self.balance,
+            self.zweit_text,
+            self.zweit,
             self.format_text,
             self.format,
-            self.testton,
             self.windows,
-            self.eingabe,
-            self.kamera,
-            self.hinweis,
-        ]
+        ];
+        v.extend(self.testton);
+        v
+    }
+
+    fn knoepfe(&self) -> Vec<HWND> {
+        let mut v = vec![self.als_standard, self.windows];
+        v.extend(self.testton);
+        v
     }
 }
 
-struct Zustand {
+/// Was Bereich-Funktionen vom Fenster brauchen (kopierbar, damit `Zustand` nicht doppelt
+/// ausgeliehen wird).
+#[derive(Clone, Copy)]
+struct Umgebung {
     hwnd: HWND,
-    dpi: u32,
-    schrift: HFONT,
-    masse: Masse,
-    s: Steuer,
+    tipp: Option<HWND>,
+    hinweis: HWND,
+    /// Windows meldet Änderungen selbst (dann Lautstärke-Rückruf je Gerät anmelden)
+    melder: bool,
+}
+
+impl Umgebung {
+    fn hinweis(&self, t: &str) {
+        text_setzen(self.hinweis, t);
+    }
+
+    /// Tooltip-Text eines Steuerelements ändern (leer: kein Tooltip).
+    fn tipp_setzen(&self, ziel: HWND, t: &str) {
+        let Some(tipp) = self.tipp else { return };
+        let mut text: Vec<u16> = t.encode_utf16().chain([0]).collect();
+        let info = TTTOOLINFOW {
+            cbSize: core::mem::size_of::<TTTOOLINFOW>() as u32,
+            uFlags: TTF_IDISHWND,
+            hwnd: self.hwnd,
+            uId: ziel.0 as usize,
+            lpszText: PWSTR(text.as_mut_ptr()),
+            ..Default::default()
+        };
+        // Der Tooltip kopiert den Text; `text` muss nur während des Aufrufs leben.
+        senden(tipp, TTM_UPDATETIPTEXTW, 0, &info as *const _ as isize);
+    }
+}
+
+/// Ein Audio-Bereich: Ausgabe oder Eingabe.
+struct Bereich {
+    seite: Seite,
+    f: Felder,
     geraete: Vec<audio::Eintrag>,
     /// Gewähltes Gerät (ID) und sein geöffneter Endpunkt
     aktuell: Option<(String, Endpunkt)>,
     pegel: Option<Pegel>,
-    takt: u32,
-    /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
-    geraete_melder: Option<GeraeteAnmeldung>,
     pegel_melder: Option<PegelAnmeldung>,
-    /// Hell, dunkel oder Hochkontrast
-    modus: Modus,
-    /// Testton spielt gerade (Knopf gesperrt)
-    testton_laeuft: bool,
-    /// Tooltip-Fenster (voller Gerätename, volles Format)
-    tipp: Option<HWND>,
-    /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
-    normal: Cell<RECT>,
-    maximiert: Cell<bool>,
+    /// Nur Eingabe: Aufnahme-Strom für die Pegelanzeige (None: misst nicht)
+    messer: Option<Pegelmesser>,
+    /// Nur Eingabe: angezeigter Spitzenwert (0 bis 1, klingt langsam ab)
+    spitze: f32,
+    /// Nur Eingabe: Messen ist für dieses Gerät gescheitert (kein neuer Versuch, bis das Gerät
+    /// wechselt oder das Fenster wieder sichtbar wird; sonst stünde der Fehler alle 5 s neu da)
+    gescheitert: Option<String>,
 }
 
 fn hs(t: &str) -> HSTRING {
@@ -251,7 +312,407 @@ fn messen(hwnd: HWND, schrift: HFONT, texte: &[&str]) -> Vec<SIZE> {
     }
 }
 
+impl Bereich {
+    fn neu(seite: Seite, f: Felder) -> Self {
+        Self {
+            seite,
+            f,
+            geraete: Vec::new(),
+            aktuell: None,
+            pegel: None,
+            pegel_melder: None,
+            messer: None,
+            spitze: 0.0,
+            gescheitert: None,
+        }
+    }
+
+    fn format_setzen(&self, u: &Umgebung, t: &str) {
+        text_setzen(self.f.format, t);
+        u.tipp_setzen(self.f.format, t);
+    }
+
+    /// Geräteliste neu lesen; bei Änderung Auswahlliste neu füllen. Ergebnis: Liste geändert
+    /// (dann muss das Layout die Breite der aufgeklappten Liste neu setzen).
+    fn liste_laden(&mut self, u: &Umgebung) -> bool {
+        let neu = match audio::aktive_geraete(self.seite.ausgabe()) {
+            Ok(l) => l,
+            Err(e) => {
+                u.hinweis(&format!("Geräte nicht lesbar: {}", fehler(&e)));
+                return false;
+            }
+        };
+        if neu == self.geraete && self.aktuell.is_some() {
+            return false;
+        }
+        let gewaehlt = self.aktuell.as_ref().map(|(id, _)| id.clone());
+        self.geraete = neu;
+        senden(self.f.geraet, CB_RESETCONTENT, 0, 0);
+        for g in &self.geraete {
+            let t = hs(&g.name);
+            senden(self.f.geraet, CB_ADDSTRING, 0, t.as_ptr() as isize);
+        }
+        // bisher gewähltes Gerät behalten, sonst das Standardgerät
+        let index = gewaehlt
+            .and_then(|id| self.geraete.iter().position(|g| g.id == id))
+            .or_else(|| self.geraete.iter().position(|g| g.standard))
+            .or(if self.geraete.is_empty() {
+                None
+            } else {
+                Some(0)
+            });
+        match index {
+            Some(i) => {
+                senden(self.f.geraet, CB_SETCURSEL, i, 0);
+                self.geraet_waehlen(u, i);
+            }
+            None => {
+                self.aktuell = None;
+                self.messer = None;
+                u.hinweis(if self.seite.ausgabe() {
+                    "Kein aktives Ausgabegerät gefunden."
+                } else {
+                    "Kein aktives Eingabegerät (Mikrofon) gefunden."
+                });
+                self.rolle_anzeigen();
+                self.anzeigen();
+            }
+        }
+        true
+    }
+
+    fn geraet_waehlen(&mut self, u: &Umgebung, i: usize) {
+        let Some(g) = self.geraete.get(i) else { return };
+        if self.aktuell.as_ref().is_some_and(|(id, _)| *id == g.id) {
+            self.rolle_anzeigen();
+            return;
+        }
+        // Pegel des bisherigen Geräts nicht weiter messen; `messen` startet neu
+        let messen = self.messer.take().is_some();
+        self.spitze = 0.0;
+        match Endpunkt::oeffnen(&g.id) {
+            Ok(e) => {
+                self.format_setzen(u, &e.format_text());
+                u.tipp_setzen(self.f.geraet, &g.name);
+                self.pegel_melder = None;
+                if u.melder {
+                    self.pegel_melder = PegelAnmeldung::neu(e.lautstaerke(), u.hwnd).ok();
+                }
+                self.aktuell = Some((g.id.clone(), e));
+                self.pegel = None;
+            }
+            Err(e) => {
+                self.pegel_melder = None;
+                self.aktuell = None;
+                u.hinweis(&format!("{}: {}", g.name, fehler(&e)));
+            }
+        }
+        self.rolle_anzeigen();
+        self.anzeigen();
+        if messen {
+            self.messen(u, true);
+        }
+        self.pegel_malen();
+    }
+
+    fn eintrag(&self) -> Option<&audio::Eintrag> {
+        let id = &self.aktuell.as_ref()?.0;
+        self.geraete.iter().find(|g| g.id == *id)
+    }
+
+    fn rolle_anzeigen(&self) {
+        let (t, beides) = match self.eintrag() {
+            Some(g) if g.standard && g.kommunikation => ("Standard und Kommunikation", true),
+            Some(g) if g.standard => ("Standard", false),
+            Some(g) if g.kommunikation => ("Kommunikation", false),
+            Some(_) => ("–", false),
+            None => ("", true),
+        };
+        text_setzen(self.f.rolle, t);
+        aktiv_setzen(self.f.als_standard, !beides);
+    }
+
+    /// Lautstärke, Stumm und Balance vom Gerät lesen und anzeigen (wenn sich etwas geändert hat).
+    fn anzeigen(&mut self) {
+        let neu = self.aktuell.as_ref().and_then(|(_, e)| e.lesen().ok());
+        if neu == self.pegel {
+            return;
+        }
+        let f = &self.f;
+        let an = neu.is_some();
+        for h in [f.laut, f.stumm, f.zweit] {
+            aktiv_setzen(h, an);
+        }
+        if let Some(p) = &neu {
+            // SICHER: Aufruf ohne Zeiger.
+            let gezogen = unsafe { GetCapture() };
+            let proz = ausgabe::prozent(p.gesamt);
+            if gezogen != f.laut {
+                senden(f.laut, TBM_SETPOS, 1, proz as isize);
+            }
+            text_setzen(f.laut_zahl, &proz.to_string());
+            senden(
+                f.stumm,
+                BM_SETCHECK,
+                if p.stumm { BST_CHECKED.0 as usize } else { 0 },
+                0,
+            );
+            if self.seite.ausgabe() {
+                let zwei = p.kanaele.len() == 2;
+                aktiv_setzen(f.zweit, zwei);
+                if zwei && gezogen != f.zweit {
+                    let b = ausgabe::balance(p.kanaele[0], p.kanaele[1]);
+                    senden(f.zweit, TBM_SETPOS, 1, b as isize);
+                }
+            }
+        } else {
+            text_setzen(f.laut_zahl, "");
+            text_setzen(f.format, "");
+        }
+        self.pegel = neu;
+    }
+
+    /// Nur Eingabe: Pegel messen ein/aus (Fenster sichtbar bzw. minimiert). Ein Fehler steht
+    /// einmal in der Hinweiszeile.
+    fn messen(&mut self, u: &Umgebung, an: bool) {
+        if self.seite.ausgabe() {
+            return;
+        }
+        if !an {
+            self.messer = None;
+            self.gescheitert = None;
+            self.spitze = 0.0;
+            self.pegel_malen();
+            return;
+        }
+        if self.messer.is_some() {
+            return;
+        }
+        let Some((id, _)) = &self.aktuell else { return };
+        if self.gescheitert.as_ref() == Some(id) {
+            return;
+        }
+        match Pegelmesser::starten(id) {
+            Ok(m) => self.messer = Some(m),
+            Err(e) => {
+                self.gescheitert = Some(id.clone());
+                // E_ACCESSDENIED: Datenschutz › Mikrofon › „Desktop-Apps Zugriff erlauben“ aus
+                let t = if e.code().0 as u32 == 0x8007_0005 {
+                    "Pegel: Windows sperrt den Zugriff aufs Mikrofon (Einstellungen › Datenschutz › Mikrofon › Desktop-Apps).".to_string()
+                } else {
+                    format!("Pegel nicht messbar: {}", fehler(&e))
+                };
+                u.hinweis(&t);
+            }
+        }
+    }
+
+    /// Nur Eingabe: einen Takt der Pegelanzeige.
+    fn pegel_takt(&mut self) {
+        let Some(m) = &self.messer else { return };
+        match m.spitze() {
+            Ok(s) => self.spitze = pegel::abklingen(self.spitze, s),
+            Err(_) => {
+                // Gerät abgezogen oder gesperrt: nicht weiter messen
+                self.messer = None;
+                self.spitze = 0.0;
+            }
+        }
+        self.pegel_malen();
+    }
+
+    fn pegel_malen(&self) {
+        if !self.seite.ausgabe() {
+            // SICHER: eigenes Steuerelement; Neuzeichnen ohne Löschen (somika malt alles).
+            let _ = unsafe { InvalidateRect(Some(self.f.zweit), None, false) };
+        }
+    }
+
+    /// Befehl an diesen Bereich (`v` = Versatz der Kennung). Ergebnis: Geräteliste neu geladen.
+    fn befehl(&mut self, u: &Umgebung, v: i32, code: u32) -> bool {
+        match (v, code) {
+            (V_GERAET, CBN_SELCHANGE) => {
+                let i = senden(self.f.geraet, CB_GETCURSEL, 0, 0);
+                if i >= 0 {
+                    self.geraet_waehlen(u, i as usize);
+                }
+            }
+            (V_ALS_STANDARD, _) => {
+                let Some((id, _)) = &self.aktuell else {
+                    return false;
+                };
+                match super::policy_config::standard_setzen(id, super::policy_config::Rollen::Alle)
+                {
+                    Ok(()) => {
+                        u.hinweis("Als Standardgerät festgelegt (Standard und Kommunikation).");
+                        self.geraete.clear(); // erzwingt Neuladen
+                        return self.liste_laden(u);
+                    }
+                    Err(e) => u.hinweis(&format!("Standard setzen nicht möglich: {}", fehler(&e))),
+                }
+            }
+            (V_STUMM, _) => {
+                let an = senden(self.f.stumm, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
+                if let Some((_, e)) = &self.aktuell
+                    && let Err(x) = e.stumm_setzen(an)
+                {
+                    u.hinweis(&format!("Stumm: {}", fehler(&x)));
+                }
+                self.anzeigen();
+            }
+            (V_WINDOWS, _) => {
+                // SICHER: feste, nullterminierte Zeichenketten; öffnet die Windows-Einstellungen.
+                unsafe {
+                    ShellExecuteW(
+                        Some(u.hwnd),
+                        w!("open"),
+                        w!("ms-settings:sound"),
+                        PCWSTR::null(),
+                        PCWSTR::null(),
+                        SW_SHOWNORMAL,
+                    )
+                };
+            }
+            _ => {}
+        }
+        false
+    }
+
+    /// Ein Regler dieses Bereichs wurde bewegt. Ergebnis: Regler gehört zu diesem Bereich.
+    fn regler(&mut self, u: &Umgebung, h: HWND) -> bool {
+        let ist_balance = self.seite.ausgabe() && h == self.f.zweit;
+        if h != self.f.laut && !ist_balance {
+            return false;
+        }
+        let Some((_, e)) = &self.aktuell else {
+            return true;
+        };
+        let pos = senden(h, TBM_GETPOS, 0, 0) as i32;
+        let r = if h == self.f.laut {
+            text_setzen(self.f.laut_zahl, &pos.to_string());
+            e.gesamt_setzen(ausgabe::skalar(pos))
+        } else {
+            let gesamt = self
+                .pegel
+                .as_ref()
+                .map(|p| p.kanaele.iter().copied().fold(0.0f32, f32::max))
+                .unwrap_or(1.0);
+            let (l, r) = ausgabe::kanaele(gesamt, pos);
+            e.kanal_setzen(0, l).and_then(|_| e.kanal_setzen(1, r))
+        };
+        if let Err(x) = r {
+            u.hinweis(&format!("Lautstärke: {}", fehler(&x)));
+        }
+        true
+    }
+
+    /// Windows meldet: Geräte, Standardgerät oder Eigenschaften (z. B. Format) geändert.
+    fn geraete_geaendert(&mut self, u: &Umgebung) -> bool {
+        let neu = self.liste_laden(u);
+        self.rolle_anzeigen();
+        if let Some((_, e)) = &self.aktuell {
+            let t = e.format_text();
+            self.format_setzen(u, &t);
+        }
+        self.anzeigen();
+        neu
+    }
+
+    /// Felder in das Layout setzen.
+    fn setzen(&self, f: &AudioFelder, dpi: u32, zeile: i32, schrift: HFONT, hwnd: HWND) {
+        let setzen = |hw: HWND, r: Rechteck, extra_h: i32| {
+            // SICHER: eigenes Steuerelement.
+            let _ = unsafe {
+                MoveWindow(
+                    hw,
+                    layout::px(r.x, dpi),
+                    layout::px(r.y, dpi),
+                    layout::px(r.b, dpi),
+                    layout::px(r.h + extra_h, dpi),
+                    true,
+                )
+            };
+        };
+        let s = &self.f;
+        setzen(s.titel, f.titel, 0);
+        setzen(s.geraet_text, f.geraet_text, 0);
+        // Auswahlliste: Höhe schließt die aufgeklappte Liste ein (bis zu 10 Einträge)
+        setzen(s.geraet, f.geraet, 10 * zeile);
+        setzen(s.rolle_text, f.rolle_text, 0);
+        setzen(s.rolle, f.rolle, 0);
+        setzen(s.als_standard, f.als_standard, 0);
+        setzen(s.laut_text, f.laut_text, 0);
+        setzen(s.laut, f.laut, 0);
+        setzen(s.laut_zahl, f.laut_zahl, 0);
+        setzen(s.stumm, f.stumm, 0);
+        setzen(s.zweit_text, f.balance_text, 0);
+        setzen(s.zweit, f.balance, 0);
+        setzen(s.format_text, f.format_text, 0);
+        setzen(s.format, f.format, 0);
+        if let Some(t) = s.testton {
+            setzen(t, f.testton, 0);
+        }
+        setzen(s.windows, f.windows, 0);
+        // Aufgeklappte Liste so breit wie der längste Name, höchstens doppelte Feldbreite
+        let namen: Vec<&str> = self.geraete.iter().map(|g| g.name.as_str()).collect();
+        let breit = messen(hwnd, schrift, &namen)
+            .iter()
+            .map(|s| s.cx)
+            .max()
+            .unwrap_or(0)
+            + layout::px(24, dpi);
+        let feld = layout::px(f.geraet.b, dpi);
+        senden(
+            s.geraet,
+            CB_SETDROPPEDWIDTH,
+            breit.clamp(feld, 2 * feld) as usize,
+            0,
+        );
+    }
+}
+
+struct Zustand {
+    hwnd: HWND,
+    dpi: u32,
+    schrift: HFONT,
+    masse: Masse,
+    aus: Bereich,
+    ein: Bereich,
+    kamera: HWND,
+    hinweis: HWND,
+    takt: u32,
+    /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
+    geraete_melder: Option<GeraeteAnmeldung>,
+    /// Hell, dunkel oder Hochkontrast
+    modus: Modus,
+    /// Testton spielt gerade (Knopf gesperrt)
+    testton_laeuft: bool,
+    /// Tooltip-Fenster (voller Gerätename, volles Format)
+    tipp: Option<HWND>,
+    /// Fenster ist minimiert (dann misst die Pegelanzeige nicht)
+    minimiert: bool,
+    /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
+    normal: Cell<RECT>,
+    maximiert: Cell<bool>,
+}
+
 impl Zustand {
+    fn u(&self) -> Umgebung {
+        Umgebung {
+            hwnd: self.hwnd,
+            tipp: self.tipp,
+            hinweis: self.hinweis,
+            melder: self.geraete_melder.is_some(),
+        }
+    }
+
+    fn alle(&self) -> Vec<HWND> {
+        let mut v = self.aus.f.alle();
+        v.extend(self.ein.f.alle());
+        v.extend([self.kamera, self.hinweis]);
+        v
+    }
+
     fn masse_berechnen(&mut self) {
         let dpi = self.dpi;
         let mut texte: Vec<&str> = BESCHRIFTUNGEN.to_vec();
@@ -271,7 +732,7 @@ impl Zustand {
 
     fn schrift_setzen(&mut self) {
         let neu = schrift_fuer(self.dpi);
-        for h in self.s.alle() {
+        for h in self.alle() {
             senden(h, WM_SETFONT, neu.0 as usize, 1);
         }
         if !self.schrift.is_invalid() {
@@ -292,8 +753,11 @@ impl Zustand {
         let (b, h) = (layout::dip(rc.right, dpi), layout::dip(rc.bottom, dpi));
         let m = &self.masse;
         let ber = layout::bereiche(b, h, m.zeile, layout::ausgabe_hoehe(m.zeile));
-        let f = layout::ausgabe(ber.ausgabe, m);
-        let setzen = |hw: HWND, r: Rechteck, extra_h: i32| {
+        let fa = layout::audio(ber.ausgabe, m, true);
+        let fe = layout::audio(ber.eingabe, m, false);
+        self.aus.setzen(&fa, dpi, m.zeile, self.schrift, self.hwnd);
+        self.ein.setzen(&fe, dpi, m.zeile, self.schrift, self.hwnd);
+        let setzen = |hw: HWND, r: Rechteck| {
             // SICHER: eigenes Steuerelement.
             let _ = unsafe {
                 MoveWindow(
@@ -301,49 +765,17 @@ impl Zustand {
                     layout::px(r.x, dpi),
                     layout::px(r.y, dpi),
                     layout::px(r.b, dpi),
-                    layout::px(r.h + extra_h, dpi),
+                    layout::px(r.h, dpi),
                     true,
                 )
             };
         };
-        let s = &self.s;
-        setzen(s.titel, f.titel, 0);
-        setzen(s.geraet_text, f.geraet_text, 0);
-        // Auswahlliste: Höhe schließt die aufgeklappte Liste ein (bis zu 10 Einträge)
-        setzen(s.geraet, f.geraet, 10 * m.zeile);
-        setzen(s.rolle_text, f.rolle_text, 0);
-        setzen(s.rolle, f.rolle, 0);
-        setzen(s.als_standard, f.als_standard, 0);
-        setzen(s.laut_text, f.laut_text, 0);
-        setzen(s.laut, f.laut, 0);
-        setzen(s.laut_zahl, f.laut_zahl, 0);
-        setzen(s.stumm, f.stumm, 0);
-        setzen(s.balance_text, f.balance_text, 0);
-        setzen(s.balance, f.balance, 0);
-        setzen(s.format_text, f.format_text, 0);
-        setzen(s.format, f.format, 0);
-        setzen(s.testton, f.testton, 0);
-        setzen(s.windows, f.windows, 0);
-        let titelzeile =
-            |r: Rechteck| Rechteck::neu(r.x, r.y, r.b, (2 * m.zeile).min(r.h.max(m.zeile)));
-        setzen(s.eingabe, titelzeile(ber.eingabe), 0);
-        setzen(s.kamera, titelzeile(ber.kamera), 0);
-        setzen(s.hinweis, ber.hinweis, 0);
-        // Aufgeklappte Liste so breit wie der längste Name, höchstens doppelte Feldbreite
-        let namen: Vec<&str> = self.geraete.iter().map(|g| g.name.as_str()).collect();
-        let breit = messen(self.hwnd, self.schrift, &namen)
-            .iter()
-            .map(|s| s.cx)
-            .max()
-            .unwrap_or(0)
-            + layout::px(24, dpi);
-        let feld = layout::px(f.geraet.b, dpi);
-        senden(
-            s.geraet,
-            CB_SETDROPPEDWIDTH,
-            breit.clamp(feld, 2 * feld) as usize,
-            0,
+        let k = ber.kamera;
+        setzen(
+            self.kamera,
+            Rechteck::neu(k.x, k.y, k.b, (2 * m.zeile).min(k.h.max(m.zeile))),
         );
+        setzen(self.hinweis, ber.hinweis);
     }
 
     /// Lage und Maximiert nachführen (bei WM_SIZE, WM_MOVE); minimiert zählt nicht.
@@ -362,248 +794,87 @@ impl Zustand {
         }
     }
 
-    fn format_setzen(&self, t: &str) {
-        text_setzen(self.s.format, t);
-        self.tipp_setzen(self.s.format, t);
-    }
-
-    /// Tooltip-Text eines Steuerelements ändern (leer: kein Tooltip).
-    fn tipp_setzen(&self, ziel: HWND, t: &str) {
-        let Some(tipp) = self.tipp else { return };
-        let mut text: Vec<u16> = t.encode_utf16().chain([0]).collect();
-        let info = TTTOOLINFOW {
-            cbSize: core::mem::size_of::<TTTOOLINFOW>() as u32,
-            uFlags: TTF_IDISHWND,
-            hwnd: self.hwnd,
-            uId: ziel.0 as usize,
-            lpszText: PWSTR(text.as_mut_ptr()),
-            ..Default::default()
-        };
-        // Der Tooltip kopiert den Text; `text` muss nur während des Aufrufs leben.
-        senden(tipp, TTM_UPDATETIPTEXTW, 0, &info as *const _ as isize);
-    }
-
-    fn hinweis(&self, t: &str) {
-        text_setzen(self.s.hinweis, t);
-    }
-
-    /// Geräteliste neu lesen; bei Änderung Auswahlliste neu füllen.
-    fn liste_laden(&mut self) {
-        let neu = match audio::aktive_geraete(true) {
-            Ok(l) => l,
-            Err(e) => {
-                self.hinweis(&format!("Geräte nicht lesbar: {}", fehler(&e)));
-                return;
-            }
-        };
-        if neu == self.geraete && self.aktuell.is_some() {
-            return;
+    fn testton_knopf(&self) {
+        if let Some(t) = self.aus.f.testton {
+            aktiv_setzen(t, self.aus.aktuell.is_some() && !self.testton_laeuft);
         }
-        let gewaehlt = self.aktuell.as_ref().map(|(id, _)| id.clone());
-        self.geraete = neu;
-        senden(self.s.geraet, CB_RESETCONTENT, 0, 0);
-        for g in &self.geraete {
-            let t = hs(&g.name);
-            senden(self.s.geraet, CB_ADDSTRING, 0, t.as_ptr() as isize);
-        }
-        // bisher gewähltes Gerät behalten, sonst das Standardgerät
-        let index = gewaehlt
-            .and_then(|id| self.geraete.iter().position(|g| g.id == id))
-            .or_else(|| self.geraete.iter().position(|g| g.standard))
-            .or(if self.geraete.is_empty() {
-                None
+    }
+
+    /// Pegel messen, wenn das Fenster sichtbar ist; den Takt dazu ein- oder ausschalten.
+    fn messen_nachfuehren(&mut self) {
+        let u = self.u();
+        self.ein.messen(&u, !self.minimiert);
+        // SICHER: eigenes Fenster und eigener Takt.
+        unsafe {
+            if self.ein.messer.is_some() {
+                SetTimer(Some(self.hwnd), TAKT_PEGEL, TAKT_PEGEL_MS, None);
             } else {
-                Some(0)
-            });
-        match index {
-            Some(i) => {
-                senden(self.s.geraet, CB_SETCURSEL, i, 0);
-                self.geraet_waehlen(i);
-            }
-            None => {
-                self.aktuell = None;
-                self.hinweis("Kein aktives Ausgabegerät gefunden.");
-                self.anzeigen();
+                let _ = KillTimer(Some(self.hwnd), TAKT_PEGEL);
             }
         }
-        self.layout();
     }
 
-    fn geraet_waehlen(&mut self, i: usize) {
-        let Some(g) = self.geraete.get(i) else { return };
-        if self.aktuell.as_ref().is_some_and(|(id, _)| *id == g.id) {
-            self.rolle_anzeigen();
-            return;
+    fn liste_laden(&mut self) {
+        let u = self.u();
+        let a = self.aus.liste_laden(&u);
+        let e = self.ein.liste_laden(&u);
+        if a || e {
+            self.layout();
         }
-        match Endpunkt::oeffnen(&g.id) {
-            Ok(e) => {
-                self.format_setzen(&e.format_text());
-                self.tipp_setzen(self.s.geraet, &g.name);
-                self.pegel_melder = None;
-                if self.geraete_melder.is_some() {
-                    self.pegel_melder = PegelAnmeldung::neu(e.lautstaerke(), self.hwnd).ok();
-                }
-                self.aktuell = Some((g.id.clone(), e));
-                self.pegel = None;
-            }
-            Err(e) => {
-                self.pegel_melder = None;
-                self.aktuell = None;
-                self.hinweis(&format!("{}: {}", g.name, fehler(&e)));
-            }
-        }
-        self.rolle_anzeigen();
-        self.anzeigen();
-        aktiv_setzen(
-            self.s.testton,
-            self.aktuell.is_some() && !self.testton_laeuft,
-        );
-    }
-
-    fn eintrag(&self) -> Option<&audio::Eintrag> {
-        let id = &self.aktuell.as_ref()?.0;
-        self.geraete.iter().find(|g| g.id == *id)
-    }
-
-    fn rolle_anzeigen(&self) {
-        let (t, beides) = match self.eintrag() {
-            Some(g) if g.standard && g.kommunikation => ("Standard und Kommunikation", true),
-            Some(g) if g.standard => ("Standard", false),
-            Some(g) if g.kommunikation => ("Kommunikation", false),
-            Some(_) => ("–", false),
-            None => ("", true),
-        };
-        text_setzen(self.s.rolle, t);
-        aktiv_setzen(self.s.als_standard, !beides);
-    }
-
-    /// Lautstärke, Stumm und Balance vom Gerät lesen und anzeigen (wenn sich etwas geändert hat).
-    fn anzeigen(&mut self) {
-        let neu = self.aktuell.as_ref().and_then(|(_, e)| e.lesen().ok());
-        if neu == self.pegel {
-            return;
-        }
-        let s = &self.s;
-        let an = neu.is_some();
-        for h in [s.laut, s.stumm, s.balance] {
-            aktiv_setzen(h, an);
-        }
-        if let Some(p) = &neu {
-            // SICHER: Aufruf ohne Zeiger.
-            let gezogen = unsafe { GetCapture() };
-            let proz = ausgabe::prozent(p.gesamt);
-            if gezogen != s.laut {
-                senden(s.laut, TBM_SETPOS, 1, proz as isize);
-            }
-            text_setzen(s.laut_zahl, &proz.to_string());
-            senden(
-                s.stumm,
-                BM_SETCHECK,
-                if p.stumm { BST_CHECKED.0 as usize } else { 0 },
-                0,
-            );
-            let zwei = p.kanaele.len() == 2;
-            aktiv_setzen(s.balance, zwei);
-            if zwei && gezogen != s.balance {
-                let b = ausgabe::balance(p.kanaele[0], p.kanaele[1]);
-                senden(s.balance, TBM_SETPOS, 1, b as isize);
-            }
-        } else {
-            text_setzen(s.laut_zahl, "");
-            text_setzen(s.format, "");
-        }
-        self.pegel = neu;
+        self.testton_knopf();
+        self.messen_nachfuehren();
     }
 
     fn befehl(&mut self, id: i32, code: u32) {
-        match (id, code) {
-            (ID_GERAET, CBN_SELCHANGE) => {
-                let i = senden(self.s.geraet, CB_GETCURSEL, 0, 0);
-                if i >= 0 {
-                    self.geraet_waehlen(i as usize);
-                }
+        let u = self.u();
+        if id == BASIS_AUSGABE + V_TESTTON {
+            let Some((gid, _)) = &self.aus.aktuell else {
+                return;
+            };
+            if self.testton_laeuft {
+                return;
             }
-            (ID_ALS_STANDARD, _) => {
-                let Some((id, _)) = &self.aktuell else { return };
-                match super::policy_config::standard_setzen(id, super::policy_config::Rollen::Alle)
-                {
-                    Ok(()) => {
-                        self.hinweis("Als Standardgerät festgelegt (Standard und Kommunikation).");
-                        self.geraete.clear(); // erzwingt Neuladen
-                        self.liste_laden();
-                    }
-                    Err(e) => {
-                        self.hinweis(&format!("Standard setzen nicht möglich: {}", fehler(&e)))
-                    }
-                }
-            }
-            (ID_STUMM, _) => {
-                let an = senden(self.s.stumm, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
-                if let Some((_, e)) = &self.aktuell
-                    && let Err(x) = e.stumm_setzen(an)
-                {
-                    self.hinweis(&format!("Stumm: {}", fehler(&x)));
-                }
-                self.anzeigen();
-            }
-            (ID_TESTTON, _) => {
-                let Some((id, _)) = &self.aktuell else { return };
-                if self.testton_laeuft {
-                    return;
-                }
-                self.testton_laeuft = true;
-                aktiv_setzen(self.s.testton, false);
-                self.hinweis("Testton: 440 Hz, erst links, dann rechts …");
-                testton::starten(id.clone(), self.hwnd);
-            }
-            (ID_WINDOWS, _) => {
-                // SICHER: feste, nullterminierte Zeichenketten; öffnet die Windows-Einstellungen.
-                unsafe {
-                    ShellExecuteW(
-                        Some(self.hwnd),
-                        w!("open"),
-                        w!("ms-settings:sound"),
-                        PCWSTR::null(),
-                        PCWSTR::null(),
-                        SW_SHOWNORMAL,
-                    )
-                };
-            }
-            _ => {}
+            self.testton_laeuft = true;
+            self.testton_knopf();
+            u.hinweis("Testton: 440 Hz, erst links, dann rechts …");
+            testton::starten(gid.clone(), self.hwnd);
+            return;
         }
+        let neu = if (BASIS_AUSGABE..BASIS_EINGABE).contains(&id) {
+            self.aus.befehl(&u, id - BASIS_AUSGABE, code)
+        } else if (BASIS_EINGABE..BASIS_EINGABE + 100).contains(&id) {
+            self.ein.befehl(&u, id - BASIS_EINGABE, code)
+        } else {
+            false
+        };
+        if neu {
+            self.layout();
+        }
+        self.testton_knopf();
+        self.messen_nachfuehren();
     }
 
     fn regler(&mut self, h: HWND) {
-        let Some((_, e)) = &self.aktuell else { return };
-        let pos = senden(h, TBM_GETPOS, 0, 0) as i32;
-        let r = if h == self.s.laut {
-            text_setzen(self.s.laut_zahl, &pos.to_string());
-            e.gesamt_setzen(ausgabe::skalar(pos))
-        } else if h == self.s.balance {
-            let gesamt = self
-                .pegel
-                .as_ref()
-                .map(|p| p.kanaele.iter().copied().fold(0.0f32, f32::max))
-                .unwrap_or(1.0);
-            let (l, r) = ausgabe::kanaele(gesamt, pos);
-            e.kanal_setzen(0, l).and_then(|_| e.kanal_setzen(1, r))
-        } else {
-            return;
-        };
-        if let Err(x) = r {
-            self.hinweis(&format!("Lautstärke: {}", fehler(&x)));
+        let u = self.u();
+        if !self.aus.regler(&u, h) {
+            self.ein.regler(&u, h);
         }
     }
 
-    /// Windows meldet: Geräte, Standardgerät oder Eigenschaften (z. B. Format) geändert.
+    fn anzeigen(&mut self) {
+        self.aus.anzeigen();
+        self.ein.anzeigen();
+    }
+
     fn geraete_geaendert(&mut self) {
-        self.liste_laden();
-        self.rolle_anzeigen();
-        if let Some((_, e)) = &self.aktuell {
-            let t = e.format_text();
-            self.format_setzen(&t);
+        let u = self.u();
+        let a = self.aus.geraete_geaendert(&u);
+        let e = self.ein.geraete_geaendert(&u);
+        if a || e {
+            self.layout();
         }
-        self.anzeigen();
+        self.testton_knopf();
+        self.messen_nachfuehren();
     }
 
     fn takt(&mut self) {
@@ -615,7 +886,8 @@ impl Zustand {
         self.takt = self.takt.wrapping_add(1);
         if self.takt.is_multiple_of(LISTE_ALLE) {
             self.liste_laden();
-            self.rolle_anzeigen();
+            self.aus.rolle_anzeigen();
+            self.ein.rolle_anzeigen();
         }
         self.anzeigen();
     }
@@ -646,7 +918,7 @@ fn dunkler_pinsel(liste: bool) -> Option<HBRUSH> {
 }
 
 /// Hell, dunkel oder Hochkontrast anwenden (beim Start und wenn Windows umschaltet).
-fn farben_anwenden(hwnd: HWND, s: &Steuer, tipp: Option<HWND>) -> Modus {
+fn farben_anwenden(hwnd: HWND, bereiche: [&Felder; 2], tipp: Option<HWND>) -> Modus {
     let modus = super::system::farbmodus();
     let dunkel = modus == Modus::Dunkel;
     for (ziel, farbe) in [
@@ -680,20 +952,22 @@ fn farben_anwenden(hwnd: HWND, s: &Steuer, tipp: Option<HWND>) -> Modus {
                 SetWindowTheme(h, PCWSTR::null(), PCWSTR::null())
             };
         };
-        for k in [s.als_standard, s.testton, s.windows] {
-            thema(k, w!("DarkMode_Explorer"));
+        for f in bereiche {
+            for k in f.knoepfe() {
+                thema(k, w!("DarkMode_Explorer"));
+            }
+            thema(f.geraet, w!("DarkMode_CFD"));
+            // Kontrollkästchen: mit Thema malt Windows den Text immer schwarz; ohne Thema gilt
+            // die Textfarbe aus WM_CTLCOLORSTATIC.
+            let _ = if dunkel {
+                SetWindowTheme(f.stumm, w!(""), w!(""))
+            } else {
+                SetWindowTheme(f.stumm, PCWSTR::null(), PCWSTR::null())
+            };
         }
-        thema(s.geraet, w!("DarkMode_CFD"));
         if let Some(t) = tipp {
             thema(t, w!("DarkMode_Explorer"));
         }
-        // Kontrollkästchen: mit Thema malt Windows den Text immer schwarz; ohne Thema gilt die
-        // Textfarbe aus WM_CTLCOLORSTATIC.
-        let _ = if dunkel {
-            SetWindowTheme(s.stumm, w!(""), w!(""))
-        } else {
-            SetWindowTheme(s.stumm, PCWSTR::null(), PCWSTR::null())
-        };
         let _ = RedrawWindow(
             Some(hwnd),
             None,
@@ -702,6 +976,61 @@ fn farben_anwenden(hwnd: HWND, s: &Steuer, tipp: Option<HWND>) -> Modus {
         );
     }
     modus
+}
+
+/// Pegelanzeige malen: 20 Segmente, senkrecht mittig, `PEGEL_HOEHE` DIP hoch.
+fn pegel_malen(d: &DRAWITEMSTRUCT, spitze: f32, modus: Modus, an: bool) {
+    let hdc = d.hDC;
+    let r = d.rcItem;
+    // SICHER: Aufruf ohne Zeiger.
+    let dpi = unsafe { GetDpiForWindow(d.hwndItem) }.max(96);
+    // SICHER: Gerätekontext und Rechteck kommen von Windows für WM_DRAWITEM; eigene Pinsel werden
+    // gleich wieder freigegeben, Systempinsel gehören Windows.
+    unsafe {
+        let hg = dunkler_pinsel(false).unwrap_or_else(|| GetSysColorBrush(COLOR_BTNFACE));
+        FillRect(hdc, &r, hg);
+        let h = layout::px(PEGEL_HOEHE, dpi).min(r.bottom - r.top);
+        let oben = r.top + (r.bottom - r.top - h) / 2;
+        let leuchtend = if an { pegel::leuchtend(spitze) } else { 0 };
+        let farben = match modus {
+            Modus::Dunkel => Some(&farben::PEGEL_DUNKEL),
+            Modus::Hell => Some(&farben::PEGEL_HELL),
+            Modus::Hochkontrast => None,
+        };
+        for (i, (l, re)) in pegel::segmente(r.right - r.left, layout::px(2, dpi).max(1))
+            .into_iter()
+            .enumerate()
+        {
+            let i = i as u32;
+            let seg = RECT {
+                left: r.left + l,
+                top: oben,
+                right: r.left + re,
+                bottom: oben + h,
+            };
+            let ein = i < leuchtend;
+            match farben {
+                Some(f) => {
+                    let c = if !ein {
+                        f.aus
+                    } else {
+                        match pegel::stufe(i) {
+                            Stufe::Gruen => f.gruen,
+                            Stufe::Gelb => f.gelb,
+                            Stufe::Rot => f.rot,
+                        }
+                    };
+                    let p = CreateSolidBrush(COLORREF(c));
+                    FillRect(hdc, &seg, p);
+                    let _ = DeleteObject(HGDIOBJ(p.0));
+                }
+                None => {
+                    let p = GetSysColorBrush(if ein { COLOR_HIGHLIGHT } else { COLOR_GRAYTEXT });
+                    FillRect(hdc, &seg, p);
+                }
+            }
+        }
+    }
 }
 
 fn zustand(hwnd: HWND) -> Option<&'static RefCell<Zustand>> {
@@ -721,10 +1050,15 @@ unsafe extern "system" fn fensterfunktion(
     match msg {
         WM_SIZE => {
             if let Some(z) = zustand(hwnd) {
-                match z.try_borrow() {
-                    Ok(z) => {
+                match z.try_borrow_mut() {
+                    Ok(mut z) => {
                         z.lage_nachfuehren();
                         z.layout();
+                        let minimiert = wparam.0 == SIZE_MINIMIZED as usize;
+                        if minimiert != z.minimiert {
+                            z.minimiert = minimiert;
+                            z.messen_nachfuehren();
+                        }
                     }
                     Err(_) => {
                         // SICHER: eigene Nachricht an das eigene Fenster.
@@ -841,6 +1175,16 @@ unsafe extern "system" fn fensterfunktion(
                 return LRESULT(p.0 as isize);
             }
         }
+        WM_DRAWITEM => {
+            // SICHER: bei WM_DRAWITEM zeigt lparam auf eine gültige DRAWITEMSTRUCT.
+            let d = unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) };
+            if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow())
+                && d.hwndItem == z.ein.f.zweit
+            {
+                pegel_malen(d, z.ein.spitze, z.modus, z.ein.messer.is_some());
+                return LRESULT(1);
+            }
+        }
         WM_ERASEBKGND => {
             if let Some(p) = dunkler_pinsel(false) {
                 let mut rc = RECT::default();
@@ -854,18 +1198,18 @@ unsafe extern "system" fn fensterfunktion(
         }
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
-                z.modus = farben_anwenden(hwnd, &z.s, z.tipp);
+                z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], z.tipp);
+                z.ein.pegel_malen();
             }
         }
         WM_TESTTON_ENDE => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 z.testton_laeuft = false;
-                let an = z.aktuell.is_some();
-                aktiv_setzen(z.s.testton, an);
+                z.testton_knopf();
                 if wparam.0 == 0 {
-                    z.hinweis("Testton beendet.");
+                    z.u().hinweis("Testton beendet.");
                 } else {
-                    z.hinweis(&format!(
+                    z.u().hinweis(&format!(
                         "Testton nicht möglich: {}",
                         testton::letzter_fehler()
                     ));
@@ -875,7 +1219,11 @@ unsafe extern "system" fn fensterfunktion(
         }
         WM_TIMER => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
-                z.takt();
+                if wparam.0 == TAKT_PEGEL {
+                    z.ein.pegel_takt();
+                } else {
+                    z.takt();
+                }
             }
             return LRESULT(0);
         }
@@ -883,6 +1231,7 @@ unsafe extern "system" fn fensterfunktion(
             // SICHER: eigenes Fenster und eigener Takt.
             unsafe {
                 let _ = KillTimer(Some(hwnd), TAKT);
+                let _ = KillTimer(Some(hwnd), TAKT_PEGEL);
                 PostQuitMessage(0);
             }
             return LRESULT(0);
@@ -939,6 +1288,118 @@ fn lage_speichern(normal: RECT, maximiert: bool, mut ini: einstellungen::Ini) {
     };
     Fensterlage::merken(monitor::rechteck(&normal), maximiert, &m).in_ini(&mut ini);
     let _ = einstellungen::speichern(&ini);
+}
+
+/// Steuerelemente eines Audio-Bereichs anlegen (in Tab-Reihenfolge).
+fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
+    let t = WS_TABSTOP.0;
+    let st = SS_ZEILE;
+    // Werte (Gerätenamen, Meldungen): „&“ ist ein Zeichen, kein Zugriffstasten-Zeichen
+    let wert = SS_ZEILE | SS_NOPREFIX;
+    let statik = w!("STATIC");
+    let knopf = w!("BUTTON");
+    let b = seite.basis();
+    let aus = seite.ausgabe();
+    // Zugriffstasten: Ausgabe A G S L U B W T; Eingabe E R D M F
+    let (titel, geraet, standard, laut, stumm, windows) = if aus {
+        (
+            "&AUSGABE",
+            "&Gerät",
+            "Als &Standard",
+            "&Lautstärke",
+            "St&umm",
+            "In &Windows öffnen",
+        )
+    } else {
+        (
+            "&EINGABE",
+            "Gerät",
+            "Als Standar&d",
+            "Lautstä&rke",
+            "Stu&mm",
+            "In Windows ö&ffnen",
+        )
+    };
+    let titel = kind(hwnd, statik, titel, st, 0)?;
+    let geraet_text = kind(hwnd, statik, geraet, st, 0)?;
+    let geraet = kind(
+        hwnd,
+        w!("COMBOBOX"),
+        "",
+        t | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
+        b + V_GERAET,
+    )?;
+    let rolle_text = kind(hwnd, statik, "Rolle", st, 0)?;
+    let rolle = kind(hwnd, statik, "", wert, 0)?;
+    let als_standard = kind(
+        hwnd,
+        knopf,
+        standard,
+        t | BS_PUSHBUTTON as u32,
+        b + V_ALS_STANDARD,
+    )?;
+    let laut_text = kind(hwnd, statik, laut, st, 0)?;
+    let laut_regler = kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_NOTICKS, 0)?;
+    let laut_zahl = kind(hwnd, statik, "", wert | SS_RIGHT, 0)?;
+    let stumm = kind(hwnd, knopf, stumm, t | BS_AUTOCHECKBOX as u32, b + V_STUMM)?;
+    let (zweit_text, zweit) = if aus {
+        (
+            kind(hwnd, statik, "&Balance", st, 0)?,
+            kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_AUTOTICKS | TBS_BOTH, 0)?,
+        )
+    } else {
+        (
+            kind(hwnd, statik, "Pegel", st, 0)?,
+            kind(hwnd, statik, "", SS_OWNERDRAW, 0)?,
+        )
+    };
+    let format_text = kind(hwnd, statik, "Format", st, 0)?;
+    let format = kind(hwnd, statik, "", wert | SS_NOTIFY, 0)?;
+    let testton = if aus {
+        Some(kind(
+            hwnd,
+            knopf,
+            "▶ &Testton",
+            t | BS_PUSHBUTTON as u32,
+            b + V_TESTTON,
+        )?)
+    } else {
+        None
+    };
+    let windows = kind(
+        hwnd,
+        knopf,
+        windows,
+        t | BS_PUSHBUTTON as u32,
+        b + V_WINDOWS,
+    )?;
+    senden(laut_regler, TBM_SETRANGEMIN, 0, 0);
+    senden(laut_regler, TBM_SETRANGEMAX, 1, 100);
+    senden(laut_regler, TBM_SETPAGESIZE, 0, 10);
+    if aus {
+        senden(zweit, TBM_SETRANGEMIN, 0, -100);
+        senden(zweit, TBM_SETRANGEMAX, 1, 100);
+        senden(zweit, TBM_SETPAGESIZE, 0, 10);
+        senden(zweit, TBM_SETTICFREQ, 100, 0);
+    }
+    Ok(Felder {
+        titel,
+        geraet_text,
+        geraet,
+        rolle_text,
+        rolle,
+        als_standard,
+        laut_text,
+        laut: laut_regler,
+        laut_zahl,
+        stumm,
+        zweit_text,
+        zweit,
+        format_text,
+        format,
+        testton,
+        windows,
+    })
 }
 
 /// Fehlermeldung als Meldungsfenster (im Fenstermodus gibt es keine Konsole).
@@ -1022,70 +1483,21 @@ pub fn starten(version: &str) -> Result<(), String> {
     // SICHER: Aufruf ohne Zeiger.
     let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
 
-    let t = WS_TABSTOP.0;
-    let st = SS_ZEILE;
-    // Werte (Gerätenamen, Meldungen): „&“ ist ein Zeichen, kein Zugriffstasten-Zeichen
-    let wert = SS_ZEILE | SS_NOPREFIX;
+    let aus = Bereich::neu(
+        Seite::Ausgabe,
+        felder_anlegen(hwnd, Seite::Ausgabe).map_err(e)?,
+    );
+    let ein = Bereich::neu(
+        Seite::Eingabe,
+        felder_anlegen(hwnd, Seite::Eingabe).map_err(e)?,
+    );
     let statik = w!("STATIC");
-    let knopf = w!("BUTTON");
-    let s = Steuer {
-        titel: kind(hwnd, statik, "AUSGABE", st, 0).map_err(e)?,
-        geraet_text: kind(hwnd, statik, "&Gerät", st, 0).map_err(e)?,
-        geraet: kind(
-            hwnd,
-            w!("COMBOBOX"),
-            "",
-            t | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
-            ID_GERAET,
-        )
-        .map_err(e)?,
-        rolle_text: kind(hwnd, statik, "Rolle", st, 0).map_err(e)?,
-        rolle: kind(hwnd, statik, "", wert, 0).map_err(e)?,
-        als_standard: kind(
-            hwnd,
-            knopf,
-            "Als &Standard",
-            t | BS_PUSHBUTTON as u32,
-            ID_ALS_STANDARD,
-        )
-        .map_err(e)?,
-        laut_text: kind(hwnd, statik, "&Lautstärke", st, 0).map_err(e)?,
-        laut: kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_NOTICKS, 0).map_err(e)?,
-        laut_zahl: kind(hwnd, statik, "", wert | 0x0002, 0).map_err(e)?, // SS_RIGHT
-        stumm: kind(hwnd, knopf, "St&umm", t | BS_AUTOCHECKBOX as u32, ID_STUMM).map_err(e)?,
-        balance_text: kind(hwnd, statik, "&Balance", st, 0).map_err(e)?,
-        balance: kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_AUTOTICKS | TBS_BOTH, 0).map_err(e)?,
-        format_text: kind(hwnd, statik, "Format", st, 0).map_err(e)?,
-        format: kind(hwnd, statik, "", wert | SS_NOTIFY, 0).map_err(e)?,
-        testton: kind(
-            hwnd,
-            knopf,
-            "▶ &Testton",
-            t | BS_PUSHBUTTON as u32,
-            ID_TESTTON,
-        )
-        .map_err(e)?,
-        windows: kind(
-            hwnd,
-            knopf,
-            "In &Windows öffnen",
-            t | BS_PUSHBUTTON as u32,
-            ID_WINDOWS,
-        )
-        .map_err(e)?,
-        eingabe: kind(hwnd, statik, "EINGABE\r\nfolgt mit 0.2.0", 0, 0).map_err(e)?,
-        kamera: kind(hwnd, statik, "KAMERA\r\nfolgt mit 0.3.0", 0, 0).map_err(e)?,
-        hinweis: kind(hwnd, statik, "", wert, 0).map_err(e)?,
-    };
-    senden(s.laut, TBM_SETRANGEMIN, 0, 0);
-    senden(s.laut, TBM_SETRANGEMAX, 1, 100);
-    senden(s.laut, TBM_SETPAGESIZE, 0, 10);
-    senden(s.balance, TBM_SETRANGEMIN, 0, -100);
-    senden(s.balance, TBM_SETRANGEMAX, 1, 100);
-    senden(s.balance, TBM_SETPAGESIZE, 0, 10);
-    senden(s.balance, TBM_SETTICFREQ, 100, 0);
-
-    let (s_geraet, s_format) = (s.geraet, s.format);
+    let kamera = kind(hwnd, statik, "KAMERA\r\nfolgt mit 0.3.0", 0, 0).map_err(e)?;
+    let hinweis = kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?;
+    let tipp = tooltip(
+        hwnd,
+        &[aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format],
+    );
     let mut z = Zustand {
         hwnd,
         dpi,
@@ -1097,18 +1509,18 @@ pub fn starten(version: &str) -> Result<(), String> {
             stumm: 64,
             knopf: 120,
         },
-        s,
-        geraete: Vec::new(),
-        aktuell: None,
-        pegel: None,
+        aus,
+        ein,
+        kamera,
+        hinweis,
         takt: 0,
         geraete_melder: audio::geraete_aufzaehler()
             .and_then(|a| GeraeteAnmeldung::neu(a, hwnd))
             .ok(),
-        pegel_melder: None,
         testton_laeuft: false,
         modus: Modus::Hell,
-        tipp: tooltip(hwnd, &[s_geraet, s_format]),
+        tipp,
+        minimiert: false,
         normal: Cell::new(RECT {
             left: px,
             top: py,
@@ -1118,8 +1530,8 @@ pub fn starten(version: &str) -> Result<(), String> {
         maximiert: Cell::new(false),
     };
     z.schrift_setzen();
-    z.modus = farben_anwenden(hwnd, &z.s, z.tipp);
-    z.hinweis("Änderungen wirken sofort in Windows.");
+    z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], z.tipp);
+    z.u().hinweis("Änderungen wirken sofort in Windows.");
     z.liste_laden();
     let takt_ms = if z.geraete_melder.is_some() {
         TAKT_MELDER_MS

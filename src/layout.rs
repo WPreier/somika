@@ -141,9 +141,10 @@ pub fn bereiche(breite: i32, hoehe: i32, zeile: i32, hoehe_audio: i32) -> Bereic
     }
 }
 
-/// Felder des Bereichs Ausgabe.
+/// Felder eines Audio-Bereichs (Ausgabe oder Eingabe). Bei der Eingabe steht in `balance` die
+/// Pegelanzeige, und `testton` bleibt leer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct AusgabeFelder {
+pub struct AudioFelder {
     pub titel: Rechteck,
     pub geraet_text: Rechteck,
     pub geraet: Rechteck,
@@ -172,7 +173,9 @@ pub fn ausgabe_hoehe(zeile: i32) -> i32 {
     AUSGABE_ZEILEN * zeile + (AUSGABE_ZEILEN - 1) * ZEILENABSTAND
 }
 
-pub fn ausgabe(s: Rechteck, m: &Masse) -> AusgabeFelder {
+/// Felder eines Audio-Bereichs. `mit_testton`: Ausgabe (Knopf „Testton“ links unten); ohne steht
+/// „In Windows öffnen“ links.
+pub fn audio(s: Rechteck, m: &Masse, mit_testton: bool) -> AudioFelder {
     let z = m.zeile;
     let schritt = z + ZEILENABSTAND;
     let y = |n: i32| s.y + n * schritt;
@@ -187,9 +190,18 @@ pub fn ausgabe(s: Rechteck, m: &Masse) -> AusgabeFelder {
     let knopf = m.knopf.min(feld_b);
     // letzte Zeile: [Testton] [In Windows öffnen], zusammen höchstens so breit wie der Bereich
     let tt_b = m.knopf.min((s.b - 8) / 2).max(0);
-    let testton = Rechteck::neu(s.x, y(6), tt_b, z);
-    let win_b = m.knopf.max(160).min(s.b - tt_b - 8).max(0);
-    AusgabeFelder {
+    let testton = if mit_testton {
+        Rechteck::neu(s.x, y(6), tt_b, z)
+    } else {
+        Rechteck::neu(s.x, y(6), 0, z)
+    };
+    let win_x = if mit_testton {
+        testton.rechts() + 8
+    } else {
+        s.x
+    };
+    let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
+    AudioFelder {
         titel: Rechteck::neu(s.x, y(0), s.b, z),
         geraet_text: beschriftung(1),
         geraet: Rechteck::neu(feld_x, y(1), feld_b, z),
@@ -205,7 +217,7 @@ pub fn ausgabe(s: Rechteck, m: &Masse) -> AusgabeFelder {
         format_text: beschriftung(5),
         format: Rechteck::neu(feld_x, y(5), feld_b, z),
         testton,
-        windows: Rechteck::neu(testton.rechts() + 8, y(6), win_b, z),
+        windows: Rechteck::neu(win_x, y(6), win_b, z),
         hoehe: ausgabe_hoehe(z),
     }
 }
@@ -290,7 +302,7 @@ mod tests {
     fn ausgabe_felder() {
         for breite in [280, 320, 420] {
             let s = Rechteck::neu(12, 12, breite, 400);
-            let f = ausgabe(s, &M);
+            let f = audio(s, &M, true);
             for r in [
                 f.titel,
                 f.geraet_text,
@@ -324,12 +336,29 @@ mod tests {
     }
 
     #[test]
+    fn eingabe_ohne_testton() {
+        for breite in [280, 320, 420] {
+            let s = Rechteck::neu(400, 12, breite, 400);
+            let f = audio(s, &M, false);
+            assert_eq!(f.testton.b, 0);
+            assert_eq!(f.windows.x, s.x);
+            assert!(innerhalb(&f.windows, &s) && f.windows.b >= 110);
+            // alles andere wie bei der Ausgabe
+            let a = audio(s, &M, true);
+            assert_eq!(
+                (f.geraet, f.laut, f.balance, f.format),
+                (a.geraet, a.laut, a.balance, a.format)
+            );
+        }
+    }
+
+    #[test]
     fn beschriftung_hoechstens_40_prozent() {
         let m = Masse {
             beschriftung: 300,
             ..M
         };
-        let f = ausgabe(Rechteck::neu(0, 0, 300, 400), &m);
+        let f = audio(Rechteck::neu(0, 0, 300, 400), &m, true);
         assert_eq!(f.geraet.x, 120);
     }
 

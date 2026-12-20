@@ -16,6 +16,7 @@ mod bericht;
 mod einstellungen;
 mod farben;
 mod layout;
+mod pegel;
 mod steuerung;
 #[cfg(test)]
 mod versionsressource;

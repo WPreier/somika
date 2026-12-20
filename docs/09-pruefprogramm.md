@@ -62,7 +62,9 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/win/monitor.rs` | Monitore auflisten (Arbeitsfläche, Skalierung, Kennung) |
 | `src/layout.rs` | Layout-Berechnung in DIP nach docs/03 (Spalten, Felder, Umrechnung DIP/Pixel); unter Linux getestet |
 | `src/ausgabe.rs` | Prozent, Balance und Testton (Sinus, Umwandlung in das Geräteformat) für den Bereich Ausgabe; unter Linux getestet |
-| `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor) |
+| `src/win/fenster.rs` | das Programmfenster (Win32, Common Controls 6, DPI je Monitor); Ausgabe und Eingabe als gemeinsamer Audio-Bereich |
+| `src/pegel.rs` | Pegelanzeige: Segmente, Farbstufen, Abklingen; unter Linux getestet (ab 0.1.2) |
+| `src/win/pegelmesser.rs` | Aufnahme-Strom für die Pegelanzeige, verwirft die Daten sofort (ab 0.1.2) |
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |
 | `sicherheit/audits/` | Sicherheitsaudit je Meilenstein (ab 0.1.0) |

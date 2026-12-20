@@ -2,6 +2,17 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.2] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „dann mach weiter“ (M2). Was: Programm, Doku, CRA.
+
+* **Bereich Eingabe** (M2-1): Mikrofon wählen und als Standard setzen, Lautstärke, Stumm, Format, „In Windows öffnen“. Windows meldet Änderungen wie bei der Ausgabe sofort.
+* **Pegelanzeige** mit 20 Segmenten (grün, gelb, rot; hell, dunkel, Hochkontrast). Dafür ein eigener Aufnahme-Strom, nur solange das Fenster nicht minimiert ist; die Daten werden sofort ungelesen verworfen. Gesperrtes Mikrofon (Datenschutz) wird einmal gemeldet. Neu `src/pegel.rs` (getestet), `src/win/pegelmesser.rs`.
+* Zugriffstasten Alt+A (Ausgabe) und Alt+E (Eingabe); Eingabe: D, R, M, F.
+* Umbau: Ausgabe und Eingabe teilen sich einen Audio-Bereich im Fenster (`Bereich`, `layout::audio`).
+* Risikobewertung R-04 und Nutzerinformation zur Aufnahme ergänzt; neue Frage F-14 (Pegel automatisch oder erst nach Klick).
+* Testberichte für M2 in `docs/m2/`.
+
 ## [0.1.1] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „somika ist jetzt public, bitte passe alles daran an“. Was: Doku, SECURITY.md, Release-Hinweise.
@@ -210,6 +221,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.2]: https://github.com/WPreier/somika/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/WPreier/somika/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/WPreier/somika/compare/v0.0.20...v0.1.0
 [0.0.20]: https://github.com/WPreier/somika/compare/v0.0.19...v0.0.20

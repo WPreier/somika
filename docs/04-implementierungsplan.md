@@ -202,6 +202,29 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt (gern mit Bildschirmfoto:
 
 Eingabegerät, Eingangslautstärke, Pegelanzeige (eigener Capture-Strom, nur solange sichtbar), Mikrofonverstärkung (DeviceTopology), Format, „Mikrofon anhören“ (Loopback in eigenem Strom, mit Rückkopplungswarnung), Lautstärkemixer je App mit Programmsymbol, Ducking-Einstellung, Monoaudio. Monoaudio nach F-12 Variante a: Kontrollkästchen schreibt die Registry, Hinweis „Wirkt nach Ab- und Anmelden“, Verknüpfung „Sofort in Windows umschalten“.
 
+Aufgaben: **M2-1** Bereich Eingabe mit Pegelanzeige (0.1.2) · M2-2 Mikrofonverstärkung · M2-3 „Mikrofon anhören“ · M2-4 Lautstärkemixer · M2-5 Ducking und Monoaudio · M2-6 Info-Dialog und Knopf „Zurücksetzen“ (aus dem Audit 2026-12-19, M-5) und `cargo auditable` (M-4). Testberichte: [docs/m2](m2/README.md).
+
+**Stand 0.1.2 (20.12.2026):** **Bereich Eingabe** (M2-1) in der mittleren Spalte, gleich aufgebaut wie Ausgabe: Gerät (nur aktive Mikrofone), Rolle mit „Als Standard“, Lautstärke mit Zahl und Stumm, **Pegel**, Format, „In Windows öffnen“. Der Code der Ausgabe wurde dafür zu einem gemeinsamen Audio-Bereich umgebaut (Ausgabe und Eingabe teilen sich Layout, Benachrichtigungen, Tooltips und Farben).
+
+* **Pegelanzeige:** 20 Segmente, grün bis 70 %, gelb bis 90 %, rot darüber (Farben für hell und dunkel mit Kontrast ≥ 3 : 1 getestet, im Hochkontrast Systemfarben). Steigt sofort, fällt in einer Sekunde ab. Windows misst den Pegel eines Mikrofons nur, solange ein Programm aufnimmt; somika öffnet dafür einen eigenen Aufnahme-Strom, **nur solange das Fenster nicht minimiert ist**, und verwirft die Daten sofort, ungelesen. Windows zeigt währenddessen das Mikrofon-Symbol in der Taskleiste („somika verwendet Ihr Mikrofon“). Ist das Mikrofon für Desktop-Apps gesperrt (Einstellungen › Datenschutz und Sicherheit › Mikrofon), steht das einmal in der Hinweiszeile.
+* **Zugriffstasten:** Alt+**A** springt zur Auswahl Ausgabe, Alt+**E** zur Auswahl Eingabe (docs/03). Eingabe: Als Standar**d**, Lautstä**r**ke, Stu**m**m, In Windows ö**f**fnen.
+* Bekannt: Im ganz schmalen Fenster (unter 640 Punkte) passt die Eingabe nicht mehr ganz hinein; Bildlauf folgt in M5.
+
+### So testest Du den Bereich Eingabe (ab somika 0.1.2)
+
+1. somika 0.1.2 von der [Release-Seite](https://github.com/WPreier/somika/releases) holen und starten. In der Mitte steht jetzt **EINGABE**.
+2. **Gerät:** Die Liste zeigt die aktiven Mikrofone, das Standard-Mikrofon ist gewählt; Rolle wie in Einstellungen › System › Sound › Eingabe.
+3. **Pegel:** Ins Mikrofon sprechen. Bewegen sich die Segmente wie die Anzeige „Eingangslautstärke“ in den Windows-Einstellungen? Laut klatschen: gelb/rot? Erscheint das Mikrofon-Symbol in der Taskleiste, und nennt es somika?
+4. **Minimieren:** somika minimieren. Verschwindet das Mikrofon-Symbol (bzw. somika daraus) nach ein paar Sekunden? Wiederherstellen: Pegel läuft wieder.
+5. **Lautstärke und Stumm:** Regler bewegen und Stumm setzen; folgt die Anzeige in den Windows-Einstellungen? Umgekehrt in Windows ändern: folgt somika sofort?
+6. **Als Standard:** anderes Mikrofon wählen, „Als Standard“; danach das bisherige wieder.
+7. **Abziehen:** ein USB-Headset abziehen und wieder anstecken: Liste aktualisiert sich, kein Absturz.
+8. **Tastatur:** Alt+A, Alt+E, Alt+R, Alt+M ausprobieren.
+9. **Dunkelmodus** einschalten: Pegelanzeige gut lesbar? Optional Hochkontrast.
+10. Optional: Einstellungen › Datenschutz und Sicherheit › Mikrofon › „Desktop-Apps Zugriff auf Ihr Mikrofon erlauben“ **aus**, somika neu starten: verständlicher Hinweis statt Pegel? Danach wieder einschalten.
+
+Bitte melde mir je Punkt ja/nein und was Dir auffällt.
+
 ## M3 Kamera: Vorschau und Regler (0.3.0, 8 PT)
 
 Kameraliste mit Hot-Plug, Vorschau (Source Reader → RGB32 → GDI), Seitenverhältnis und Drehung, ProcAmp- und CameraControl-Regler mit Auto, „Weitere Regler“, Standardwert per Doppelklick, Freigabe der Kamera beim Minimieren, Fehlermeldungen (belegt, kein Zugriff → Link zu `ms-settings:privacy-webcam`).

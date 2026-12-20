@@ -10,6 +10,7 @@ pub mod fenster;
 pub mod kamera;
 pub mod melder;
 pub mod monitor;
+pub mod pegelmesser;
 pub mod policy_config;
 pub mod system;
 pub mod testton;

@@ -40,6 +40,34 @@ pub const DUNKEL_TEXT: u32 = rgb(0xff, 0xff, 0xff);
 /// Text gesperrter Felder (Kontrast zu #202020 ≥ 4,5 : 1)
 pub const DUNKEL_TEXT_GESPERRT: u32 = rgb(0x9d, 0x9d, 0x9d);
 
+/// Farben der Pegelanzeige (ab 0.1.2): leuchtend grün, gelb, rot und das dunkle Segment, je für
+/// hell und dunkel. Im Hochkontrast nimmt somika die Systemfarben (Markierung, grauer Text).
+/// Leuchtende Segmente heben sich vom Hintergrund mit mindestens 3 : 1 ab (WCAG 1.4.11).
+pub struct PegelFarben {
+    pub gruen: u32,
+    pub gelb: u32,
+    pub rot: u32,
+    pub aus: u32,
+}
+
+/// Hintergrund im hellen Modus (`COLOR_BTNFACE` von Windows 11)
+#[cfg(test)]
+pub const HELL_HINTERGRUND: u32 = rgb(0xf0, 0xf0, 0xf0);
+
+pub const PEGEL_HELL: PegelFarben = PegelFarben {
+    gruen: rgb(0x10, 0x7c, 0x10),
+    gelb: rgb(0x8a, 0x5d, 0x00),
+    rot: rgb(0xc4, 0x2b, 0x1c),
+    aus: rgb(0xd1, 0xd1, 0xd1),
+};
+
+pub const PEGEL_DUNKEL: PegelFarben = PegelFarben {
+    gruen: rgb(0x6c, 0xcb, 0x5f),
+    gelb: rgb(0xfc, 0xe1, 0x00),
+    rot: rgb(0xff, 0x99, 0xa4),
+    aus: rgb(0x3d, 0x3d, 0x3d),
+};
+
 /// Kontrastverhältnis nach WCAG 2.x zwischen zwei `COLORREF`-Farben (Prüfung der Farbwahl).
 #[cfg(test)]
 pub fn kontrast(a: u32, b: u32) -> f64 {
@@ -79,5 +107,18 @@ mod tests {
         assert!(kontrast(DUNKEL_TEXT, DUNKEL_LISTE) >= 7.0);
         assert!(kontrast(DUNKEL_TEXT_GESPERRT, DUNKEL_HINTERGRUND) >= 4.5);
         assert!(kontrast(DUNKEL_TEXT_GESPERRT, DUNKEL_LISTE) >= 4.5);
+    }
+
+    #[test]
+    fn pegel_sichtbar() {
+        for (f, hg) in [
+            (&PEGEL_HELL, HELL_HINTERGRUND),
+            (&PEGEL_DUNKEL, DUNKEL_HINTERGRUND),
+        ] {
+            for an in [f.gruen, f.gelb, f.rot] {
+                assert!(kontrast(an, hg) >= 3.0, "{an:06X} auf {hg:06X}");
+                assert!(kontrast(an, f.aus) >= 2.5, "{an:06X} neben {:06X}", f.aus);
+            }
+        }
     }
 }

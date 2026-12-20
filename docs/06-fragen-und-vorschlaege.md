@@ -27,6 +27,8 @@ Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus fol
 | F-13 | Repository öffentlich machen? Solange es privat war, sahen nur Berechtigte die Releases, und GitHubs „Private Vulnerability Reporting“ und Security Advisories ließen sich nicht nutzen. | **erledigt 20.12.2026:** öffentlich (Entscheidung des Herstellers). Vorher geprüft: keine Geheimnisse im Repository und in der Git-Geschichte. Noch zu tun beim Hersteller: Settings › Security › „Private vulnerability reporting“ einschalten (Claude darf diese Einstellung nicht ändern) |
 | F-09 (Erinnerung 19.12.2026) | SmartScreen warnt beim Start (W-31a), bis die exe signiert ist. | offen; 0.1.0 auf Wunsch ohne Signatur |
 
+| F-14 | **Pegelanzeige der Eingabe (0.1.2):** somika misst den Pegel automatisch, solange das Fenster offen und nicht minimiert ist, wie die Windows-Einstellungen. Dafür nimmt es vom Mikrofon auf (Daten werden sofort verworfen), und Windows zeigt die ganze Zeit „somika verwendet Ihr Mikrofon“. Alternative: Pegel erst nach Klick auf „Pegel messen“ (und nach 60 s von selbst aus). Welche Variante? | offen; gebaut ist „automatisch“ |
+
 ## Änderungsvorschläge
 
 | Nr. | Vorschlag | Begründung |
