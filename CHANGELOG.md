@@ -2,6 +2,16 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.1] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M3 starten“. Was: Programm, Doku, CRA.
+
+* **Bereich Kamera** (M3-1) statt des Platzhalters: Auswahl der Kamera (Alt+K), **Live-Vorschau** mit dem Seitenverhältnis der Kamera, Statuszeile mit Format und Bildrate, Knöpfe „■ Vorschau anhalten“ (Alt+C) und „In Windows öffnen“ (Alt+Ö).
+* Die Vorschau läuft nur, solange das Fenster nicht minimiert ist, und gibt die Kamera beim Minimieren, Anhalten, Wechseln und Schließen frei (R-04). Bilder liegen nur im Arbeitsspeicher und werden nie gespeichert.
+* Verständliche Fehler: Kamera belegt, getrennt, vom Windows-Datenschutz gesperrt (dann öffnet „In Windows öffnen“ Datenschutz › Kamera). Neue und abgezogene Kameras erkennt somika ohne Neustart.
+* Neue Module `src/vorschau.rs` (5 Tests) und `src/win/vorschau.rs` (eigener Thread, Source Reader von Media Foundation), `layout::kamera` (2 Tests), `kamera::liste`. 64 Tests.
+* Neue Frage F-15 (Vorschau automatisch oder erst auf Klick). Noch nicht auf echter Hardware geprüft (W-38).
+
 ## [0.2.0] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (Tests W-35 bis W-37 mit 0.1.11 auf WOLFI-W1126 bestanden). Was: Programm, CI, Doku, Audit.
@@ -305,6 +315,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.1]: https://github.com/WPreier/somika/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/WPreier/somika/compare/v0.1.11...v0.2.0
 [0.1.11]: https://github.com/WPreier/somika/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/WPreier/somika/compare/v0.1.9...v0.1.10

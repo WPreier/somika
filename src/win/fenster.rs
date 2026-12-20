@@ -22,29 +22,42 @@
 //!   des Benutzers (`super::system::audio_zahl_setzen`, `crate::steuerung`).
 //! * 0.1.11: Fußzeile mit **Zurücksetzen…** (löscht somika.ini nach Rückfrage) und **Über somika**
 //!   (auch F1): Task-Dialog mit Version, Hersteller, Lizenz und Links (`crate::info`).
+//! * 0.2.1: Bereich **Kamera** mit Auswahl, Live-Vorschau (`super::vorschau`, `crate::vorschau`),
+//!   Statuszeile und „In Windows öffnen“. Die Vorschau läuft nur, solange das Fenster nicht
+//!   minimiert ist (R-04); neue oder getrennte Kameras erkennt somika über `WM_DEVICECHANGE`.
 
 use super::anhoeren::{self, Anhoeren, WM_ANHOEREN_ENDE};
 use super::audio::{self, Endpunkt, Mixer, Pegel};
+use super::com::MediaFoundation;
 use super::fehler;
+use super::kamera;
 use super::melder::{self, GeraeteAnmeldung, PegelAnmeldung, WM_GERAETE, WM_PEGEL};
 use super::monitor;
 use super::pegelmesser::Pegelmesser;
 use super::testton::{self, WM_TESTTON_ENDE};
 use super::topologie::Verstaerkung;
+use super::vorschau::{Vorschau, WM_BILD, WM_VORSCHAU_ENDE};
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
 use crate::info;
+use crate::layout::KameraFelder;
 use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
 use crate::steuerung;
 use crate::verstaerkung;
+use crate::vorschau;
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::Foundation::COLORREF;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLACK_BRUSH, DIB_RGB_COLORS, DT_CENTER, DT_SINGLELINE,
+    DT_VCENTER, DrawTextW, ExcludeClipRect, GetStockObject, HALFTONE, RestoreDC, SRCCOPY, SaveDC,
+    SetBkMode, SetBrushOrgEx, SetStretchBltMode, StretchDIBits, TRANSPARENT,
+};
 use windows::Win32::Graphics::Gdi::{
     COLOR_BTNFACE, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, CreateFontIndirectW, CreateSolidBrush,
     DeleteObject, FillRect, GetDC, GetSysColorBrush, GetTextExtentPoint32W, HBRUSH, HDC, HFONT,
@@ -85,6 +98,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST,
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
+use windows::Win32::UI::WindowsAndMessaging::{DBT_DEVNODES_CHANGED, WM_DEVICECHANGE};
 use windows::Win32::UI::WindowsAndMessaging::{
     MB_ICONINFORMATION, MB_ICONQUESTION, SW_RESTORE, WM_HELP,
 };
@@ -111,6 +125,15 @@ const V_DUCKING: i32 = 8;
 /// Knöpfe der Fußzeile
 const ID_ZURUECKSETZEN: i32 = 901;
 const ID_INFO: i32 = 902;
+/// Kamera-Bereich (ab 0.2.1): Auswahl, Knopf „Vorschau anhalten“, Knopf „In Windows öffnen“
+const ID_KAMERA: i32 = 401;
+const ID_VORSCHAU: i32 = 402;
+const ID_KAMERA_WINDOWS: i32 = 403;
+/// Nach einer Geräteänderung (`WM_DEVICECHANGE`) die Kameraliste einmal nach 500 ms neu lesen
+const TAKT_KAMERA: usize = 4;
+const TAKT_KAMERA_MS: u32 = 500;
+/// `E_ACCESSDENIED`: der Windows-Datenschutz sperrt die Kamera
+const ZUGRIFF_VERWEIGERT: u32 = 0x8007_0005;
 const TAKT: usize = 1;
 /// Takt der Pegelanzeige (läuft nur, solange gemessen wird)
 const TAKT_PEGEL: usize = 2;
@@ -980,6 +1003,243 @@ impl MixerAnzeige {
     }
 }
 
+/// Kamera-Bereich (ab 0.2.1).
+struct KameraAnzeige {
+    titel: HWND,
+    geraet_text: HWND,
+    geraet: HWND,
+    /// Vorschau (`SS_OWNERDRAW`, gemalt in `vorschau_malen`)
+    bild: HWND,
+    status: HWND,
+    anhalten: HWND,
+    windows: HWND,
+    /// Name und symbolischer Link je Kamera (Reihenfolge von Windows)
+    liste: Vec<(String, String)>,
+    /// Liste wurde mindestens einmal gelesen
+    geladen: bool,
+    /// Symbolischer Link der gewählten Kamera
+    gewaehlt: Option<String>,
+    vorschau: Option<Vorschau>,
+    /// Vom Benutzer angehalten (Knopf)
+    angehalten: bool,
+    /// Vorschau ist für diese Kamera gescheitert: kein neuer Versuch, bis eine andere Kamera
+    /// gewählt, der Knopf gedrückt oder das Fenster wieder sichtbar wird
+    gescheitert: Option<String>,
+    /// HRESULT des letzten Fehlers (Zugriff verweigert: Knopf öffnet den Datenschutz)
+    fehler_code: u32,
+    /// Seitenverhältnis des laufenden Bildes (0, 0: noch keines, Layout nimmt 16:9)
+    seiten: Cell<(u32, u32)>,
+    /// Statuszeile zeigt schon Format und Bildrate der laufenden Vorschau
+    status_gezeigt: bool,
+}
+
+impl KameraAnzeige {
+    fn alle(&self) -> Vec<HWND> {
+        vec![
+            self.titel,
+            self.geraet_text,
+            self.geraet,
+            self.bild,
+            self.status,
+            self.anhalten,
+            self.windows,
+        ]
+    }
+
+    fn status(&self, u: &Umgebung, t: &str) {
+        text_setzen(self.status, t);
+        u.tipp_setzen(self.status, t);
+    }
+
+    fn anordnen(&self, f: &KameraFelder, zeile: i32, dpi: u32) {
+        setzen_dip(self.titel, f.titel, dpi);
+        setzen_dip(self.geraet_text, f.geraet_text, dpi);
+        // Auswahlliste: Höhe schließt die aufgeklappte Liste ein
+        let mut g = f.geraet;
+        g.h += 8 * zeile;
+        setzen_dip(self.geraet, g, dpi);
+        setzen_dip(self.bild, f.bild, dpi);
+        zeigen(self.bild, f.bild.h > 0);
+        setzen_dip(self.status, f.status, dpi);
+        setzen_dip(self.anhalten, f.anhalten, dpi);
+        setzen_dip(self.windows, f.windows, dpi);
+    }
+
+    /// Kameras neu lesen; die gewählte bleibt, wenn es sie noch gibt.
+    fn liste_laden(&mut self, u: &Umgebung) {
+        let neu = match kamera::liste() {
+            Ok(l) => l,
+            Err(e) => {
+                self.status(u, &format!("Kameras nicht lesbar: {}", fehler(&e)));
+                Vec::new()
+            }
+        };
+        if self.geladen && neu == self.liste {
+            return;
+        }
+        self.geladen = true;
+        self.liste = neu;
+        senden(self.geraet, CB_RESETCONTENT, 0, 0);
+        for (name, _) in &self.liste {
+            let t = hs(name);
+            senden(self.geraet, CB_ADDSTRING, 0, t.as_ptr() as isize);
+        }
+        let index = self
+            .gewaehlt
+            .as_ref()
+            .and_then(|l| self.liste.iter().position(|(_, x)| x == l))
+            .or((!self.liste.is_empty()).then_some(0));
+        match index {
+            Some(i) => {
+                senden(self.geraet, CB_SETCURSEL, i, 0);
+                self.waehlen(u, i);
+            }
+            None => {
+                self.gewaehlt = None;
+                self.vorschau = None;
+                u.tipp_setzen(self.geraet, "");
+                self.status(u, "Keine Kamera gefunden.");
+            }
+        }
+        aktiv_setzen(self.geraet, !self.liste.is_empty());
+    }
+
+    fn waehlen(&mut self, u: &Umgebung, i: usize) {
+        let Some((name, link)) = self.liste.get(i) else {
+            return;
+        };
+        u.tipp_setzen(self.geraet, name);
+        if self.gewaehlt.as_ref() != Some(link) {
+            self.gewaehlt = Some(link.clone());
+            self.gescheitert = None;
+        }
+    }
+
+    /// Knopf „Vorschau anhalten“ bzw. „Vorschau starten“.
+    fn umschalten(&mut self) {
+        if self.gescheitert.is_some() && self.gescheitert == self.gewaehlt {
+            // nach einem Fehler: noch einmal versuchen
+            self.gescheitert = None;
+            self.angehalten = false;
+        } else {
+            self.angehalten = !self.angehalten;
+        }
+    }
+
+    fn knopf(&self) {
+        text_setzen(
+            self.anhalten,
+            if self.vorschau.is_some() {
+                "■ Vors&chau anhalten"
+            } else {
+                "▶ Vors&chau starten"
+            },
+        );
+        aktiv_setzen(self.anhalten, self.gewaehlt.is_some());
+    }
+
+    fn neu_malen(&self) {
+        // SICHER: eigenes Steuerelement.
+        let _ = unsafe { InvalidateRect(Some(self.bild), None, false) };
+    }
+
+    /// Vorschau starten oder beenden, je nach Fenster, Knopf und Auswahl (R-04: nur solange das
+    /// Fenster nicht minimiert ist).
+    fn nachfuehren(&mut self, u: &Umgebung, minimiert: bool) {
+        if minimiert {
+            // wieder sichtbar: gescheiterte Kamera noch einmal versuchen
+            self.gescheitert = None;
+        }
+        let soll = !minimiert
+            && !self.angehalten
+            && self.gewaehlt.is_some()
+            && self.gescheitert != self.gewaehlt;
+        if !soll {
+            if self.vorschau.take().is_some() && self.angehalten {
+                self.status(u, "Vorschau angehalten – die Kamera ist frei.");
+            }
+        } else if self.vorschau.as_ref().map(Vorschau::link) != self.gewaehlt.as_deref()
+            && let Some(link) = &self.gewaehlt
+        {
+            self.vorschau = Some(Vorschau::starten(link, u.hwnd));
+            self.status_gezeigt = false;
+            self.status(u, "Kamera wird gestartet …");
+        }
+        self.neu_malen();
+        self.knopf();
+    }
+
+    /// WM_BILD: neues Bild malen. Ergebnis: Seitenverhältnis hat sich geändert (Layout neu).
+    fn bild_da(&mut self, u: &Umgebung, nummer: usize) -> bool {
+        let Some(v) = &self.vorschau else {
+            return false;
+        };
+        if v.nummer() != nummer {
+            return false;
+        }
+        v.abgeholt();
+        let mut neu = false;
+        if !self.status_gezeigt
+            && let Some(t) = v.typ()
+        {
+            self.status_gezeigt = true;
+            self.fehler_code = 0;
+            self.status(u, &vorschau::status_text(&t));
+            if self.seiten.get() != (t.b, t.h) {
+                self.seiten.set((t.b, t.h));
+                neu = true;
+            }
+        }
+        self.neu_malen();
+        neu
+    }
+
+    /// WM_VORSCHAU_ENDE: Vorschau ist von selbst beendet (Fehler, Kamera getrennt).
+    fn ende(&mut self, u: &Umgebung, nummer: usize, mit_fehler: bool) {
+        if self.vorschau.as_ref().map(Vorschau::nummer) != Some(nummer) {
+            return;
+        }
+        let Some(v) = self.vorschau.take() else {
+            return;
+        };
+        self.gescheitert = Some(v.link().to_string());
+        if mit_fehler {
+            let (text, code) = v.fehler();
+            self.fehler_code = code;
+            let t = vorschau::fehlertext(code)
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("Vorschau nicht möglich: {text}"));
+            self.status(u, &t);
+        } else {
+            self.status(u, "Vorschau beendet.");
+        }
+        self.neu_malen();
+        self.knopf();
+    }
+
+    /// Text in der leeren Vorschau.
+    fn leer_text(&self) -> &'static str {
+        if self.gewaehlt.is_none() {
+            "Keine Kamera"
+        } else if self.vorschau.is_some() {
+            ""
+        } else if self.angehalten {
+            "Vorschau angehalten"
+        } else {
+            "Keine Vorschau"
+        }
+    }
+
+    /// Kamera-Einstellungen von Windows; nach „Zugriff verweigert“ den Datenschutz.
+    fn windows_oeffnen(&self, hwnd: HWND) {
+        if self.fehler_code == ZUGRIFF_VERWEIGERT {
+            einstellungen_oeffnen(hwnd, w!("ms-settings:privacy-webcam"));
+        } else {
+            einstellungen_oeffnen(hwnd, w!("ms-settings:camera"));
+        }
+    }
+}
+
 struct Zustand {
     hwnd: HWND,
     dpi: u32,
@@ -987,7 +1247,9 @@ struct Zustand {
     masse: Masse,
     aus: Bereich,
     ein: Bereich,
-    kamera: HWND,
+    kamera: KameraAnzeige,
+    /// Media Foundation für die Kameraliste im Fenster-Thread (None: Start gescheitert)
+    _mf: Option<MediaFoundation>,
     hinweis: HWND,
     takt: u32,
     /// Benachrichtigungen von Windows (None: Anmeldung gescheitert, dann Nachlesen im Takt).
@@ -1025,10 +1287,18 @@ impl Zustand {
         }
     }
 
+    /// Knöpfe außerhalb der Audio-Bereiche (Fußzeile, Kamera)
+    fn knoepfe(&self) -> Vec<HWND> {
+        let mut v = self.fuss.to_vec();
+        v.extend([self.kamera.anhalten, self.kamera.windows]);
+        v
+    }
+
     fn alle(&self) -> Vec<HWND> {
         let mut v = self.aus.f.alle();
         v.extend(self.ein.f.alle());
-        v.extend([self.kamera, self.hinweis]);
+        v.extend(self.kamera.alle());
+        v.push(self.hinweis);
         v.extend(self.fuss);
         v.extend(self.mixer.alle());
         v
@@ -1046,6 +1316,7 @@ impl Zustand {
             "■ Anhören beenden",
             "In Windows umschalten",
             "Monoaudio",
+            "▶ Vorschau starten",
         ]);
         let g = messen(self.hwnd, self.schrift, &texte);
         let d = |px: i32| layout::dip(px, dpi);
@@ -1060,7 +1331,8 @@ impl Zustand {
                 .cx
                 .max(g[n + 3].cx)
                 .max(g[n + 5].cx)
-                .max(g[n + 6].cx))
+                .max(g[n + 6].cx)
+                .max(g[n + 8].cx))
                 + 24,
             kaestchen: d(g[n + 7].cx) + 26,
         };
@@ -1106,11 +1378,8 @@ impl Zustand {
                 )
             };
         };
-        let k = ber.kamera;
-        setzen(
-            self.kamera,
-            Rechteck::neu(k.x, k.y, k.b, (2 * m.zeile).min(k.h.max(m.zeile))),
-        );
+        let fk = layout::kamera(ber.kamera, m, self.kamera.seiten.get(), h);
+        self.kamera.anordnen(&fk, m.zeile, dpi);
         let fuss = layout::fuss(ber.hinweis, m.knopf);
         setzen(self.hinweis, fuss.hinweis);
         setzen(self.fuss[0], fuss.zuruecksetzen);
@@ -1370,8 +1639,42 @@ impl Zustand {
         self.messen_nachfuehren();
     }
 
+    /// Kameraliste neu lesen (Start, `WM_DEVICECHANGE`) und die Vorschau nachführen.
+    fn kamera_liste(&mut self) {
+        let u = self.u();
+        self.kamera.liste_laden(&u);
+        self.kamera_nachfuehren();
+    }
+
+    fn kamera_nachfuehren(&mut self) {
+        let u = self.u();
+        self.kamera.nachfuehren(&u, self.minimiert);
+    }
+
     fn befehl(&mut self, id: i32, code: u32) {
         let u = self.u();
+        match id {
+            ID_KAMERA => {
+                if code == CBN_SELCHANGE {
+                    let i = senden(self.kamera.geraet, CB_GETCURSEL, 0, 0);
+                    if i >= 0 {
+                        self.kamera.waehlen(&u, i as usize);
+                    }
+                    self.kamera_nachfuehren();
+                }
+                return;
+            }
+            ID_VORSCHAU => {
+                self.kamera.umschalten();
+                self.kamera_nachfuehren();
+                return;
+            }
+            ID_KAMERA_WINDOWS => {
+                self.kamera.windows_oeffnen(self.hwnd);
+                return;
+            }
+            _ => {}
+        }
         if id == BASIS_AUSGABE + V_TESTTON {
             let Some((gid, _)) = &self.aus.aktuell else {
                 return;
@@ -1479,6 +1782,7 @@ fn farben_anwenden(
     bereiche: [&Felder; 2],
     kaestchen: &[HWND],
     knoepfe: &[HWND],
+    listen: &[HWND],
     tipp: Option<HWND>,
 ) -> Modus {
     let modus = super::system::farbmodus();
@@ -1534,6 +1838,9 @@ fn farben_anwenden(
         }
         for &k in knoepfe {
             thema(k, w!("DarkMode_Explorer"));
+        }
+        for &l in listen {
+            thema(l, w!("DarkMode_CFD"));
         }
         if let Some(t) = tipp {
             thema(t, w!("DarkMode_Explorer"));
@@ -1603,6 +1910,73 @@ fn pegel_malen(d: &DRAWITEMSTRUCT, spitze: f32, modus: Modus, an: bool) {
     }
 }
 
+/// Vorschau malen: neuestes Bild eingepasst (Seitenverhältnis bleibt), Ränder schwarz; ohne
+/// Bild ein kurzer Text in der Mitte.
+fn vorschau_malen(d: &DRAWITEMSTRUCT, v: Option<&Vorschau>, leer: &str, schrift: HFONT) {
+    let hdc = d.hDC;
+    let r = d.rcItem;
+    let flaeche = (r.right - r.left, r.bottom - r.top);
+    // SICHER: Gerätekontext und Rechteck kommen von Windows für WM_DRAWITEM; der Zustand des
+    // Gerätekontexts wird mit SaveDC/RestoreDC wiederhergestellt; die Bilddaten passen zu Breite
+    // und Höhe (`Bild::gueltig`) und bleiben während des Aufrufs gesperrt.
+    unsafe {
+        let zustand = SaveDC(hdc);
+        let gemalt = v
+            .and_then(|v| {
+                v.mit_bild(|b| {
+                    let (x, y, w, h) = vorschau::einpassen((b.b, b.h), flaeche);
+                    let info = BITMAPINFO {
+                        bmiHeader: BITMAPINFOHEADER {
+                            biSize: core::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                            biWidth: b.b as i32,
+                            // negativ: Zeilen von oben nach unten
+                            biHeight: -(b.h as i32),
+                            biPlanes: 1,
+                            biBitCount: 32,
+                            biCompression: BI_RGB.0,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    };
+                    SetStretchBltMode(hdc, HALFTONE);
+                    let _ = SetBrushOrgEx(hdc, 0, 0, None);
+                    StretchDIBits(
+                        hdc,
+                        r.left + x,
+                        r.top + y,
+                        w,
+                        h,
+                        0,
+                        0,
+                        b.b as i32,
+                        b.h as i32,
+                        Some(b.pixel.as_ptr() as *const core::ffi::c_void),
+                        &info,
+                        DIB_RGB_COLORS,
+                        SRCCOPY,
+                    );
+                    ExcludeClipRect(hdc, r.left + x, r.top + y, r.left + x + w, r.top + y + h);
+                })
+            })
+            .is_some();
+        FillRect(hdc, &r, HBRUSH(GetStockObject(BLACK_BRUSH).0));
+        if !gemalt && !leer.is_empty() {
+            SelectObject(hdc, HGDIOBJ(schrift.0));
+            SetBkMode(hdc, TRANSPARENT);
+            SetTextColor(hdc, COLORREF(farben::DUNKEL_TEXT_GESPERRT));
+            let mut text: Vec<u16> = leer.encode_utf16().collect();
+            let mut rc = r;
+            DrawTextW(
+                hdc,
+                &mut text,
+                &mut rc,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+            );
+        }
+        let _ = RestoreDC(hdc, zustand);
+    }
+}
+
 fn zustand(hwnd: HWND) -> Option<&'static RefCell<Zustand>> {
     // SICHER: GWLP_USERDATA enthält entweder 0 oder den Zeiger aus `Box::into_raw` in `starten`,
     // der bis nach dem Ende der Nachrichtenschleife gültig bleibt.
@@ -1630,6 +2004,7 @@ unsafe extern "system" fn fensterfunktion(
                             z.messen_nachfuehren();
                             z.mixer_takt();
                             z.mixer_lesen();
+                            z.kamera_nachfuehren();
                         }
                     }
                     Err(_) => {
@@ -1789,11 +2164,20 @@ unsafe extern "system" fn fensterfunktion(
         WM_DRAWITEM => {
             // SICHER: bei WM_DRAWITEM zeigt lparam auf eine gültige DRAWITEMSTRUCT.
             let d = unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) };
-            if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow())
-                && d.hwndItem == z.ein.f.zweit
-            {
-                pegel_malen(d, z.ein.spitze, z.modus, z.ein.messer.is_some());
-                return LRESULT(1);
+            if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow()) {
+                if d.hwndItem == z.ein.f.zweit {
+                    pegel_malen(d, z.ein.spitze, z.modus, z.ein.messer.is_some());
+                    return LRESULT(1);
+                }
+                if d.hwndItem == z.kamera.bild {
+                    vorschau_malen(
+                        d,
+                        z.kamera.vorschau.as_ref(),
+                        z.kamera.leer_text(),
+                        z.schrift,
+                    );
+                    return LRESULT(1);
+                }
             }
         }
         WM_ERASEBKGND => {
@@ -1810,7 +2194,15 @@ unsafe extern "system" fn fensterfunktion(
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 let k = z.mixer.kaestchen();
-                z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &k, &z.fuss, z.tipp);
+                let kn = z.knoepfe();
+                z.modus = farben_anwenden(
+                    hwnd,
+                    [&z.aus.f, &z.ein.f],
+                    &k,
+                    &kn,
+                    &[z.kamera.geraet],
+                    z.tipp,
+                );
                 z.ein.pegel_malen();
             }
         }
@@ -1826,6 +2218,36 @@ unsafe extern "system" fn fensterfunktion(
                 }
             }
             return LRESULT(0);
+        }
+        WM_BILD | WM_VORSCHAU_ENDE => {
+            match zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                Some(Ok(mut z)) => {
+                    let u = z.u();
+                    let nummer = lparam.0 as usize;
+                    if msg == WM_BILD {
+                        if z.kamera.bild_da(&u, nummer) {
+                            z.layout();
+                        }
+                    } else {
+                        z.kamera.ende(&u, nummer, wparam.0 != 0);
+                    }
+                }
+                Some(Err(_)) => {
+                    // gerade beschäftigt: später noch einmal (sonst bliebe WM_BILD aus)
+                    // SICHER: eigene Nachricht an das eigene Fenster.
+                    let _ = unsafe { PostMessageW(Some(hwnd), msg, wparam, lparam) };
+                }
+                None => {}
+            }
+            return LRESULT(0);
+        }
+        WM_DEVICECHANGE => {
+            if wparam.0 == DBT_DEVNODES_CHANGED as usize {
+                // Meldungen kommen in Schüben: einmal nach 500 ms nachlesen
+                // SICHER: eigenes Fenster und eigener Takt.
+                unsafe { SetTimer(Some(hwnd), TAKT_KAMERA, TAKT_KAMERA_MS, None) };
+            }
+            return LRESULT(1);
         }
         WM_TESTTON_ENDE => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
@@ -1848,6 +2270,10 @@ unsafe extern "system" fn fensterfunktion(
                     z.ein.pegel_takt();
                 } else if wparam.0 == TAKT_MIXER {
                     z.mixer_lesen();
+                } else if wparam.0 == TAKT_KAMERA {
+                    // SICHER: eigenes Fenster und eigener Takt.
+                    let _ = unsafe { KillTimer(Some(hwnd), TAKT_KAMERA) };
+                    z.kamera_liste();
                 } else {
                     z.takt();
                 }
@@ -1855,11 +2281,16 @@ unsafe extern "system" fn fensterfunktion(
             return LRESULT(0);
         }
         WM_DESTROY => {
+            // Kamera sofort freigeben
+            if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                z.kamera.vorschau = None;
+            }
             // SICHER: eigenes Fenster und eigener Takt.
             unsafe {
                 let _ = KillTimer(Some(hwnd), TAKT);
                 let _ = KillTimer(Some(hwnd), TAKT_PEGEL);
                 let _ = KillTimer(Some(hwnd), TAKT_MIXER);
+                let _ = KillTimer(Some(hwnd), TAKT_KAMERA);
                 PostQuitMessage(0);
             }
             return LRESULT(0);
@@ -2345,7 +2776,47 @@ pub fn starten(version: &str) -> Result<(), String> {
         felder_anlegen(hwnd, Seite::Eingabe).map_err(e)?,
     );
     let statik = w!("STATIC");
-    let kamera = kind(hwnd, statik, "KAMERA\r\nfolgt mit 0.3.0", 0, 0).map_err(e)?;
+    // Zugriffstasten Kamera: K (Titel → Auswahl), C (Vorschau), Ö (In Windows öffnen)
+    let knopf_k = WS_TABSTOP.0 | BS_PUSHBUTTON as u32;
+    let kamera = KameraAnzeige {
+        titel: kind(hwnd, statik, "&KAMERA", SS_ZEILE, 0).map_err(e)?,
+        geraet_text: kind(hwnd, statik, "Gerät", SS_ZEILE, 0).map_err(e)?,
+        geraet: kind(
+            hwnd,
+            w!("COMBOBOX"),
+            "",
+            WS_TABSTOP.0 | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
+            ID_KAMERA,
+        )
+        .map_err(e)?,
+        bild: kind(hwnd, statik, "", SS_OWNERDRAW, 0).map_err(e)?,
+        status: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_NOTIFY, 0).map_err(e)?,
+        anhalten: kind(
+            hwnd,
+            w!("BUTTON"),
+            "■ Vors&chau anhalten",
+            knopf_k,
+            ID_VORSCHAU,
+        )
+        .map_err(e)?,
+        windows: kind(
+            hwnd,
+            w!("BUTTON"),
+            "In Windows &öffnen",
+            knopf_k,
+            ID_KAMERA_WINDOWS,
+        )
+        .map_err(e)?,
+        liste: Vec::new(),
+        geladen: false,
+        gewaehlt: None,
+        vorschau: None,
+        angehalten: false,
+        gescheitert: None,
+        fehler_code: 0,
+        seiten: Cell::new((0, 0)),
+        status_gezeigt: false,
+    };
     let hinweis = kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?;
     // Mixer zuletzt: Alt+X springt zum ersten Regler (die Zeilen folgen in der Tab-Reihenfolge)
     let mixer = MixerAnzeige {
@@ -2373,6 +2844,12 @@ pub fn starten(version: &str) -> Result<(), String> {
     tipp_ziele.extend(ein.f.boost.map(|[_, regler, _]| regler));
     tipp_ziele.extend(aus.f.mono.into_iter().flatten());
     tipp_ziele.extend(ein.f.ducking.map(|[_, liste]| liste));
+    tipp_ziele.extend([
+        kamera.geraet,
+        kamera.status,
+        kamera.anhalten,
+        kamera.windows,
+    ]);
     let tipp = tooltip(hwnd, &tipp_ziele);
     let mut z = Zustand {
         hwnd,
@@ -2389,6 +2866,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         aus,
         ein,
         kamera,
+        _mf: MediaFoundation::starten().ok(),
         hinweis,
         takt: 0,
         geraete_melder: audio::geraete_aufzaehler()
@@ -2412,7 +2890,15 @@ pub fn starten(version: &str) -> Result<(), String> {
         maximiert: Cell::new(false),
     };
     z.schrift_setzen();
-    z.modus = farben_anwenden(hwnd, [&z.aus.f, &z.ein.f], &[], &z.fuss, z.tipp);
+    let kn = z.knoepfe();
+    z.modus = farben_anwenden(
+        hwnd,
+        [&z.aus.f, &z.ein.f],
+        &[],
+        &kn,
+        &[z.kamera.geraet],
+        z.tipp,
+    );
     z.u().hinweis("Änderungen wirken sofort in Windows.");
     if let Some([k, w]) = z.aus.f.mono {
         let u = z.u();
@@ -2440,9 +2926,19 @@ pub fn starten(version: &str) -> Result<(), String> {
              (Systemsteuerung › Sound › Kommunikation).",
         );
     }
+    z.u().tipp_setzen(
+        z.kamera.anhalten,
+        "Hält die Vorschau an und gibt die Kamera frei. Beim Minimieren hält somika sie selbst an.",
+    );
+    z.u().tipp_setzen(
+        z.kamera.windows,
+        "Öffnet Einstellungen › Bluetooth und Geräte › Kameras (nach „gesperrt“: Datenschutz › \
+         Kamera).",
+    );
     z.liste_laden();
     z.mixer_lesen();
     z.mixer_takt();
+    z.kamera_liste();
     let takt_ms = if z.geraete_melder.is_some() {
         TAKT_MELDER_MS
     } else {

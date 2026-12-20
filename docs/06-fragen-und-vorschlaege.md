@@ -28,6 +28,7 @@ Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus fol
 | F-09 (Erinnerung 19.12.2026) | SmartScreen warnt beim Start (W-31a), bis die exe signiert ist. | offen; 0.1.0 auf Wunsch ohne Signatur |
 
 | F-14 | **Pegelanzeige der Eingabe (0.1.2):** somika misst den Pegel automatisch, solange das Fenster offen und nicht minimiert ist, wie die Windows-Einstellungen. Dafür nimmt es vom Mikrofon auf (Daten werden sofort verworfen), und Windows zeigt die ganze Zeit „somika verwendet Ihr Mikrofon“. Alternative: Pegel erst nach Klick auf „Pegel messen“ (und nach 60 s von selbst aus). Welche Variante? | **entschieden 20.12.2026: automatisch lassen** (Hersteller) |
+| F-15 | **Kamera-Vorschau (0.2.1):** Wie die Pegelanzeige (F-14) startet die Vorschau von selbst, sobald das Fenster sichtbar ist, und endet beim Minimieren; Kamera-LED und die Datenschutzanzeige von Windows („somika verwendet Ihre Kamera“) sind dann an. Alternative: Vorschau erst nach Klick auf „▶ Vorschau starten“. Soll es automatisch bleiben? | offen; gebaut ist **automatisch** (wie F-14 und wie die Kamera-Seite der Windows-Einstellungen), anhalten geht mit Alt+C |
 
 ## Änderungsvorschläge
 

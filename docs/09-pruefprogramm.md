@@ -69,6 +69,8 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/win/topologie.rs` | Audio-Topologie (DeviceTopology API) lesen, Verstärkung finden und setzen (ab 0.1.4) |
 | `src/win/anhoeren.rs` | „Mikrofon anhören“: Aufnahme sofort auf dem Ausgabegerät wiedergeben, eigener Thread (ab 0.1.8) |
 | `src/info.rs` | Texte und erlaubte Links des Dialogs „Über somika“; unter Linux getestet (ab 0.1.11) |
+| `src/vorschau.rs` | Kamera-Vorschau: Format wählen, einpassen, Höhe, Zeilen kopieren, Fehlertexte, Statuszeile; unter Linux getestet (ab 0.2.1) |
+| `src/win/vorschau.rs` | Kamera-Vorschau: eigener Thread mit Source Reader von Media Foundation (RGB32), neuestes Bild für das Fenster (ab 0.2.1) |
 | `src/mixer.rs` | Lautstärkemixer: Sitzungen zu Apps zusammenfassen, benennen, ordnen; unter Linux getestet (ab 0.1.9) |
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |
@@ -82,6 +84,6 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/win/system.rs` | DLL-Suchpfad, Windows-Version, Registry (lesen; schreiben nur Monoaudio und Ducking), Datenschutz-Freigaben |
 | `src/win/audio.rs` | Audio-Endpunkte, Lautstärke, Formate, Lautstärkemixer (Bericht; ab 0.1.9 auch `Mixer` für das Fenster: lesen und setzen je App) |
 | `src/win/policy_config.rs` | die nicht dokumentierte Schnittstelle `IPolicyConfig` (Standardgerät, Format) |
-| `src/win/kamera.rs` | Kameras und ihre Regler; Standardwerte für alle Apps lesen, setzen, entfernen |
+| `src/win/kamera.rs` | Kameras und ihre Regler; Standardwerte für alle Apps lesen, setzen, entfernen; Kameraliste (Name, symbolischer Link) für das Fenster (ab 0.2.1) |
 
 Regeln: `unsafe` steht nur unter `src/win/`, jede Stelle mit einem Kommentar `SICHER:`, warum der Aufruf korrekt ist. Werte von Treibern werden nie ungeprüft in Tabellen geschrieben (`bericht::zelle`). Alle Ressourcen von Windows werden über Rust-Werte mit automatischer Freigabe gehalten oder direkt nach Gebrauch freigegeben.

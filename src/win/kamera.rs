@@ -288,6 +288,20 @@ fn aktivierungen() -> Result<Vec<IMFActivate>> {
     Ok(liste)
 }
 
+/// Name und symbolischer Link aller Kameras (ohne sie zu öffnen), für die Auswahl im Fenster.
+pub fn liste() -> Result<Vec<(String, String)>> {
+    Ok(aktivierungen()?
+        .iter()
+        .filter_map(|a| {
+            let link =
+                text_attribut(a, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK).ok()?;
+            let name = text_attribut(a, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME)
+                .unwrap_or_else(|_| "Kamera".into());
+            Some((name, link))
+        })
+        .collect())
+}
+
 /// Alle Videoaufnahmegeräte mit Reglerbereichen.
 pub fn lesen() -> Result<Vec<Kamera>> {
     Ok(aktivierungen()?.iter().map(kamera).collect())

@@ -304,6 +304,31 @@ Bitte melde mir je Punkt ja/nein und was Dir auffällt.
 
 Kameraliste mit Hot-Plug, Vorschau (Source Reader → RGB32 → GDI), Seitenverhältnis und Drehung, ProcAmp- und CameraControl-Regler mit Auto, „Weitere Regler“, Standardwert per Doppelklick, Freigabe der Kamera beim Minimieren, Fehlermeldungen (belegt, kein Zugriff → Link zu `ms-settings:privacy-webcam`).
 
+Begonnen am 20.12.2026 (Auftrag „M3 starten“). Aufteilung:
+
+| Aufgabe | Inhalt | Version | Stand |
+|---|---|---|---|
+| M3-1 | Bereich **Kamera**: Auswahl, Hot-Plug, Live-Vorschau, Statuszeile, Freigabe beim Minimieren, verständliche Fehler, „In Windows öffnen“ | 0.2.1 | gebaut, Test W-38 offen |
+| M3-2 | Regler Helligkeit, Kontrast, Weißabgleich (ProcAmp) und Belichtung, Fokus (CameraControl) mit „Auto“; Standardwert per Doppelklick | 0.2.x | offen |
+| M3-3 | „Weitere Regler“ (aufklappbar), Netzfrequenz als Auswahl 50/60 Hz, Gegenlicht als Schalter, Belichtung als Zeit | 0.2.x | offen |
+| M3-4 | Drehung (`MF_MT_VIDEO_ROTATION`), dann Tests, Sicherheitsaudit M3 und **0.3.0** | 0.3.0 | offen |
+
+**Stand 0.2.1 (20.12.2026):** **M3-1.** Die rechte Spalte zeigt jetzt den Bereich **KAMERA** (Alt+K springt zur Auswahl): Gerät, darunter die **Live-Vorschau**, eine Statuszeile und die Knöpfe **Vorschau anhalten** (Alt+C) und **In Windows öffnen** (Alt+Ö). Die Vorschau startet von selbst, sobald das Fenster sichtbar ist (wie die Pegelanzeige, F-14; Rückfrage F-15), und endet beim Minimieren (R-04): Dann ist die Kamera für andere Programme frei, die Kamera-LED geht aus. somika wählt das größte Format bis 1280 × 720 mit mindestens 15 Bildern/s, lässt es von Windows in RGB32 umwandeln und malt es mit GDI, Seitenverhältnis wie die Kamera, höchstens 55 % der Fensterhöhe (`src/vorschau.rs`, `src/win/vorschau.rs`, `layout::kamera`, alles außer dem Windows-Teil unter Linux getestet). Die Statuszeile zeigt Format und Bildrate („Vorschau 1280 × 720, 30 Bilder/s“) oder einen verständlichen Fehler: Kamera von einer anderen App belegt, getrennt, vom Windows-Datenschutz gesperrt (dann öffnet „In Windows öffnen“ Datenschutz › Kamera). Neue oder abgezogene Kameras erkennt somika ohne Neustart (`WM_DEVICECHANGE`, nach 500 ms nachlesen). Kein Bild wird gespeichert, nichts verlässt den Rechner. **Nächster Schritt:** Test W-38 auf WOLFI-W1126, dann M3-2 (Regler).
+
+### So testest Du die Kamera-Vorschau (ab somika 0.2.1, Test W-38)
+
+1. somika starten. Erscheint rechts „KAMERA“ mit „HD Pro Webcam C920“ (oder wie Windows die Kamera nennt) und nach höchstens 2 s das Live-Bild? Geht die Kamera-LED an, und steht in der Statuszeile z. B. „Vorschau 1280 × 720, 30 Bilder/s“?
+2. Fenster breiter, schmäler und höher ziehen: Bleibt das Bild unverzerrt (schwarze Ränder statt gestreckt)? Ruckelt oder flackert es?
+3. **Minimieren:** Geht die Kamera-LED innerhalb von 1 s aus? Wiederherstellen: Kommt das Bild zurück?
+4. „■ Vorschau anhalten“ (Alt+C): LED aus, Text „Vorschau angehalten“ im Bild, Knopf heißt „▶ Vorschau starten“. Noch einmal klicken: Bild kommt wieder.
+5. **Belegt:** Windows-Kamera-App öffnen (somika läuft weiter), dann in somika anhalten und wieder starten. Was steht in der Statuszeile? (Erwartet: „Die Kamera wird gerade von einer anderen App benutzt.“ oder ein Bild, falls Windows die Kamera teilt.)
+6. **Abziehen:** C920 während der Vorschau abziehen: Steht „Die Kamera wurde getrennt.“ und nach etwa 1 s „Keine Kamera gefunden.“? Wieder anstecken: Startet die Vorschau von selbst?
+7. **Datenschutz:** Einstellungen › Datenschutz und Sicherheit › Kamera › „Desktop-Apps den Zugriff erlauben“ aus, somika anhalten und starten: Steht die Sperre in der Statuszeile? Öffnet „In Windows öffnen“ jetzt diese Seite? Danach wieder einschalten.
+8. Dunkelmodus: Sind Auswahl und Knöpfe der Kamera dunkel?
+
+Rückmeldung: „Test ok“ oder was anders war (am besten mit Bildschirmfoto).
+
+
 ## M4 Kamera erweitert und Administrator-Aktionen (0.4.0, 6 PT)
 
 Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen), Video-HDR, „Als Standard für alle Apps“ und „Zurücksetzen“ (Frame Server), Administrator-Aktionen per eigenem UAC-Aufruf (`--admin`): Gerät deaktivieren/aktivieren, Audioverbesserungen umschalten, Gerät umbenennen. Prüfung der Parameter im erhöhten Prozess (nur bekannte Aktionen, nur vorhandene Geräte-IDs).

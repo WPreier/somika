@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.2.0 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.2.1 (20.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -62,6 +62,7 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.1.10 | M2-5: Monoaudio und „Bei Anrufen“ (Ducking) im Fenster | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-36) |
 | 0.1.11 | M2-6: „Über somika“, „Zurücksetzen“, Abhängigkeitsliste in der exe (`cargo auditable`) | fertig (20.12.2026), auf WOLFI-W1126 bestanden (W-37) |
 | **0.2.0** | **M2 abgeschlossen:** Eingabe, Lautstärkemixer, Monoaudio, Bei Anrufen, Info-Dialog; Sicherheitsaudit | fertig (20.12.2026), ohne Code-Signatur |
+| 0.2.1 | M3-1: Bereich Kamera mit Auswahl, Live-Vorschau, Statuszeile; Vorschau nur bei sichtbarem Fenster | fertig (20.12.2026), Test W-38 offen |
 | 0.3.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

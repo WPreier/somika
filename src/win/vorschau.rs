@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Wolfgang Preier, Penguin Power Communication (PPC). Mitautor: Claude (Anthropic).
+
+//! Kamera-Vorschau (M3-1, ab 0.2.1): eigener Thread liest Bilder mit dem Source Reader von Media
+//! Foundation, lässt sie von Windows in RGB32 umwandeln und legt jeweils das neueste Bild ab; das
+//! Fenster malt es mit GDI (`super::fenster`). Nichts wird gespeichert oder weitergegeben.
+//!
+//! Format: das größte bis 1280 × 720 mit mindestens 15 Bildern/s (`crate::vorschau`). Der
+//! Thread endet, sobald `Vorschau` fallen gelassen wird (er wird nicht abgewartet, damit das
+//! Fenster nie hängt; er gibt die Kamera nach dem nächsten Bild frei).
+
+use super::com::{Com, MediaFoundation};
+use super::fehler;
+use crate::vorschau::{self, Typ};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, WPARAM};
+use windows::Win32::Media::MediaFoundation::{
+    IMFAttributes, IMFMediaType, IMFSample, IMFSourceReader, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MF_E_INVALIDMEDIATYPE,
+    MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
+    MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING,
+    MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED,
+    MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MFCreateAttributes,
+    MFCreateDeviceSource, MFCreateMediaType, MFCreateSourceReaderFromMediaSource,
+    MFGetStrideForBitmapInfoHeader, MFMediaType_Video, MFVideoFormat_RGB32,
+};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
+use windows::core::{HSTRING, Result};
+
+/// Ein neues Bild liegt bereit (`lparam` = Nummer der Vorschau).
+pub const WM_BILD: u32 = WM_APP + 6;
+/// Vorschau beendet (`wparam` 1 = Fehler, `lparam` = Nummer der Vorschau).
+pub const WM_VORSCHAU_ENDE: u32 = WM_APP + 7;
+
+/// Das neueste Bild: 32 Bit je Bildpunkt (BGRX), Zeilen von oben nach unten.
+#[derive(Default)]
+pub struct Bild {
+    pub b: u32,
+    pub h: u32,
+    pub pixel: Vec<u8>,
+}
+
+impl Bild {
+    /// Passen Größe und Daten zusammen (sonst nicht malen)?
+    pub fn gueltig(&self) -> bool {
+        self.b > 0 && self.h > 0 && self.pixel.len() == self.b as usize * self.h as usize * 4
+    }
+}
+
+#[derive(Default)]
+struct Geteilt {
+    bild: Mutex<Bild>,
+    typ: Mutex<Option<Typ>>,
+    fehler: Mutex<(String, u32)>,
+    /// Ein WM_BILD ist unterwegs (nicht für jedes Bild eine Nachricht)
+    gemeldet: AtomicBool,
+}
+
+static NUMMER: AtomicUsize = AtomicUsize::new(1);
+
+pub struct Vorschau {
+    nummer: usize,
+    link: String,
+    stopp: Arc<AtomicBool>,
+    geteilt: Arc<Geteilt>,
+}
+
+impl Vorschau {
+    /// Vorschau der Kamera mit diesem symbolischen Link starten; Nachrichten an `hwnd`.
+    pub fn starten(link: &str, hwnd: HWND) -> Self {
+        let nummer = NUMMER.fetch_add(1, Ordering::Relaxed);
+        let stopp = Arc::new(AtomicBool::new(false));
+        let geteilt = Arc::new(Geteilt::default());
+        let (s, g, l) = (stopp.clone(), geteilt.clone(), link.to_string());
+        let ziel = hwnd.0 as isize;
+        let gestartet = std::thread::Builder::new()
+            .name("somika-vorschau".into())
+            .spawn(move || {
+                let hwnd = HWND(ziel as *mut core::ffi::c_void);
+                let ergebnis = laufen(&l, &g, &s, hwnd, nummer);
+                if let Err(e) = &ergebnis
+                    && let Ok(mut f) = g.fehler.lock()
+                {
+                    *f = (fehler(e), e.code().0 as u32);
+                }
+                if !s.load(Ordering::Relaxed) {
+                    // SICHER: Nachricht mit Zahlen an das Fenster; ist es schon zu, geht sie verloren.
+                    let _ = unsafe {
+                        PostMessageW(
+                            Some(hwnd),
+                            WM_VORSCHAU_ENDE,
+                            WPARAM(usize::from(ergebnis.is_err())),
+                            LPARAM(nummer as isize),
+                        )
+                    };
+                }
+            });
+        if let Err(e) = gestartet
+            && let Ok(mut f) = geteilt.fehler.lock()
+        {
+            *f = (e.to_string(), 0);
+        }
+        Self {
+            nummer,
+            link: link.to_string(),
+            stopp,
+            geteilt,
+        }
+    }
+
+    pub fn nummer(&self) -> usize {
+        self.nummer
+    }
+
+    pub fn link(&self) -> &str {
+        &self.link
+    }
+
+    /// Format der laufenden Vorschau (None, solange die Kamera startet).
+    pub fn typ(&self) -> Option<Typ> {
+        self.geteilt.typ.lock().ok().and_then(|t| *t)
+    }
+
+    /// Fehlertext und HRESULT, nachdem die Vorschau mit Fehler endete.
+    pub fn fehler(&self) -> (String, u32) {
+        self.geteilt
+            .fehler
+            .lock()
+            .map(|f| f.clone())
+            .unwrap_or_default()
+    }
+
+    /// WM_BILD abgeholt: das nächste Bild darf wieder eine Nachricht schicken.
+    pub fn abgeholt(&self) {
+        self.geteilt.gemeldet.store(false, Ordering::Relaxed);
+    }
+
+    /// Mit dem neuesten Bild arbeiten (None: noch keines). Der Thread sperrt nur kurz zum
+    /// Austauschen der Puffer.
+    pub fn mit_bild<R>(&self, f: impl FnOnce(&Bild) -> R) -> Option<R> {
+        let b = self.geteilt.bild.lock().ok()?;
+        b.gueltig().then(|| f(&b))
+    }
+}
+
+impl Drop for Vorschau {
+    fn drop(&mut self) {
+        self.stopp.store(true, Ordering::Relaxed);
+    }
+}
+
+fn attribute(n: u32) -> Result<IMFAttributes> {
+    let mut a: Option<IMFAttributes> = None;
+    // SICHER: Ausgabezeiger auf lokale Variable.
+    unsafe { MFCreateAttributes(&mut a, n)? };
+    a.ok_or_else(|| windows::core::Error::from_hresult(E_FAIL))
+}
+
+/// Oberer und unterer Teil eines 64-Bit-Attributs (Größe, Bildrate).
+fn paar(w: u64) -> (u32, u32) {
+    ((w >> 32) as u32, w as u32)
+}
+
+fn typ_von(t: &IMFMediaType) -> Typ {
+    // SICHER: Lesen von Attributen mit Zeigern auf Konstanten.
+    let (b, h) = paar(unsafe { t.GetUINT64(&MF_MT_FRAME_SIZE) }.unwrap_or(0));
+    // SICHER: wie oben.
+    let rate = paar(unsafe { t.GetUINT64(&MF_MT_FRAME_RATE) }.unwrap_or(0));
+    Typ { b, h, rate }
+}
+
+/// Größe und Zeilenabstand des aktuellen Ausgabeformats (RGB32).
+fn ausgabe(leser: &IMFSourceReader, strom: u32) -> Result<(u32, u32, i32)> {
+    // SICHER: Aufrufe mit Zahlen und Zeigern auf Konstanten.
+    unsafe {
+        let t = leser.GetCurrentMediaType(strom)?;
+        let (b, h) = paar(t.GetUINT64(&MF_MT_FRAME_SIZE)?);
+        let schritt = match t.GetUINT32(&MF_MT_DEFAULT_STRIDE) {
+            Ok(s) => s as i32,
+            Err(_) => MFGetStrideForBitmapInfoHeader(MFVideoFormat_RGB32.data1, b)?,
+        };
+        Ok((b, h, schritt))
+    }
+}
+
+fn laufen(link: &str, g: &Geteilt, stopp: &AtomicBool, hwnd: HWND, nummer: usize) -> Result<()> {
+    let _com = Com::starten()?;
+    let _mf = MediaFoundation::starten()?;
+    let a = attribute(2)?;
+    let link = HSTRING::from(link);
+    // SICHER: Zeiger auf Konstanten und eine nullterminierte Zeichenkette, die bis danach lebt.
+    let quelle = unsafe {
+        a.SetGUID(
+            &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+            &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+        )?;
+        a.SetString(
+            &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,
+            &link,
+        )?;
+        MFCreateDeviceSource(&a)?
+    };
+    let ergebnis = lesen(&quelle, g, stopp, hwnd, nummer);
+    // SICHER: Quelle wird danach nicht mehr benutzt; gibt die Kamera frei.
+    let _ = unsafe { quelle.Shutdown() };
+    ergebnis
+}
+
+fn lesen(
+    quelle: &windows::Win32::Media::MediaFoundation::IMFMediaSource,
+    g: &Geteilt,
+    stopp: &AtomicBool,
+    hwnd: HWND,
+    nummer: usize,
+) -> Result<()> {
+    let strom = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+    let ra = attribute(1)?;
+    // SICHER: alle Schnittstellen stammen aus den Aufrufen davor; Zahlen und Zeiger auf
+    // Konstanten; Indizes innerhalb der gelesenen Liste.
+    let leser = unsafe {
+        ra.SetUINT32(&MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, 1)?;
+        let leser = MFCreateSourceReaderFromMediaSource(quelle, &ra)?;
+        let _ = leser.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
+        leser.SetStreamSelection(strom, true)?;
+        let mut typen = Vec::new();
+        let mut nativ = Vec::new();
+        for i in 0..512 {
+            let Ok(t) = leser.GetNativeMediaType(strom, i) else {
+                break;
+            };
+            typen.push(typ_von(&t));
+            nativ.push(t);
+        }
+        let i = vorschau::typ_waehlen(&typen)
+            .ok_or_else(|| windows::core::Error::from_hresult(MF_E_INVALIDMEDIATYPE))?;
+        leser.SetCurrentMediaType(strom, None, &nativ[i])?;
+        let aus = MFCreateMediaType()?;
+        aus.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
+        aus.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32)?;
+        aus.SetUINT64(
+            &MF_MT_FRAME_SIZE,
+            ((typen[i].b as u64) << 32) | typen[i].h as u64,
+        )?;
+        leser.SetCurrentMediaType(strom, None, &aus)?;
+        if let Ok(mut t) = g.typ.lock() {
+            *t = Some(typen[i]);
+        }
+        leser
+    };
+    let (mut b, mut h, mut schritt) = ausgabe(&leser, strom)?;
+    let mut zwischen = Vec::new();
+    while !stopp.load(Ordering::Relaxed) {
+        let mut merkmale = 0u32;
+        let mut probe: Option<IMFSample> = None;
+        // SICHER: Ausgabezeiger auf lokale Variablen.
+        unsafe { leser.ReadSample(strom, 0, None, Some(&mut merkmale), None, Some(&mut probe))? };
+        if stopp.load(Ordering::Relaxed) {
+            break;
+        }
+        if merkmale & (MF_SOURCE_READERF_ERROR.0 as u32 | MF_SOURCE_READERF_ENDOFSTREAM.0 as u32)
+            != 0
+        {
+            return Err(windows::core::Error::from_hresult(E_FAIL));
+        }
+        if merkmale & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0 as u32 != 0 {
+            (b, h, schritt) = ausgabe(&leser, strom)?;
+        }
+        let Some(probe) = probe else { continue };
+        // SICHER: Puffer wird gesperrt, nur im gemeldeten Umfang gelesen und wieder entsperrt.
+        unsafe {
+            let puffer = probe.ConvertToContiguousBuffer()?;
+            let mut zeiger: *mut u8 = core::ptr::null_mut();
+            let mut laenge = 0u32;
+            puffer.Lock(&mut zeiger, None, Some(&mut laenge))?;
+            if !zeiger.is_null() {
+                let daten = core::slice::from_raw_parts(zeiger, laenge as usize);
+                vorschau::zeilen_kopieren(daten, b, h, schritt, &mut zwischen);
+            }
+            let _ = puffer.Unlock();
+        }
+        if zwischen.is_empty() {
+            continue;
+        }
+        if let Ok(mut bild) = g.bild.lock() {
+            core::mem::swap(&mut bild.pixel, &mut zwischen);
+            bild.b = b;
+            bild.h = h;
+        }
+        if !g.gemeldet.swap(true, Ordering::Relaxed) {
+            // SICHER: Nachricht mit Zahlen an das Fenster.
+            let _ =
+                unsafe { PostMessageW(Some(hwnd), WM_BILD, WPARAM(0), LPARAM(nummer as isize)) };
+        }
+    }
+    Ok(())
+}

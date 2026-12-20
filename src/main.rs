@@ -54,6 +54,7 @@ mod steuerung;
 #[cfg(test)]
 mod versionsressource;
 mod verstaerkung;
+mod vorschau;
 #[cfg(windows)]
 mod win;
 

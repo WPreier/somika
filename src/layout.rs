@@ -382,6 +382,48 @@ pub fn mixer(s: Rechteck, m: &Masse, anzahl: usize) -> MixerFelder {
     }
 }
 
+/// Felder des Kamera-Bereichs (ab 0.2.1): Titel, Gerät, Vorschau, Statuszeile und unten die
+/// Knöpfe „Vorschau anhalten“ und „In Windows öffnen“.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct KameraFelder {
+    pub titel: Rechteck,
+    pub geraet_text: Rechteck,
+    pub geraet: Rechteck,
+    pub bild: Rechteck,
+    pub status: Rechteck,
+    pub anhalten: Rechteck,
+    pub windows: Rechteck,
+}
+
+/// Kamera-Bereich: die Vorschau ist so breit wie der Bereich, ihre Höhe folgt dem Seitenverhältnis
+/// des Bildes (`seiten`, vorher 16:9), höchstens 55 % der Fensterhöhe `fenster` und höchstens der
+/// Platz, der unter Titel und Gerät bleibt, wenn Status und Knöpfe darunter passen.
+pub fn kamera(s: Rechteck, m: &Masse, seiten: (u32, u32), fenster: i32) -> KameraFelder {
+    let z = m.zeile;
+    let schritt = z + ZEILENABSTAND;
+    let besch = m.beschriftung.min(s.b * 2 / 5);
+    let feld_x = s.x + besch;
+    let bild_y = s.y + 2 * schritt;
+    let platz = (s.h - 4 * schritt).max(0);
+    let bild_h = crate::vorschau::hoehe(s.b, seiten, fenster, platz);
+    let bild = Rechteck::neu(s.x, bild_y, s.b, bild_h);
+    let status_y = bild.unten() + ZEILENABSTAND;
+    let knopf_y = status_y + schritt;
+    let an_b = m.knopf.min((s.b - 8) / 2).max(0);
+    let anhalten = Rechteck::neu(s.x, knopf_y, an_b, z);
+    let win_x = anhalten.rechts() + 8;
+    let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
+    KameraFelder {
+        titel: Rechteck::neu(s.x, s.y, s.b, z),
+        geraet_text: Rechteck::neu(s.x, s.y + schritt, besch, z),
+        geraet: Rechteck::neu(feld_x, s.y + schritt, (s.rechts() - feld_x).max(0), z),
+        bild,
+        status: Rechteck::neu(s.x, status_y, s.b, z),
+        anhalten,
+        windows: Rechteck::neu(win_x, knopf_y, win_b, z),
+    }
+}
+
 /// DIP in Pixel bei `dpi` (gerundet wie `MulDiv`).
 pub fn px(dip: i32, dpi: u32) -> i32 {
     let dpi = dpi as i64;
@@ -600,6 +642,50 @@ mod tests {
         let f = fuss(Rechteck::neu(12, 0, 300, 28), 200);
         assert!(f.info.b + f.zuruecksetzen.b + 8 <= 150);
         assert!(f.hinweis.b >= 140);
+    }
+
+    #[test]
+    fn kamera_felder() {
+        for breite in [320, 480, 640] {
+            let s = Rechteck::neu(800, 12, breite, 680);
+            let f = kamera(s, &M, (16, 9), 720);
+            for r in [
+                f.titel,
+                f.geraet_text,
+                f.geraet,
+                f.bild,
+                f.status,
+                f.anhalten,
+                f.windows,
+            ] {
+                assert!(
+                    innerhalb(&r, &s) && r.unten() <= s.unten(),
+                    "{breite}: {r:?}"
+                );
+            }
+            assert!(f.titel.unten() < f.geraet.y && f.geraet.unten() < f.bild.y);
+            assert!(f.bild.unten() < f.status.y && f.status.unten() < f.anhalten.y);
+            assert_eq!(f.anhalten.y, f.windows.y);
+            assert!(f.anhalten.rechts() < f.windows.x);
+            // 16:9, aber höchstens 55 % von 720
+            assert_eq!(f.bild.h, (breite * 9 / 16).min(396), "{breite}");
+        }
+    }
+
+    #[test]
+    fn kamera_bild_passt_in_den_bereich() {
+        // niedriger Bereich: Vorschau wird kleiner, Knöpfe bleiben innen
+        let s = Rechteck::neu(0, 0, 640, 300);
+        let f = kamera(s, &M, (4, 3), 2000);
+        assert_eq!(f.bild.h, 300 - 4 * (28 + ZEILENABSTAND));
+        assert_eq!(f.windows.unten(), s.unten());
+        // 4:3 bei genug Platz
+        let f = kamera(Rechteck::neu(0, 0, 400, 2000), &M, (4, 3), 2000);
+        assert_eq!(f.bild.h, 300);
+        // kein Platz: Vorschau 0 hoch, nichts negativ
+        let f = kamera(Rechteck::neu(0, 0, 320, 0), &M, (16, 9), 720);
+        assert_eq!(f.bild.h, 0);
+        assert!(f.anhalten.b >= 0 && f.windows.b >= 0);
     }
 
     #[test]
