@@ -1,6 +1,6 @@
 [package]
 name = "somika"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 rust-version = "1.88"
 description = "Sound, Mikrofon und Kamera unter Windows 11 auf einer Seite (portable App)"
@@ -14,6 +14,7 @@ publish = false
 windows = { version = "0.101", features = [
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",

@@ -73,6 +73,13 @@ jobs:
           # Einstellungen (somika.ini) nur anzeigen
           & $exe einstellungen | Out-Host
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Mikrofonverstärkung nur anzeigen (ab 0.1.4; der CI-Rechner hat meist kein Mikrofon)
+          & $exe verstaerkung | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Umlaute in einer Pipe (ab 0.1.5, W-33a): nur anzeigen, die Codepage des CI-Rechners
+          # kann anders sein als auf einem deutschen Windows
+          $zeile = (& $exe hilfe | Select-String 'Öffnet das Fenster' | Select-Object -First 1)
+          Write-Host "Codepage $([Console]::OutputEncoding.CodePage), Zeile: $zeile"
           # Manifest eingebettet?
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $exe)))
           if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }

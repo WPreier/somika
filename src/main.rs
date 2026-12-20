@@ -11,6 +11,37 @@
 // schreiben in die Konsole, aus der sie gestartet wurden (siehe `konsole_verbinden`).
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
+/// Zeile auf der Kommandozeile ausgeben, unter Windows in der richtigen Codepage
+/// (`win::system::schreiben`, ab 0.1.5).
+macro_rules! zeile {
+    () => { schreiben("\n", false) };
+    ($($a:tt)*) => { schreiben(&format!("{}\n", format_args!($($a)*)), false) };
+}
+
+/// Text ohne Zeilenende ausgeben.
+macro_rules! text {
+    ($($a:tt)*) => { schreiben(&format!($($a)*), false) };
+}
+
+/// Fehlerzeile ausgeben (Standardfehler).
+macro_rules! fehlerzeile {
+    ($($a:tt)*) => { schreiben(&format!("{}\n", format_args!($($a)*)), true) };
+}
+
+#[cfg(windows)]
+fn schreiben(t: &str, fehler: bool) {
+    win::system::schreiben(t, fehler);
+}
+
+#[cfg(not(windows))]
+fn schreiben(t: &str, fehler: bool) {
+    if fehler {
+        eprint!("{t}");
+    } else {
+        print!("{t}");
+    }
+}
+
 mod ausgabe;
 mod bericht;
 mod einstellungen;
@@ -91,7 +122,7 @@ fn main() -> ExitCode {
                 #[cfg(windows)]
                 win::fenster::meldung(&text);
                 #[cfg(not(windows))]
-                eprintln!("Fehler: {text}");
+                fehlerzeile!("Fehler: {text}");
                 ExitCode::FAILURE
             }
         };
@@ -101,7 +132,7 @@ fn main() -> ExitCode {
     match ausfuehren(&argumente) {
         Ok(()) => ExitCode::SUCCESS,
         Err(text) => {
-            eprintln!("Fehler: {text}");
+            fehlerzeile!("Fehler: {text}");
             ExitCode::FAILURE
         }
     }
@@ -199,11 +230,11 @@ fn ausfuehren(a: &[String]) -> Result<(), String> {
     match befehl_lesen(a)? {
         Befehl::Fenster => fenster(),
         Befehl::Hilfe => {
-            println!("{HILFE}");
+            zeile!("{HILFE}");
             Ok(())
         }
         Befehl::Version => {
-            println!("somika {VERSION}");
+            zeile!("somika {VERSION}");
             Ok(())
         }
         Befehl::Probe { datei } => probe(datei.as_deref()),
@@ -222,23 +253,23 @@ fn einstellungen_befehl(zuruecksetzen: bool) -> Result<(), String> {
     if zuruecksetzen {
         let weg = einstellungen::zuruecksetzen();
         if weg.is_empty() {
-            println!("Keine somika.ini vorhanden; somika ist schon auf Werkseinstellungen.");
+            zeile!("Keine somika.ini vorhanden; somika ist schon auf Werkseinstellungen.");
         }
         for p in weg {
-            println!("Gelöscht: {}", p.display());
+            zeile!("Gelöscht: {}", p.display());
         }
         return Ok(());
     }
     match einstellungen::pfad() {
         Some(p) if p.is_file() => {
-            println!("Datei: {}\n", p.display());
-            print!("{}", einstellungen::laden().text());
+            zeile!("Datei: {}\n", p.display());
+            text!("{}", einstellungen::laden().text());
         }
-        Some(p) => println!(
+        Some(p) => zeile!(
             "Noch keine somika.ini. Sie entsteht beim Schließen des Fensters, bevorzugt hier:\n{}",
             p.display()
         ),
-        None => println!("Kein Ort für somika.ini gefunden."),
+        None => zeile!("Kein Ort für somika.ini gefunden."),
     }
     Ok(())
 }
@@ -278,10 +309,10 @@ fn probe(datei: Option<&str>) -> Result<(), String> {
     };
     let md = bericht.markdown();
     match datei {
-        None => println!("{md}"),
+        None => zeile!("{md}"),
         Some(pfad) => {
             std::fs::write(pfad, md.as_bytes()).map_err(|e| format!("{pfad}: {e}"))?;
-            println!("Bericht geschrieben: {pfad}");
+            zeile!("Bericht geschrieben: {pfad}");
         }
     }
     Ok(())
@@ -297,7 +328,7 @@ fn standard(id: &str, rollen: &str) -> Result<(), String> {
         _ => Rollen::Alle,
     };
     win::policy_config::standard_setzen(id, r).map_err(|e| win::fehler(&e))?;
-    println!("Standardgerät gesetzt ({rollen}): {id}");
+    zeile!("Standardgerät gesetzt ({rollen}): {id}");
     Ok(())
 }
 
@@ -327,16 +358,16 @@ fn kamera_liste() -> Result<(), String> {
     let _mf = win::com::MediaFoundation::starten().map_err(|e| win::fehler(&e))?;
     let kameras = win::kamera::standardwerte_lesen().map_err(|e| win::fehler(&e))?;
     if kameras.is_empty() {
-        println!("keine Kamera gefunden");
+        zeile!("keine Kamera gefunden");
     }
     for (i, (name, werte)) in kameras.iter().enumerate() {
-        println!("Kamera {}: {name}", i + 1);
+        zeile!("Kamera {}: {name}", i + 1);
         match werte {
-            Err(e) => println!("  Standardwerte nicht lesbar: {e}"),
-            Ok(w) if w.is_empty() => println!("  keine Standardwerte gespeichert"),
+            Err(e) => zeile!("  Standardwerte nicht lesbar: {e}"),
+            Ok(w) if w.is_empty() => zeile!("  keine Standardwerte gespeichert"),
             Ok(w) => {
                 for z in w {
-                    println!("  {z}");
+                    zeile!("  {z}");
                 }
             }
         }
@@ -353,7 +384,7 @@ fn kamera_standard(
     let _com = vorbereiten()?;
     let _mf = win::com::MediaFoundation::starten().map_err(|e| win::fehler(&e))?;
     let text = win::kamera::standardwert_aendern(nr, regler, aktion)?;
-    println!("{text}");
+    zeile!("{text}");
     Ok(())
 }
 
@@ -363,11 +394,11 @@ fn mono(an: Option<bool>) -> Result<(), String> {
     let vorher = win::system::audio_zahl(steuerung::MONO)?;
     let text = |w: Option<u32>| if w.unwrap_or(0) != 0 { "an" } else { "aus" };
     match an {
-        None => println!("Monoaudio: {} (Registry: {vorher:?})", text(vorher)),
+        None => zeile!("Monoaudio: {} (Registry: {vorher:?})", text(vorher)),
         Some(an) => {
             win::system::audio_zahl_setzen(steuerung::MONO, Some(u32::from(an)))?;
             let nachher = win::system::audio_zahl(steuerung::MONO)?;
-            println!(
+            zeile!(
                 "Monoaudio: vorher {}, jetzt {} (Registry gelesen: {nachher:?}).\n\
                  Zurückstellen: somika mono {}",
                 text(vorher),
@@ -384,14 +415,14 @@ fn ducking(wert: Option<Option<u32>>) -> Result<(), String> {
     let _com = vorbereiten()?;
     let vorher = win::system::audio_zahl(steuerung::DUCKING)?;
     match wert {
-        None => println!(
+        None => zeile!(
             "Kommunikationsaktivität: {} (Registry: {vorher:?})",
             steuerung::ducking_text(vorher)
         ),
         Some(w) => {
             win::system::audio_zahl_setzen(steuerung::DUCKING, w)?;
             let nachher = win::system::audio_zahl(steuerung::DUCKING)?;
-            println!(
+            zeile!(
                 "Kommunikationsaktivität: vorher „{}“, jetzt „{}“ (Registry gelesen: {nachher:?}).\n\
                  Zurückstellen: somika ducking {}",
                 steuerung::ducking_text(vorher),
@@ -422,15 +453,15 @@ fn verstaerkung_liste() -> Result<(), String> {
     let _com = vorbereiten()?;
     let geraete = win::audio::aktive_geraete(false).map_err(|e| win::fehler(&e))?;
     if geraete.is_empty() {
-        println!("Kein aktives Mikrofon gefunden.");
+        zeile!("Kein aktives Mikrofon gefunden.");
     }
     for g in geraete {
-        println!("{}{}", g.name, if g.standard { " (Standard)" } else { "" });
+        zeile!("{}{}", g.name, if g.standard { " (Standard)" } else { "" });
         let endpunkt = win::audio::Endpunkt::oeffnen(&g.id)
             .ok()
             .and_then(|e| e.bereich_db());
         if let Some((min, max)) = endpunkt {
-            println!(
+            zeile!(
                 "  normale Lautstärke: {} bis {}",
                 verstaerkung::text(min),
                 verstaerkung::text(max)
@@ -453,20 +484,20 @@ fn verstaerkung_liste() -> Result<(), String> {
                                     verstaerkung::text(*max)
                                 )
                             });
-                    println!("  {:>2}. {} „{}“{bereich}", k.abstand, k.art, k.name);
+                    zeile!("  {:>2}. {} „{}“{bereich}", k.abstand, k.art, k.name);
                 }
             }
-            Err(e) => println!("  Topologie nicht lesbar: {}", win::fehler(&e)),
+            Err(e) => zeile!("  Topologie nicht lesbar: {}", win::fehler(&e)),
         }
         match win::topologie::Verstaerkung::finden(&g.id, endpunkt) {
-            Ok(Some(v)) => println!(
+            Ok(Some(v)) => zeile!(
                 "  → Mikrofonverstärkung: „{}“, {} bis {}\n",
                 v.teil.name,
                 verstaerkung::text(v.teil.bereich.0),
                 verstaerkung::text(v.teil.bereich.1)
             ),
-            Ok(None) => println!("  → keine Mikrofonverstärkung gefunden\n"),
-            Err(e) => println!("  → Fehler: {}\n", win::fehler(&e)),
+            Ok(None) => zeile!("  → keine Mikrofonverstärkung gefunden\n"),
+            Err(e) => zeile!("  → Fehler: {}\n", win::fehler(&e)),
         }
     }
     Ok(())

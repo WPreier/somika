@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.1.5] (20.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: Testergebnis `somika verstaerkung` auf WOLFI-W1126 (W-33). Was: Programm, CI, Doku.
+
+* **Fehler behoben (W-33a):** Über `| Out-Host` (und jede andere Pipe oder Umleitung) kamen Umlaute und Anführungszeichen kaputt an, z. B. „Lautst├ñrke“. Alle Befehle schreiben jetzt über `win::system::schreiben`: in eine Konsole wie bisher Unicode, in eine Pipe oder Datei in der Codepage der Konsole (ohne Konsole: OEM-Codepage). Neues Windows-Merkmal `Win32_Globalization` (nur `WideCharToMultiByte`, `GetOEMCP` aus kernel32).
+* Test W-33: Die Logitech C920 hat keine Mikrofonverstärkung; somika erkennt das richtig (Bericht in `docs/m2/`).
+* CI führt `somika verstaerkung` aus und zeigt eine Zeile der Hilfe über eine Pipe an.
+
 ## [0.1.4] (20.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „M2-2 jetzt bauen“. Was: Programm, Doku.
@@ -237,6 +245,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.1.5]: https://github.com/WPreier/somika/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/WPreier/somika/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/WPreier/somika/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/WPreier/somika/compare/v0.1.1...v0.1.2
