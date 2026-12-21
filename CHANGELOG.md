@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.10] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-46a bestanden), weiter mit M4-4. Was: Programm, Doku, CRA.
+
+* **Audiogerät umbenennen** im Menü der Geräteauswahl: Eingabefenster, ändert wie Windows den ersten Teil des Namens; UAC (`somika --admin audio-umbenennen`) nur nach „Zugriff verweigert“.
+* Neues Modul `src/eingabe.rs` (Vorlage des Eingabefensters, Prüfung des Namens; 2 Tests); 90 Tests.
+* M4-4 Audioverbesserungen bestanden (W-46a).
+
 ## [0.3.9] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Bildschirmfotos „Audioverbesserungen ausgeschaltet“ in somika, Windows zeigt weiter „Gerätestandardeffekte“; keine UAC-Abfrage, beim Mikrofon ebenso (W-46). Was: Programm, Doku.
@@ -455,6 +463,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.10]: https://github.com/WPreier/somika/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/WPreier/somika/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/WPreier/somika/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/WPreier/somika/compare/v0.3.6...v0.3.7

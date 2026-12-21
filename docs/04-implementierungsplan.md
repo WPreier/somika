@@ -420,7 +420,7 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 | M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | **fertig**, W-42c bestanden |
 | M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | **fertig**, W-44 bestanden (Studio Effects ohne Testgerät, F-11) |
 | M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | **fertig**, W-45 bestanden |
-| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.10); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8 bis 0.3.10 | Audioverbesserungen gebaut (0.3.9 korrigiert), Test W-46a offen; Umbenennen 0.3.10 |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.10); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8 bis 0.3.10 | Audioverbesserungen **fertig** (W-46a bestanden); Umbenennen gebaut, Test W-47 offen |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
@@ -546,6 +546,20 @@ Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 2. „Audioverbesserungen“ anklicken: Kommt eine UAC-Abfrage? Was steht in der Hinweiszeile? Zeigt Windows nach dem Neuöffnen der Eigenschaften „Aus“?
 3. Wieder einschalten: Zeigt Windows „Gerätestandardeffekte“?
 4. Dasselbe mit dem Mikrofon.
+
+Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
+
+**Ergebnis W-46a (21.12.2026):** bestanden („Test ok weiter“); der Effekt-Speicher war die richtige Stelle.
+
+**Stand 0.3.10 (21.12.2026):** **M4-4, Umbenennen.** Im Menü der Geräteauswahl steht **„Umbenennen …“**. Es öffnet ein kleines Eingabefenster („Neuer Name für „Digitale Ausgabe“:“, Feld mit dem jetzigen Namen markiert, OK und Abbrechen). Geändert wird wie in den Windows-Einstellungen nur der **erste Teil** des Namens (`PKEY_Device_DeviceDesc`); der Teil in Klammern („2- AMD High Definition Audio Device“) kommt vom Treiber und bleibt. Der Name muss 1 bis 64 Zeichen haben, ohne Anführungszeichen, Steuerzeichen und `\` am Ende (er geht auch an `somika --admin audio-umbenennen "<Geräte-ID>" "<Name>"`, falls Windows Administratorrechte verlangt); sonst sagt das Fenster es und bleibt offen. Das Fenster ist eine Vorlage im Speicher (`DialogBoxIndirectParamW`), berechnet in `src/eingabe.rs`, keine Ressourcendatei. Getestet: `eingabe::name_ok`, `eingabe::vorlage` (Aufbau, 4-Byte-Grenzen, Kennungen; 2 neue Tests), neue Admin-Aktion; 90 Tests. **Test W-47 mit 0.3.10.**
+
+### So testest Du das Umbenennen (ab somika 0.3.10, Test W-47)
+
+1. Rechtsklick auf die Geräteauswahl der Ausgabe › „Umbenennen …“: Kommt das Eingabefenster mit dem jetzigen Namen (markiert)? Passt alles hinein, bei 100 % und bei Deiner üblichen Skalierung?
+2. Einen Namen mit Anführungszeichen versuchen (z. B. `Büro "links"`): Sagt das Fenster „1 bis 64 Zeichen, ohne Anführungszeichen:“ und bleibt offen?
+3. `Büro` eingeben, OK: Kommt eine UAC-Abfrage? Was steht in der Hinweiszeile? Heißt das Gerät in somika und in Windows › Sound jetzt „Büro (2- AMD …)“?
+4. Wieder auf den alten Namen zurück umbenennen. Abbrechen ändert nichts.
+5. Dasselbe in der Eingabe mit dem Mikrofon.
 
 Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 

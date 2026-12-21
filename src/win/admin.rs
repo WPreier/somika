@@ -78,6 +78,7 @@ pub fn audio(a: &Auftrag) -> Result<u32> {
     let direkt = match a {
         Auftrag::Audio { id, an } => super::policy_config::sichtbar_setzen(id, *an),
         Auftrag::Verbesserungen { id, an } => super::policy_config::verbesserungen_setzen(id, *an),
+        Auftrag::Umbenennen { id, name } => super::policy_config::name_setzen(id, name),
         _ => {
             return Err(windows::core::Error::from_hresult(
                 windows::Win32::Foundation::E_INVALIDARG,
@@ -112,6 +113,15 @@ pub fn ausfuehren(a: &Auftrag) -> u32 {
                 return admin::GERAET_FEHLT;
             }
             match super::policy_config::sichtbar_setzen(id, *an) {
+                Ok(()) => admin::OK,
+                Err(_) => admin::AUDIO,
+            }
+        }
+        Auftrag::Umbenennen { id, name } => {
+            if super::audio::zustand(id).is_err() || !crate::eingabe::name_ok(name) {
+                return admin::GERAET_FEHLT;
+            }
+            match super::policy_config::name_setzen(id, name) {
                 Ok(()) => admin::OK,
                 Err(_) => admin::AUDIO,
             }

@@ -45,6 +45,7 @@ fn schreiben(t: &str, fehler: bool) {
 mod admin;
 mod ausgabe;
 mod bericht;
+mod eingabe;
 mod einstellungen;
 mod farben;
 mod info;

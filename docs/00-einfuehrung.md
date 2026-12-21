@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.3.9 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.3.10 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -79,7 +79,8 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.3.6 | M4-2: Video-HDR und Studio Effects (Auto-Rahmen, Hintergrund, Blickkontakt), nur wenn die Kamera sie meldet | fertig (21.12.2026), W-44 bestanden |
 | 0.3.7 | M4-3: Audiogerät deaktivieren und aktivieren (Rechtsklick auf die Geräteauswahl, `somika audiogeraet`) | fertig (21.12.2026), W-45 bestanden |
 | 0.3.8 | M4-4: Audioverbesserungen ein/aus im Menü der Geräteauswahl (`somika audioverbesserungen`) | fertig (21.12.2026), W-46: in Windows ohne Wirkung |
-| 0.3.9 | Audioverbesserungen im Effekt-Speicher wie die Windows-Einstellungen (W-46) | fertig (21.12.2026), Test W-46a offen |
+| 0.3.9 | Audioverbesserungen im Effekt-Speicher wie die Windows-Einstellungen (W-46) | fertig (21.12.2026), W-46a bestanden |
+| 0.3.10 | M4-4: Audiogerät umbenennen (Menü der Geräteauswahl, eigenes Eingabefenster) | fertig (21.12.2026), Test W-47 offen |
 | 0.4.0 bis 0.5.0 | Kamera erweitert und Administrator-Aktionen (M4), Feinschliff (M5) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

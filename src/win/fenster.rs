@@ -43,6 +43,7 @@ use super::vorschau::WM_REGLER;
 use super::vorschau::{Vorschau, WM_BILD, WM_VORSCHAU_ENDE};
 use crate::admin;
 use crate::ausgabe;
+use crate::eingabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
 use crate::info;
@@ -58,6 +59,7 @@ use crate::vorschau;
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::Foundation::COLORREF;
+use windows::Win32::Foundation::HINSTANCE;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
@@ -89,12 +91,13 @@ use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
+use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture, IsWindowEnabled};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING,
-    MF_UNCHECKED, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CONTEXTMENU,
+    MF_UNCHECKED, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CONTEXTMENU, WM_INITDIALOG,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
@@ -113,6 +116,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DBT_DEVNODES_CHANGED, WM_DEVICECHANGE};
+use windows::Win32::UI::WindowsAndMessaging::{
+    DLGTEMPLATE, DialogBoxIndirectParamW, EndDialog, GetDlgItem, GetDlgItemTextW, SetDlgItemTextW,
+};
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageTime, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN};
 use windows::Win32::UI::WindowsAndMessaging::{
     MB_ICONINFORMATION, MB_ICONQUESTION, SW_RESTORE, WM_HELP,
@@ -165,8 +171,9 @@ const WM_FRAME_SERVER: u32 = WM_APP + 10;
 const WM_AUDIO_SCHALTER: u32 = WM_APP + 11;
 /// Kontextmenü der Geräteauswahl: Gerät deaktivieren bzw. deaktiviertes Gerät i aktivieren
 const MENUE_AUS: usize = 1;
-/// Kontextmenü: Audioverbesserungen umschalten (ab 0.3.8)
+/// Kontextmenü: Audioverbesserungen umschalten (ab 0.3.8), Gerät umbenennen (ab 0.3.10)
 const MENUE_FX: usize = 2;
+const MENUE_NAME: usize = 3;
 const MENUE_AN: usize = 100;
 /// `E_ACCESSDENIED`: der Windows-Datenschutz sperrt die Kamera
 const ZUGRIFF_VERWEIGERT: u32 = 0x8007_0005;
@@ -519,7 +526,7 @@ impl Bereich {
                 u.tipp_setzen(
                     self.f.geraet,
                     &format!(
-                        "{}\nRechtsklick: Audioverbesserungen, Gerät deaktivieren oder deaktivierte wieder aktivieren.",
+                        "{}\nRechtsklick: umbenennen, Audioverbesserungen, deaktivieren oder deaktivierte wieder aktivieren.",
                         g.name
                     ),
                 );
@@ -3197,6 +3204,9 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
             let t = hs(&format!("„{name}“ deaktivieren …"));
             let _ = AppendMenuW(menue, MF_STRING, MENUE_AUS, &t);
         }
+        if aktuell.is_some() {
+            let _ = AppendMenuW(menue, MF_STRING, MENUE_NAME, w!("Umbenennen …"));
+        }
         if let Some(an) = fx {
             let haken = if an { MF_CHECKED } else { MF_UNCHECKED };
             let _ = AppendMenuW(
@@ -3245,6 +3255,12 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
         MENUE_AUS => aktuell
             .filter(|(_, name)| audio_aus_fragen(hwnd, name))
             .map(|(id, name)| (admin::Auftrag::Audio { id, an: false }, name)),
+        MENUE_NAME => aktuell.and_then(|(id, name)| {
+            let alt = audio::beschreibung(&id).unwrap_or_else(|| name.clone());
+            name_fragen(hwnd, &alt)
+                .filter(|neu| *neu != alt)
+                .map(|neu| (admin::Auftrag::Umbenennen { id, name: neu }, name))
+        }),
         MENUE_FX => aktuell
             .zip(fx)
             .map(|((id, name), an)| (admin::Auftrag::Verbesserungen { id, an: !an }, name)),
@@ -3263,6 +3279,108 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
         audio_schalten(hwnd, auftrag, name);
     }
     true
+}
+
+/// Zustand des Eingabefensters „Umbenennen“ (über `lparam` von WM_INITDIALOG und
+/// `GWLP_USERDATA`).
+struct Eingabe {
+    alt: String,
+    neu: Option<String>,
+}
+
+const EM_SETSEL: u32 = 0x00B1;
+const EM_LIMITTEXT: u32 = 0x00C5;
+
+/// Eingabefenster „Umbenennen“ (Vorlage aus `crate::eingabe`). Ergebnis: neuer, geprüfter Name.
+fn name_fragen(hwnd: HWND, alt: &str) -> Option<String> {
+    let v = eingabe::vorlage(
+        "somika – Audiogerät umbenennen",
+        &format!("Neuer Name für „{alt}“:"),
+    );
+    // Windows verlangt die Vorlage auf einer 4-Byte-Grenze
+    let mut puffer = vec![0u32; v.len().div_ceil(2)];
+    // SICHER: Puffer hat mindestens `v.len()` 16-Bit-Wörter; Bereiche überlappen nicht.
+    unsafe {
+        core::ptr::copy_nonoverlapping(v.as_ptr(), puffer.as_mut_ptr().cast::<u16>(), v.len())
+    };
+    let mut e = Eingabe {
+        alt: alt.to_string(),
+        neu: None,
+    };
+    // SICHER: Vorlage und Zustand leben bis nach dem (modalen) Aufruf.
+    let r = unsafe {
+        DialogBoxIndirectParamW(
+            GetModuleHandleW(None).ok().map(|h| HINSTANCE(h.0)),
+            puffer.as_ptr().cast::<DLGTEMPLATE>(),
+            Some(hwnd),
+            Some(eingabe_rueckruf),
+            LPARAM(&mut e as *mut Eingabe as isize),
+        )
+    };
+    if r == 1 { e.neu } else { None }
+}
+
+unsafe extern "system" fn eingabe_rueckruf(
+    dlg: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> isize {
+    let feld = i32::from(eingabe::ID_FELD);
+    match msg {
+        WM_INITDIALOG => {
+            // SICHER: `lparam` zeigt auf das `Eingabe` von `name_fragen`, das den Dialog überlebt.
+            unsafe {
+                SetWindowLongPtrW(dlg, GWLP_USERDATA, lparam.0);
+                let e = &*(lparam.0 as *const Eingabe);
+                let _ = SetDlgItemTextW(dlg, feld, &hs(&e.alt));
+                if let Ok(f) = GetDlgItem(Some(dlg), feld) {
+                    senden(f, EM_LIMITTEXT, eingabe::NAME_LAENGE, 0);
+                    senden(f, EM_SETSEL, 0, -1);
+                    let _ = SetFocus(Some(f));
+                }
+            }
+            // Fokus selbst gesetzt
+            0
+        }
+        WM_COMMAND => {
+            let id = (wparam.0 & 0xFFFF) as u16;
+            if id == eingabe::ID_OK {
+                let mut puffer = [0u16; eingabe::NAME_LAENGE * 2 + 2];
+                // SICHER: Puffer mit Länge; Windows schreibt höchstens so viel.
+                let n = unsafe { GetDlgItemTextW(dlg, feld, &mut puffer) } as usize;
+                let t = String::from_utf16_lossy(&puffer[..n.min(puffer.len())]);
+                let t = t.trim();
+                if eingabe::name_ok(t) {
+                    // SICHER: Zeiger aus WM_INITDIALOG, Zustand lebt noch (modaler Dialog).
+                    unsafe {
+                        let e = GetWindowLongPtrW(dlg, GWLP_USERDATA) as *mut Eingabe;
+                        if let Some(e) = e.as_mut() {
+                            e.neu = Some(t.to_string());
+                        }
+                        let _ = EndDialog(dlg, 1);
+                    }
+                } else {
+                    // SICHER: eigenes Steuerelement, nullterminierter Text.
+                    let _ = unsafe {
+                        SetDlgItemTextW(
+                            dlg,
+                            i32::from(eingabe::ID_TEXT),
+                            w!("1 bis 64 Zeichen, ohne Anführungszeichen:"),
+                        )
+                    };
+                }
+                return 1;
+            }
+            if id == eingabe::ID_ABBRECHEN {
+                // SICHER: eigener Dialog.
+                let _ = unsafe { EndDialog(dlg, 0) };
+                return 1;
+            }
+            0
+        }
+        _ => 0,
+    }
 }
 
 fn audio_aus_fragen(hwnd: HWND, name: &str) -> bool {

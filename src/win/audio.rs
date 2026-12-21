@@ -90,6 +90,19 @@ fn name(geraet: &IMMDevice) -> Result<String> {
     Ok(unsafe { text_uebernehmen(PropVariantToStringAlloc(&pv)?) })
 }
 
+/// Erster Teil des Namens (`PKEY_Device_DeviceDesc`, z. B. „Digitale Ausgabe“), wie ihn
+/// „Umbenennen“ in den Windows-Einstellungen ändert (ab 0.3.10).
+pub fn beschreibung(id: &str) -> Option<String> {
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_DeviceDesc;
+    let aufz = geraete_aufzaehler().ok()?;
+    let id = windows::core::HSTRING::from(id);
+    // SICHER: gültige, nullterminierte ID.
+    let g = unsafe { aufz.GetDevice(windows::core::PCWSTR(id.as_ptr())) }.ok()?;
+    let pv = eigenschaft(&g, &PKEY_Device_DeviceDesc).ok()?;
+    // SICHER: pv ist gültig; Ergebnis ist CoTaskMem und wird übernommen.
+    Some(unsafe { text_uebernehmen(PropVariantToStringAlloc(&pv).ok()?) })
+}
+
 fn geraeteformat(geraet: &IMMDevice) -> Result<Format> {
     let pv = eigenschaft(geraet, &PKEY_AudioEngine_DeviceFormat)?;
     // SICHER: Lesen des Typfelds der Union ist immer zulässig.

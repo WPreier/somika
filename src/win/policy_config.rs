@@ -212,6 +212,43 @@ pub fn verbesserungen_an(id: &str) -> Option<bool> {
     Some(true)
 }
 
+/// Audiogerät umbenennen (ab 0.3.10, M4-4): schreibt `PKEY_Device_DeviceDesc` des Endpunkts,
+/// den ersten Teil des Namens („Digitale Ausgabe“ in „Digitale Ausgabe (AMD …)“), wie
+/// „Umbenennen“ in den Windows-Einstellungen. Der Teil in Klammern kommt vom Treiber.
+pub fn name_setzen(id: &str, name: &str) -> Result<()> {
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_DeviceDesc;
+    use windows::Win32::System::Com::StructuredStorage::{
+        PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
+    };
+    let pc = erzeugen()?;
+    let id = HSTRING::from(id);
+    let name = HSTRING::from(name);
+    // SICHER: kopiert den Namen in CoTaskMem-Speicher; `PROPVARIANT` gibt ihn beim Drop mit
+    // `PropVariantClear` (CoTaskMemFree) wieder frei.
+    let text = unsafe { windows::Win32::UI::Shell::SHStrDupW(&name)? };
+    let wert = PROPVARIANT {
+        Anonymous: PROPVARIANT_0 {
+            Anonymous: core::mem::ManuallyDrop::new(PROPVARIANT_0_0 {
+                vt: windows::Win32::System::Variant::VT_LPWSTR,
+                wReserved1: 0,
+                wReserved2: 0,
+                wReserved3: 0,
+                Anonymous: PROPVARIANT_0_0_0 { pwszVal: text },
+            }),
+        },
+    };
+    // SICHER: gültige ID, Schlüssel und Wert leben bis nach dem Aufruf.
+    unsafe {
+        pc.SetPropertyValue(
+            PCWSTR(id.as_ptr()),
+            BOOL::from(false),
+            &PKEY_Device_DeviceDesc,
+            &wert,
+        )
+        .ok()
+    }
+}
+
 /// Standardgerät setzen (M0-3).
 pub fn standard_setzen(id: &str, rollen: Rollen) -> Result<()> {
     let pc = erzeugen()?;

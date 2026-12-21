@@ -27,6 +27,8 @@ pub const AUDIO_AN: &str = "audio-aktivieren";
 /// „Audioverbesserungen“ in den Windows-Einstellungen).
 pub const FX_AN: &str = "audio-verbesserungen-an";
 pub const FX_AUS: &str = "audio-verbesserungen-aus";
+/// Audiogerät umbenennen (ab 0.3.10, M4-4; wie „Umbenennen“ in den Windows-Einstellungen).
+pub const AUDIO_NAME: &str = "audio-umbenennen";
 /// Längste Geräte-ID eines Audio-Endpunkts, die der erhöhte Prozess annimmt.
 pub const ID_LAENGE: usize = 128;
 /// Höchstens so viele Werte in einem Aufruf (somika kennt 18 Regler).
@@ -58,6 +60,8 @@ pub enum Auftrag {
     Audio { id: String, an: bool },
     /// Audioverbesserungen eines aktiven Geräts ein- (`an`) oder ausschalten.
     Verbesserungen { id: String, an: bool },
+    /// Audiogerät umbenennen (erster Teil des Namens, wie in den Windows-Einstellungen).
+    Umbenennen { id: String, name: String },
 }
 
 /// Ist das eine Geräte-ID eines Audio-Endpunkts, wie Windows sie liefert
@@ -89,6 +93,12 @@ pub fn lesen(a: &[&str]) -> Result<Auftrag, String> {
             id: (*id).to_string(),
             an: *aktion == AUDIO_AN,
         }),
+        [AUDIO_NAME, id, name] if id_ok(id) && crate::eingabe::name_ok(name) => {
+            Ok(Auftrag::Umbenennen {
+                id: (*id).to_string(),
+                name: (*name).to_string(),
+            })
+        }
         [aktion @ (FX_AUS | FX_AN), id] if id_ok(id) => Ok(Auftrag::Verbesserungen {
             id: (*id).to_string(),
             an: *aktion == FX_AN,
@@ -141,6 +151,7 @@ pub fn argumente(a: &Auftrag) -> Vec<String> {
         Auftrag::Verbesserungen { id, an } => {
             vec![if *an { FX_AN } else { FX_AUS }.into(), id.clone()]
         }
+        Auftrag::Umbenennen { id, name } => vec![AUDIO_NAME.into(), id.clone(), name.clone()],
         Auftrag::Vorgaben { link, werte } => {
             let mut v = vec![KAMERA_VORGABEN.into(), link.clone()];
             v.extend(werte.iter().map(|(r, w)| match w {
@@ -266,11 +277,24 @@ pub fn verbesserungen_text(geraet: &str, an: bool, code: u32) -> String {
     }
 }
 
+/// Meldung zum Umbenennen (`code` wie bei `audio_text`).
+pub fn name_text(geraet: &str, neu: &str, code: u32) -> String {
+    match code {
+        OK => format!("„{geraet}“ heißt jetzt „{neu}“."),
+        GERAET_FEHLT => format!("{geraet}: nicht umbenannt (Gerät nicht gefunden)."),
+        AUDIO => format!("{geraet}: nicht umbenannt (Windows hat abgelehnt)."),
+        ARGUMENTE => format!("{geraet}: nicht umbenannt (Name abgelehnt)."),
+        ABGEBROCHEN => format!("Abgebrochen: {geraet} behält seinen Namen."),
+        c => format!("{geraet}: nicht umbenannt (Rückgabewert 0x{c:08X})."),
+    }
+}
+
 /// Meldung zum Ergebnis eines Audio-Auftrags (Gerät oder Audioverbesserungen).
 pub fn auftrag_text(a: &Auftrag, geraet: &str, code: u32) -> String {
     match a {
         Auftrag::Verbesserungen { an, .. } => verbesserungen_text(geraet, *an, code),
         Auftrag::Audio { an, .. } => audio_text(geraet, *an, code),
+        Auftrag::Umbenennen { name, .. } => name_text(geraet, name, code),
         _ => ergebnis_text(geraet, 0, code),
     }
 }
@@ -415,5 +439,21 @@ mod tests {
         assert!(lesen(&[FX_AN, "{0.0.0}.{x}"]).is_err());
         assert!(verbesserungen_text("X", false, OK).contains("ausgeschaltet"));
         assert!(verbesserungen_text("X", true, ABGEBROCHEN).starts_with("Abgebrochen"));
+        let a = Auftrag::Umbenennen {
+            id: ID.into(),
+            name: "Lautsprecher Büro".into(),
+        };
+        let teile = argumente(&a);
+        let s: Vec<&str> = teile.iter().map(String::as_str).collect();
+        assert_eq!(lesen(&s), Ok(a.clone()));
+        assert!(
+            kommandozeile(&a)
+                .unwrap()
+                .ends_with("\"Lautsprecher Büro\"")
+        );
+        assert!(auftrag_text(&a, "Digitale Ausgabe", OK).contains("heißt jetzt"));
+        assert!(lesen(&[AUDIO_NAME, ID, "a\"b"]).is_err());
+        assert!(lesen(&[AUDIO_NAME, ID, " x"]).is_err());
+        assert!(lesen(&[AUDIO_NAME, ID]).is_err());
     }
 }
