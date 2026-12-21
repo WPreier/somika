@@ -15,4 +15,7 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M4 (Ve
 | 21.12.2026 | **WOLFI-W1126** | 0.3.8 | Audioverbesserungen ein/aus (W-46): **ohne Wirkung** in Windows (Ausgabe und Mikrofon), keine UAC-Abfrage; somika schrieb nur den Endpunkt-Speicher → W-46a | – |
 | 21.12.2026 | **WOLFI-W1126** | 0.3.9 | Audioverbesserungen im Effekt-Speicher (W-46a): **bestanden** („Test ok weiter“) | – |
 | 21.12.2026 | **WOLFI-W1126** | 0.3.10 | Audiogerät umbenennen (W-47): **bestanden** („Test ok weiter“) | – |
-| – | **WOLFI-W1126** | 0.3.11 | Keine fremden DLLs aus dem Ordner von somika (W-48): **offen** | – |
+| 21.12.2026 | **WOLFI-W1126** | 0.3.11 | Keine fremden DLLs aus dem Ordner von somika (W-48): **bestanden** („Test ok weiter“) | – |
+| 21.12.2026 | GitHub (Releases v0.3.10, v0.3.11) | 0.3.10, 0.3.11 | heruntergeladene exe x64 und ARM64: `SHA256SUMS` stimmt; `ci/importe.py`: 0.3.10 Verstoß (M4-B1), 0.3.11 in Ordnung (von Claude geprüft) | – |
+
+**M4 abgeschlossen mit 0.4.0** (Audit [2026-12-21-m4](../../sicherheit/audits/2026-12-21-m4.md)). Offen mangels Gerät: Windows Studio Effects (F-11).

@@ -52,6 +52,7 @@ mod info;
 mod layout;
 mod mixer;
 mod pegel;
+mod protokoll;
 mod regler;
 mod steuerung;
 #[cfg(test)]

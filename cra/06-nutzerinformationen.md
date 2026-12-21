@@ -14,7 +14,7 @@ Entwurf, freiwillig nach Anhang II (CRA für somika nicht verpflichtend, siehe [
 | 8 a | erforderliche Maßnahmen bei Inbetriebnahme und während der Lebensdauer | exe herunterladen, Signatur/Prüfsumme prüfen (`Get-FileHash -Algorithm SHA256 .\somika.exe`), starten; regelmäßig auf neue Version prüfen (Hilfe › Nach Updates sehen öffnet die Release-Seite) |
 | 8 b | wie Änderungen am Produkt die Sicherheit der Daten beeinflussen können | Änderungen an Geräten wirken systemweit wie in den Windows-Einstellungen; Administrator-Aktionen fragen über UAC |
 | 8 c | wie sicherheitsrelevante Updates installiert werden | alte exe durch neue ersetzen; Einstellungen bleiben erhalten |
-| 8 d | sichere Außerbetriebnahme und Löschen der Nutzerdaten | `somika.exe`, `somika.ini` daneben und Ordner `%APPDATA%\somika` löschen; Kamera-Standardwerte vorher mit „↺“ zurücksetzen, falls gewünscht |
+| 8 d | sichere Außerbetriebnahme und Löschen der Nutzerdaten | `somika.exe`, `somika.ini` und `somika-protokoll*.txt` daneben und Ordner `%APPDATA%\somika` löschen; Kamera-Standardwerte vorher mit „↺“ zurücksetzen, falls gewünscht |
 | 8 e | wie automatische Updates abgeschaltet werden | entfällt: somika installiert keine Updates selbst |
 | 8 f | bei Einbau in andere Produkte: nötige Informationen | entfällt (eigenständige Anwendung) |
 | 9 | wo die SBOM abrufbar ist (falls bereitgestellt) | am GitHub-Release `somika-X.Y.Z.cdx.json`; zusätzlich in der exe eingebettet (`cargo auditable`) |
@@ -24,5 +24,5 @@ Entwurf, freiwillig nach Anhang II (CRA für somika nicht verpflichtend, siehe [
 | Datei | Inhalt | personenbezogen |
 |---|---|---|
 | `somika.ini` | Fenstergröße/-lage, „maximiert“, Monitor (technische Kennung des Monitors mit Hersteller- und Modellkürzel und Anzeige-Name, ab 0.0.14), später gewählte Kamera (Geräte-ID), Sprache, Vorschau an/aus | nein |
-| `%APPDATA%\somika\protokoll.txt` (nur ohne Ereignisprotokoll) | Zeit, Administrator-Aktion, Gerät, Ergebnis | nein (Geräte-IDs) |
+| `somika-protokoll.txt` (ab 0.4.0; am selben Ort wie `somika.ini`, also neben der exe oder in `%APPDATA%\somika`; höchstens 256 KiB, dann `somika-protokoll.alt.txt`) | je Aktion, die Windows für alle Benutzer ändert (Kamera-Standardwerte, Audiogerät deaktivieren/aktivieren, Audioverbesserungen, Umbenennen): Zeit (UTC), Weg (Benutzer oder UAC), Aktion, Geräte-ID bzw. Kamera-Link, Werte bzw. neuer Name, Ergebnis. Abschalten: `somika.ini`, Abschnitt `[protokoll]`, `an=0` | nein (Geräte-IDs, selbst vergebene Gerätenamen) |
 | Kamera-Standardwerte | gespeichert von **Windows** (Frame Server), nicht von somika | nein |

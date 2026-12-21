@@ -8,6 +8,7 @@
 use super::com::{Com, MediaFoundation};
 use super::kamera;
 use crate::admin::{self, Auftrag};
+use crate::protokoll::{self, Weg};
 use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
 use windows::Win32::Media::Audio::{DEVICE_STATE_ACTIVE, DEVICE_STATE_DISABLED};
 use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
@@ -22,8 +23,18 @@ const WARTEN_MS: u32 = 120_000;
 
 /// Im Fenster (eigener Thread mit COM im STA): `somika --admin …` mit UAC-Abfrage starten und auf
 /// das Ende warten. Ergebnis: Rückgabewert des erhöhten Prozesses, `admin::ABGEBROCHEN`, wenn
-/// der Nutzer die Abfrage ablehnt.
+/// der Nutzer die Abfrage ablehnt. Jeder Versuch kommt ins Protokoll (ab 0.4.0, A-12).
 pub fn starten(a: &Auftrag) -> Result<u32> {
+    let ergebnis = starten_erhoeht(a);
+    protokoll::schreiben(
+        a,
+        Weg::Uac,
+        ergebnis.as_ref().map(|c| *c).map_err(|e| e.code().0),
+    );
+    ergebnis
+}
+
+fn starten_erhoeht(a: &Auftrag) -> Result<u32> {
     let zeile = admin::kommandozeile(a).ok_or_else(|| {
         windows::core::Error::from_hresult(windows::Win32::Foundation::E_INVALIDARG)
     })?;
@@ -86,9 +97,15 @@ pub fn audio(a: &Auftrag) -> Result<u32> {
         }
     };
     match direkt {
-        Ok(()) => Ok(admin::OK),
         Err(e) if e.code() == windows::Win32::Foundation::E_ACCESSDENIED => starten(a),
-        Err(e) => Err(e),
+        direkt => {
+            protokoll::schreiben(
+                a,
+                Weg::Benutzer,
+                direkt.as_ref().map(|()| admin::OK).map_err(|e| e.code().0),
+            );
+            direkt.map(|()| admin::OK)
+        }
     }
 }
 

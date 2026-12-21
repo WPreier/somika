@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.3.11 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.4.0 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -81,8 +81,9 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.3.8 | M4-4: Audioverbesserungen ein/aus im Menü der Geräteauswahl (`somika audioverbesserungen`) | fertig (21.12.2026), W-46: in Windows ohne Wirkung |
 | 0.3.9 | Audioverbesserungen im Effekt-Speicher wie die Windows-Einstellungen (W-46) | fertig (21.12.2026), W-46a bestanden |
 | 0.3.10 | M4-4: Audiogerät umbenennen (Menü der Geräteauswahl, eigenes Eingabefenster) | fertig (21.12.2026), W-47 bestanden |
-| 0.3.11 | Sicherheitsaudit M4: DLLs neben somika.exe werden nicht mehr geladen (M4-B1) | fertig (21.12.2026), Test W-48 offen |
-| 0.4.0 bis 0.5.0 | Kamera erweitert und Administrator-Aktionen (M4), Feinschliff (M5) | geplant |
+| 0.3.11 | Sicherheitsaudit M4: DLLs neben somika.exe werden nicht mehr geladen (M4-B1) | fertig (21.12.2026), W-48 bestanden |
+| 0.4.0 | **M4 abgeschlossen**: Sicherheitsaudit M4, Protokoll der Administrator-Aktionen (`somika-protokoll.txt`) | fertig (21.12.2026) |
+| 0.4.x bis 0.5.0 | Feinschliff (M5) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 
 ## Leseplan

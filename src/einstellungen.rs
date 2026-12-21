@@ -261,7 +261,7 @@ pub fn orte(exe: Option<&Path>, appdata: Option<&Path>) -> Vec<PathBuf> {
     v
 }
 
-fn orte_jetzt() -> Vec<PathBuf> {
+pub fn orte_jetzt() -> Vec<PathBuf> {
     let exe = std::env::current_exe().ok();
     let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
     orte(exe.as_deref(), appdata.as_deref())

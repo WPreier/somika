@@ -421,7 +421,7 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 | M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | **fertig**, W-44 bestanden (Studio Effects ohne Testgerät, F-11) |
 | M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | **fertig**, W-45 bestanden |
 | M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.10); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8 bis 0.3.10 | **fertig**, W-46a und W-47 bestanden |
-| M4-5 | Sicherheitsaudit M4 und **0.4.0**; Befund M4-B1 (DLL-Planting) behoben in 0.3.11 | 0.3.11, 0.4.0 | läuft, Test W-48 offen |
+| M4-5 | Sicherheitsaudit M4 und **0.4.0**; Befund M4-B1 (DLL-Planting) behoben in 0.3.11; Protokoll (A-12) in 0.4.0 | 0.3.11, 0.4.0 | **fertig**, W-48 bestanden |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
 
@@ -576,6 +576,10 @@ Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 5. Die Datei `C:\somika-test\dwmapi.dll` wieder löschen.
 
 Rückmeldung: „Test ok“, und was 0.3.10 in Schritt 4 tat.
+
+**Ergebnis W-48 (21.12.2026):** bestanden („Test ok weiter“).
+
+**M4 abgeschlossen mit 0.4.0 (21.12.2026):** alle Aufgaben M4-1 bis M4-5 gebaut und auf WOLFI-W1126 (C920, OBSBOT Tiny 2) und einem zweiten PC geprüft (W-42c bis W-48, [docs/m4](m4/README.md)); Sicherheitsaudit [sicherheit/audits/2026-12-21-m4.md](../sicherheit/audits/2026-12-21-m4.md). Neu in 0.4.0: **Protokoll** (cra/03 A-12): Jede Aktion, die Windows für alle Benutzer ändert (Kamera-Standardwerte speichern oder entfernen, Audiogerät deaktivieren oder aktivieren, Audioverbesserungen, Umbenennen), ergibt eine Zeile in `somika-protokoll.txt` am Ort von `somika.ini`: Zeit (UTC), Weg (Benutzer oder UAC), Aktion, Gerät, Werte bzw. Name, Ergebnis; auch abgelehnte UAC-Abfragen und Fehler. Geschrieben wird nur vom Fenster, nie vom erhöhten Prozess; höchstens 256 KiB, dann `somika-protokoll.alt.txt`; abschalten mit `[protokoll]` `an=0` in `somika.ini` (`src/protokoll.rs`, 4 Tests; 94 Tests). Kein eigener Test nötig; wer mag: nach einem Umbenennen `somika-protokoll.txt` ansehen.
 
 ## M5 Feinschliff (0.5.0, 5 PT)
 

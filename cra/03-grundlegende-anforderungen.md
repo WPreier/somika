@@ -18,7 +18,7 @@ Prüfliste im selben Aufbau wie ppc-sealservice (`docs/sicherheitsaudit.md`). Er
 | A-09 | 2 i: keine negativen Auswirkungen auf andere Geräte/Netze | ändert nur, was der Nutzer ändert; gibt Kamera frei, sobald nicht sichtbar | Test | 0.3.0 |
 | A-10 | 2 j: kleine Angriffsfläche | eine Abhängigkeit, keine Netzwerkschnittstelle, keine Dienste, DLL-Suchpfad auf System32 | SBOM, Import-Tabelle | 0.1.0 |
 | A-11 | 2 k: Auswirkungen von Vorfällen begrenzen | Rust, `unsafe` nur in `win/`, erhöhter Prozess nur für eine Aktion | Code-Durchsicht | 0.4.0 |
-| A-12 | 2 l: Protokollierung sicherheitsrelevanter Vorgänge, mit Abschaltmöglichkeit | Administrator-Aktionen ins Windows-Ereignisprotokoll (Anwendung, Quelle „somika“, nur wenn registriert; sonst `%APPDATA%\somika\protokoll.txt`), abschaltbar | Test | 0.4.0 |
+| A-12 | 2 l: Protokollierung sicherheitsrelevanter Vorgänge, mit Abschaltmöglichkeit | Administrator-Aktionen ins Windows-Ereignisprotokoll (Anwendung, Quelle „somika“, nur wenn registriert; sonst `%APPDATA%\somika\protokoll.txt`), abschaltbar. **Umgesetzt 0.4.0** als Datei `somika-protokoll.txt` neben `somika.ini` (`src/protokoll.rs`; eine Ereignisquelle zu registrieren bräuchte selbst Administratorrechte), abschaltbar mit `[protokoll] an=0` | Test | 0.4.0 |
 | A-13 | 2 m: Daten sicher und dauerhaft löschen | exe und `%APPDATA%\somika` löschen; Anleitung | Handbuch | 0.5.0 |
 
 ## Teil II: Behandlung von Schwachstellen

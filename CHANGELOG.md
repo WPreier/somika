@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.4.0] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-48 mit 0.3.11 bestanden). Was: Programm, Doku, CRA.
+
+* **M4 abgeschlossen:** Kamera-Standardwerte für alle Apps, Video-HDR und Studio Effects, Audiogeräte deaktivieren/aktivieren, Audioverbesserungen, Umbenennen, jeweils mit UAC nur bei Bedarf; geprüft auf WOLFI-W1126 (W-42c bis W-48).
+* **Sicherheitsaudit M4** ([sicherheit/audits/2026-12-21-m4.md](sicherheit/audits/2026-12-21-m4.md)): eine ernste Schwachstelle gefunden und in 0.3.11 behoben (**M4-B1**, DLL-Planting neben der exe, betroffen alle Versionen bis 0.3.10, mit Administratorrechten ab 0.3.4). **Wer 0.3.4 bis 0.3.10 nutzt, bitte auf 0.4.0 wechseln.**
+* **Protokoll** der Aktionen, die Windows für alle Benutzer ändern: `somika-protokoll.txt` am Ort von `somika.ini`, abschaltbar (`[protokoll] an=0`); neues Modul `src/protokoll.rs` (4 Tests); 94 Tests.
+
 ## [0.3.11] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-47 bestanden), weiter mit M4-5 (Sicherheitsaudit). Was: Programm, Build, CI, Doku, CRA.
@@ -472,6 +480,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.4.0]: https://github.com/WPreier/somika/compare/v0.3.11...v0.4.0
 [0.3.11]: https://github.com/WPreier/somika/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/WPreier/somika/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/WPreier/somika/compare/v0.3.8...v0.3.9
