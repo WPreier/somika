@@ -131,7 +131,8 @@ pub fn sichtbar_setzen(id: &str, an: bool) -> Result<()> {
 }
 
 /// Audioverbesserungen ein- (`an`) oder ausschalten (ab 0.3.8, M4-4): schreibt
-/// `PKEY_AudioEndpoint_Disable_SysFx` (1 = aus) in die Eigenschaften des Endpunkts, wie der
+/// `PKEY_AudioEndpoint_Disable_SysFx` (1 = aus) in den Effekt-Speicher und (ab 0.3.9) die
+/// Eigenschaften des Endpunkts, wie der
 /// Schalter „Audioverbesserungen“ in den Windows-Einstellungen. Wie `sichtbar_setzen`: braucht
 /// Windows Administratorrechte, kommt `E_ACCESSDENIED`.
 pub fn verbesserungen_setzen(id: &str, an: bool) -> Result<()> {
@@ -154,17 +155,61 @@ pub fn verbesserungen_setzen(id: &str, an: bool) -> Result<()> {
             }),
         },
     };
-    // SICHER: gültige ID, Schlüssel und Wert leben bis nach dem Aufruf; VT_UI4 braucht keine
-    // Freigabe.
-    unsafe {
-        pc.SetPropertyValue(
-            PCWSTR(id.as_ptr()),
-            BOOL::from(false),
-            &PKEY_AudioEndpoint_Disable_SysFx,
-            &wert,
-        )
-        .ok()
+    // Erst der Effekt-Speicher (FxProperties): den liest der Schalter in den Windows-Einstellungen
+    // und die Audioverarbeitung (Befund W-46: nur der Endpunkt-Speicher wirkte nicht). Dann der
+    // Endpunkt-Speicher, damit Leser von `OpenPropertyStore` dasselbe sehen.
+    for fx in [true, false] {
+        // SICHER: gültige ID, Schlüssel und Wert leben bis nach dem Aufruf; VT_UI4 braucht keine
+        // Freigabe.
+        unsafe {
+            pc.SetPropertyValue(
+                PCWSTR(id.as_ptr()),
+                BOOL::from(fx),
+                &PKEY_AudioEndpoint_Disable_SysFx,
+                &wert,
+            )
+            .ok()?
+        };
     }
+    Ok(())
+}
+
+/// Sind die Audioverbesserungen an? Liest zuerst den Effekt-Speicher (wie die
+/// Windows-Einstellungen), dann den Endpunkt-Speicher. Ohne Eintrag: an (Windows-Vorgabe).
+/// None: nicht lesbar.
+pub fn verbesserungen_an(id: &str) -> Option<bool> {
+    use windows::Win32::Media::Audio::PKEY_AudioEndpoint_Disable_SysFx;
+    use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToUInt32};
+    let pc = erzeugen().ok()?;
+    let id = HSTRING::from(id);
+    for fx in [true, false] {
+        let mut pv = PROPVARIANT::default();
+        // SICHER: gültige ID; `pv` wird von Windows gefüllt und unten freigegeben.
+        let gelesen = unsafe {
+            pc.GetPropertyValue(
+                PCWSTR(id.as_ptr()),
+                BOOL::from(fx),
+                &PKEY_AudioEndpoint_Disable_SysFx,
+                &mut pv,
+            )
+            .ok()
+        };
+        // SICHER: `pv` ist gültig (leer oder von Windows gefüllt).
+        let wert = gelesen
+            .as_ref()
+            .ok()
+            .and_then(|()| unsafe { PropVariantToUInt32(&pv) }.ok());
+        // SICHER: einmalige Freigabe.
+        let _ = unsafe { PropVariantClear(&mut pv) };
+        if let Some(w) = wert {
+            return Some(w == 0);
+        }
+        if gelesen.is_ok() && fx {
+            // Effekt-Speicher lesbar, aber ohne Eintrag: Windows-Vorgabe „an“
+            return Some(true);
+        }
+    }
+    Some(true)
 }
 
 /// Standardgerät setzen (M0-3).

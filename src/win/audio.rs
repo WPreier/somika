@@ -132,13 +132,9 @@ fn mischformat(geraet: &IMMDevice) -> Result<Format> {
 }
 
 /// Sind die Audioverbesserungen des Geräts an? (None: nicht lesbar)
+/// Ab 0.3.9 aus dem Effekt-Speicher wie die Windows-Einstellungen (W-46).
 pub fn verbesserungen_an(id: &str) -> Option<bool> {
-    let aufz = geraete_aufzaehler().ok()?;
-    let id = windows::core::HSTRING::from(id);
-    // SICHER: gültige, nullterminierte ID.
-    let g = unsafe { aufz.GetDevice(windows::core::PCWSTR(id.as_ptr())) }.ok()?;
-    // Ohne Eintrag sind sie an (Windows-Vorgabe)
-    Some(!systemeffekte_aus(&g).unwrap_or(false))
+    super::policy_config::verbesserungen_an(id)
 }
 
 fn systemeffekte_aus(geraet: &IMMDevice) -> Result<bool> {

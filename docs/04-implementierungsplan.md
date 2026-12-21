@@ -420,7 +420,7 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 | M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | **fertig**, W-42c bestanden |
 | M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | **fertig**, W-44 bestanden (Studio Effects ohne Testgerät, F-11) |
 | M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | **fertig**, W-45 bestanden |
-| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.9); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8, 0.3.9 | Audioverbesserungen gebaut, Test W-46 offen; Umbenennen offen |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.10); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8 bis 0.3.10 | Audioverbesserungen gebaut (0.3.9 korrigiert), Test W-46a offen; Umbenennen 0.3.10 |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
@@ -533,6 +533,19 @@ Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 1. Rechtsklick auf die Geräteauswahl der Ausgabe: Steht „Audioverbesserungen“ mit dem gleichen Zustand wie in Windows › Ton › <Gerät> › Audioverbesserungen?
 2. Anklicken: Kommt eine UAC-Abfrage? Was steht in der Hinweiszeile? Zeigt Windows (Einstellungsseite neu öffnen) den neuen Zustand? Ist der Haken beim nächsten Rechtsklick umgesprungen?
 3. Zurückschalten. Dasselbe in der Eingabe mit dem Mikrofon.
+
+Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
+
+**Befund W-46 (21.12.2026, WOLFI-W1126, „Digitale Ausgabe (2- AMD High Definition Audio Device)“ und Mikrofon):** Hinweiszeile „… Audioverbesserungen ausgeschaltet. Wirkt, sobald eine App das Gerät neu öffnet.“, **keine UAC-Abfrage**, aber Windows › Sound › Eigenschaften zeigt weiter „Gerätestandardeffekte“. Ursache: somika schrieb `Disable_SysFx` nur in den **Endpunkt-Speicher** (`IPolicyConfig::SetPropertyValue` mit `fx = FALSE`). Die Windows-Einstellungen und die Audioverarbeitung lesen den **Effekt-Speicher** (FxProperties, `fx = TRUE`); beide Speicher sind voneinander unabhängig. Hinweis darauf aus dem offenen Projekt peilinok/winaudio (Pull Request 191, gleiche Schnittstelle), auf WOLFI-W1126 noch zu bestätigen.
+
+**Stand 0.3.9 (21.12.2026):** somika schreibt den Wert jetzt **zuerst in den Effekt-Speicher, dann in den Endpunkt-Speicher**, und liest den Haken im Menü aus dem Effekt-Speicher (ohne Eintrag: an, wie Windows). Verlangt Windows für den Effekt-Speicher Administratorrechte, kommt jetzt die UAC-Abfrage (der Weg über `somika --admin audio-verbesserungen-an|aus` ist seit 0.3.8 da). 88 Tests. **Test W-46a mit 0.3.9.**
+
+### So testest Du die Audioverbesserungen noch einmal (ab somika 0.3.9, Test W-46a)
+
+1. Windows › Sound › „Digitale Ausgabe“ › Eigenschaften offen lassen. In somika Rechtsklick auf die Geräteauswahl der Ausgabe: Passt der Haken zu „Gerätestandardeffekte“ (Haken) bzw. „Aus“ (kein Haken)?
+2. „Audioverbesserungen“ anklicken: Kommt eine UAC-Abfrage? Was steht in der Hinweiszeile? Zeigt Windows nach dem Neuöffnen der Eigenschaften „Aus“?
+3. Wieder einschalten: Zeigt Windows „Gerätestandardeffekte“?
+4. Dasselbe mit dem Mikrofon.
 
 Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 

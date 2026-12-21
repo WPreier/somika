@@ -12,4 +12,5 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M4 (Ve
 | 21.12.2026 | zweiter PC | 0.3.5 | Hinweis beim Start vom Netz (W-43a): **bestanden** („Test ok weiter“) | – |
 | 21.12.2026 | **WOLFI-W1126** | 0.3.6 | Erweiterte Steuerungen Video-HDR und Studio Effects (W-44): **bestanden** (C920 und Tiny 2 melden sie nicht; Studio Effects ohne Testgerät, F-11) | – |
 | 21.12.2026 | **WOLFI-W1126** | 0.3.7 | Audiogerät deaktivieren und aktivieren (W-45): **bestanden** („Test ok weiter“) | – |
-| – | **WOLFI-W1126** | 0.3.8 | Audioverbesserungen ein/aus (W-46): **offen** | – |
+| 21.12.2026 | **WOLFI-W1126** | 0.3.8 | Audioverbesserungen ein/aus (W-46): **ohne Wirkung** in Windows (Ausgabe und Mikrofon), keine UAC-Abfrage; somika schrieb nur den Endpunkt-Speicher → W-46a | – |
+| – | **WOLFI-W1126** | 0.3.9 | Audioverbesserungen im Effekt-Speicher (W-46a): **offen** | – |

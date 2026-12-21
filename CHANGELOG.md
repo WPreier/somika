@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.9] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Bildschirmfotos „Audioverbesserungen ausgeschaltet“ in somika, Windows zeigt weiter „Gerätestandardeffekte“; keine UAC-Abfrage, beim Mikrofon ebenso (W-46). Was: Programm, Doku.
+
+* **Audioverbesserungen** werden jetzt zuerst in den Effekt-Speicher (FxProperties) geschrieben, den die Windows-Einstellungen lesen, dann in den Endpunkt-Speicher; der Haken im Menü kommt aus dem Effekt-Speicher.
+* Gerät umbenennen folgt mit 0.3.10.
+
 ## [0.3.8] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-45 bestanden), weiter mit M4-4. Was: Programm, Doku, CRA.
@@ -448,6 +455,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.9]: https://github.com/WPreier/somika/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/WPreier/somika/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/WPreier/somika/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/WPreier/somika/compare/v0.3.5...v0.3.6
