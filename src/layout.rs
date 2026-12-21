@@ -400,6 +400,10 @@ pub struct KameraFelder {
     pub status: Rechteck,
     pub anhalten: Rechteck,
     pub windows: Rechteck,
+    /// Knopf „Für alle Apps speichern“ (ab 0.3.1, M4-1)
+    pub standard: Rechteck,
+    /// Knopf „↺“: gespeicherte Standardwerte entfernen
+    pub entfernen: Rechteck,
 }
 
 /// Kamera-Bereich: die Vorschau ist so breit wie der Bereich, ihre Höhe folgt dem Seitenverhältnis
@@ -407,6 +411,8 @@ pub struct KameraFelder {
 /// Platz, der unter Titel und Gerät bleibt, wenn Status und Knöpfe darunter passen.
 /// So hoch bleibt die Vorschau mindestens, wenn die weiteren Regler aufgeklappt sind (DIP).
 pub const MIN_BILD: i32 = 90;
+/// Zeilen im Kamera-Bereich außer Vorschau und Reglern: Titel, Gerät, Status, zwei Knopfzeilen.
+const ZEILEN_FEST: i32 = 5;
 
 /// Maße der Regler-Zeilen im Kamera-Bereich: Anzahl, breiteste Beschriftung, breitester Wert
 /// („7500 K“, „1/2048 s“), Breite des Kästchens „Auto“.
@@ -438,20 +444,20 @@ pub fn kamera(
     // Aufgeklappt: weitere Regler nur, solange die Vorschau mindestens `MIN_BILD` hoch bleibt
     let mut k = i32::from(rm.knopf);
     let mut w = rm.weitere as i32;
-    while w > 0 && s.h - (4 + rm.anzahl as i32 + k + w) * schritt < MIN_BILD {
+    while w > 0 && s.h - (ZEILEN_FEST + rm.anzahl as i32 + k + w) * schritt < MIN_BILD {
         w -= 1;
     }
     // Reicht der Platz nicht einmal ohne Vorschau (große Schrift, niedriges Fenster), fallen
     // erst der Knopf, dann die letzten Hauptregler weg, statt unten hinauszuragen (ab 0.2.6)
     let mut haupt = rm.anzahl as i32;
-    if s.h < (4 + haupt + k + w) * schritt {
+    if s.h < (ZEILEN_FEST + haupt + k + w) * schritt {
         k = 0;
     }
-    while haupt > 0 && s.h < (4 + haupt + w) * schritt {
+    while haupt > 0 && s.h < (ZEILEN_FEST + haupt + w) * schritt {
         haupt -= 1;
     }
     let n = haupt + w;
-    let platz = (s.h - (4 + n + k) * schritt).max(0);
+    let platz = (s.h - (ZEILEN_FEST + n + k) * schritt).max(0);
     let bild_h = crate::vorschau::hoehe(s.b, seiten, fenster, platz);
     let bild = Rechteck::neu(s.x, bild_y, s.b, bild_h);
     let status_y = bild.unten() + ZEILENABSTAND;
@@ -485,7 +491,15 @@ pub fn kamera(
     let anhalten = Rechteck::neu(s.x, knopf_y, an_b, z);
     let win_x = anhalten.rechts() + 8;
     let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
+    // zweite Knopfzeile: „Für alle Apps speichern“ und „↺“
+    let zweite_y = knopf_y + schritt;
+    let ent_b = 40.min(s.b);
+    let std_b = m.knopf.max(190).min(s.b - ent_b - 8).max(0);
+    let standard = Rechteck::neu(s.x, zweite_y, std_b, z);
+    let entfernen = Rechteck::neu(standard.rechts() + 8, zweite_y, ent_b, z);
     KameraFelder {
+        standard,
+        entfernen,
         regler,
         weitere_knopf,
         weitere_gezeigt: w as usize,
@@ -752,8 +766,9 @@ mod tests {
         // niedriger Bereich: Vorschau wird kleiner, Knöpfe bleiben innen
         let s = Rechteck::neu(0, 0, 640, 300);
         let f = kamera(s, &M, (4, 3), 2000, &ReglerMasse::default());
-        assert_eq!(f.bild.h, 300 - 4 * (28 + ZEILENABSTAND));
-        assert_eq!(f.windows.unten(), s.unten());
+        assert_eq!(f.bild.h, 300 - ZEILEN_FEST * (28 + ZEILENABSTAND));
+        assert_eq!(f.standard.unten(), s.unten());
+        assert!(f.windows.unten() < f.standard.y && f.standard.rechts() < f.entfernen.x);
         // 4:3 bei genug Platz
         let f = kamera(
             Rechteck::neu(0, 0, 400, 2000),
@@ -807,7 +822,7 @@ mod tests {
         let ohne = kamera(s, &M, (16, 9), 2000, &ReglerMasse::default());
         let mit = kamera(s, &M, (16, 9), 2000, &rm);
         assert_eq!(ohne.bild.h - mit.bild.h, 5 * (28 + ZEILENABSTAND));
-        assert_eq!(mit.windows.unten(), s.unten());
+        assert_eq!(mit.entfernen.unten(), s.unten());
     }
 
     #[test]
@@ -828,15 +843,15 @@ mod tests {
         assert!(f.regler[4].name.unten() < f.weitere_knopf.y);
         assert!(f.weitere_knopf.unten() < f.regler[5].name.y);
         assert!(f.regler[17].name.unten() < f.anhalten.y);
-        assert!(f.windows.unten() <= s.unten());
+        assert!(f.windows.unten() <= s.unten() && f.standard.unten() <= s.unten());
         // wenig Platz: Vorschau bleibt mindestens MIN_BILD hoch, weniger weitere Regler
         let s = Rechteck::neu(0, 0, 400, 680);
         let f = kamera(s, &M, (16, 9), 720, &rm);
         assert!(f.weitere_gezeigt < 13 && f.bild.h >= MIN_BILD, "{f:?}");
         assert_eq!(f.regler.len(), 5 + f.weitere_gezeigt);
-        assert!(f.windows.unten() <= s.unten());
+        assert!(f.windows.unten() <= s.unten() && f.standard.unten() <= s.unten());
         // eine Zeile mehr hätte die Vorschau unter MIN_BILD gedrückt
-        let n = 4 + 5 + 1 + f.weitere_gezeigt as i32 + 1;
+        let n = ZEILEN_FEST + 5 + 1 + f.weitere_gezeigt as i32 + 1;
         assert!(s.h - n * schritt < MIN_BILD);
         // zugeklappt: nur der Knopf
         let f = kamera(s, &M, (16, 9), 720, &ReglerMasse { weitere: 0, ..rm });
@@ -883,6 +898,8 @@ mod tests {
                             f.weitere_knopf,
                             f.anhalten,
                             f.windows,
+                            f.standard,
+                            f.entfernen,
                         ];
                         for z in &f.regler {
                             alle.extend([z.name, z.regler, z.zahl, z.stumm]);

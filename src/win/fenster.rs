@@ -150,6 +150,11 @@ const BASIS_KAMERA_AUSWAHL: i32 = 470;
 const ID_WEITERE: i32 = 404;
 /// Doppelklick auf einen Kamera-Regler (`wparam` = Fenster des Reglers)
 const WM_REGLER_STANDARD: u32 = WM_APP + 9;
+/// Knöpfe „Für alle Apps speichern“ und „↺“ (ab 0.3.1, M4-1)
+const ID_STANDARD: i32 = 405;
+const ID_STANDARD_WEG: i32 = 406;
+/// Frame Server fertig (`lparam` = `Box<String>` mit der Meldung, aus `Box::into_raw`)
+const WM_FRAME_SERVER: u32 = WM_APP + 10;
 /// `E_ACCESSDENIED`: der Windows-Datenschutz sperrt die Kamera
 const ZUGRIFF_VERWEIGERT: u32 = 0x8007_0005;
 const TAKT: usize = 1;
@@ -1054,6 +1059,11 @@ struct KameraAnzeige {
     status: HWND,
     anhalten: HWND,
     windows: HWND,
+    /// „Für alle Apps speichern“ und „↺“ (Frame Server, ab 0.3.1)
+    standard: HWND,
+    entfernen: HWND,
+    /// Ein Auftrag an den Frame Server läuft (Knöpfe gesperrt)
+    speichert: bool,
     /// Name und symbolischer Link je Kamera (Reihenfolge von Windows)
     liste: Vec<(String, String)>,
     /// Liste wurde mindestens einmal gelesen
@@ -1095,6 +1105,8 @@ impl KameraAnzeige {
             self.weitere_knopf,
             self.anhalten,
             self.windows,
+            self.standard,
+            self.entfernen,
         ];
         for z in &self.zeilen {
             v.extend(z.alle());
@@ -1212,8 +1224,11 @@ impl KameraAnzeige {
         self.stand_link = Some(v.link().to_string());
         if anders {
             self.regler_einrichten(u);
+            // Knopf „Für alle Apps speichern“ braucht Regler (knopf zeigt auch die Regler an)
+            self.knopf();
+        } else {
+            self.regler_anzeigen();
         }
-        self.regler_anzeigen();
         anders
     }
 
@@ -1302,6 +1317,8 @@ impl KameraAnzeige {
         setzen_dip(self.status, f.status, dpi);
         setzen_dip(self.anhalten, f.anhalten, dpi);
         setzen_dip(self.windows, f.windows, dpi);
+        setzen_dip(self.standard, f.standard, dpi);
+        setzen_dip(self.entfernen, f.entfernen, dpi);
         // Knopf „Weitere Regler“
         let (_, weitere) = self.anzahl();
         let knopf = f.weitere_knopf.b > 0;
@@ -1431,6 +1448,11 @@ impl KameraAnzeige {
             },
         );
         aktiv_setzen(self.anhalten, self.gewaehlt.is_some());
+        aktiv_setzen(
+            self.standard,
+            !self.speichert && self.vorschau.is_some() && !self.stand.is_empty(),
+        );
+        aktiv_setzen(self.entfernen, !self.speichert && self.gewaehlt.is_some());
         self.regler_anzeigen();
     }
 
@@ -1537,6 +1559,88 @@ impl KameraAnzeige {
         }
     }
 
+    /// Name der gewählten Kamera (für Rückfragen).
+    fn name(&self) -> Option<String> {
+        let l = self.gewaehlt.as_ref()?;
+        self.liste
+            .iter()
+            .find(|(_, x)| x == l)
+            .map(|(n, _)| n.clone())
+    }
+
+    /// Auftrag an den Frame Server in einem eigenen Thread (COM im MTA wie beim Befehl
+    /// `kamera-standard`); das Ergebnis kommt als `WM_FRAME_SERVER`. `speichern`: jetzige Werte
+    /// für alle Apps speichern, sonst alle gespeicherten entfernen.
+    fn frame_server(&mut self, u: &Umgebung, hwnd: HWND, speichern: bool) {
+        let Some(link) = self.gewaehlt.clone() else {
+            return;
+        };
+        let vorgaben = regler::vorgaben(&self.stand);
+        if speichern && (vorgaben.is_empty() || self.stand_link.as_ref() != Some(&link)) {
+            return;
+        }
+        let name = self.name().unwrap_or_default();
+        self.speichert = true;
+        self.knopf();
+        self.status(
+            u,
+            if speichern {
+                "Speichere für alle Apps …"
+            } else {
+                "Entferne gespeicherte Werte …"
+            },
+        );
+        let ziel = hwnd.0 as isize;
+        let gestartet = std::thread::Builder::new()
+            .name("somika-frame-server".into())
+            .spawn(move || {
+                let ergebnis = (|| -> windows::core::Result<String> {
+                    let _com = super::com::Com::starten()?;
+                    let _mf = MediaFoundation::starten()?;
+                    if speichern {
+                        let n = kamera::vorgaben_speichern(&link, &vorgaben)?;
+                        Ok(format!(
+                            "{name}: {n} Werte als Standard für alle Apps gespeichert."
+                        ))
+                    } else {
+                        kamera::vorgaben_entfernen(&link)?;
+                        Ok(format!(
+                            "{name}: gespeicherte Standardwerte entfernt; die Kamera nimmt beim \
+                             nächsten Öffnen wieder ihre eigenen."
+                        ))
+                    }
+                })();
+                let text = ergebnis.unwrap_or_else(|e| {
+                    format!("Frame Server: nicht gespeichert ({})", fehler(&e))
+                });
+                let p = Box::into_raw(Box::new(text));
+                let hwnd = HWND(ziel as *mut core::ffi::c_void);
+                // SICHER: Nachricht an das Fenster; der Zeiger stammt aus `Box::into_raw` und
+                // wird dort mit `Box::from_raw` übernommen. Geht die Nachricht nicht hinaus,
+                // gehört er noch hier und wird freigegeben.
+                if unsafe {
+                    PostMessageW(Some(hwnd), WM_FRAME_SERVER, WPARAM(0), LPARAM(p as isize))
+                }
+                .is_err()
+                {
+                    // SICHER: siehe oben, der Zeiger ging nicht hinaus.
+                    drop(unsafe { Box::from_raw(p) });
+                }
+            });
+        if gestartet.is_err() {
+            self.speichert = false;
+            self.knopf();
+            self.status(u, "Frame Server: Thread nicht gestartet.");
+        }
+    }
+
+    /// `WM_FRAME_SERVER`: Auftrag fertig.
+    fn frame_server_fertig(&mut self, u: &Umgebung, text: &str) {
+        self.speichert = false;
+        self.status(u, text);
+        self.knopf();
+    }
+
     /// Kamera-Einstellungen von Windows; nach „Zugriff verweigert“ den Datenschutz.
     fn windows_oeffnen(&self, hwnd: HWND) {
         if self.fehler_code == ZUGRIFF_VERWEIGERT {
@@ -1603,6 +1707,8 @@ impl Zustand {
             self.kamera.anhalten,
             self.kamera.windows,
             self.kamera.weitere_knopf,
+            self.kamera.standard,
+            self.kamera.entfernen,
         ]);
         v
     }
@@ -2022,6 +2128,14 @@ impl Zustand {
             }
             ID_KAMERA_WINDOWS => {
                 self.kamera.windows_oeffnen(self.hwnd);
+                return;
+            }
+            ID_STANDARD => {
+                self.kamera.frame_server(&u, self.hwnd, true);
+                return;
+            }
+            ID_STANDARD_WEG => {
+                self.kamera.frame_server(&u, self.hwnd, false);
                 return;
             }
             ID_WEITERE => {
@@ -2525,6 +2639,15 @@ unsafe extern "system" fn fensterfunktion(
                 zuruecksetzen(hwnd);
                 return LRESULT(0);
             }
+            if id == ID_STANDARD_WEG {
+                // Rückfrage ohne ausgeliehenen Zustand (eigene Nachrichtenschleife)
+                let name = zustand(hwnd)
+                    .and_then(|z| z.try_borrow().ok().and_then(|z| z.kamera.name()))
+                    .unwrap_or_default();
+                if !standard_entfernen_fragen(hwnd, &name) {
+                    return LRESULT(0);
+                }
+            }
             if id == BASIS_EINGABE + V_TESTTON {
                 // Rückfrage ohne ausgeliehenen Zustand (das Meldungsfenster hat eine eigene
                 // Nachrichtenschleife, die wieder hier ankommt)
@@ -2700,6 +2823,29 @@ unsafe extern "system" fn fensterfunktion(
                 Some(Err(_)) => {
                     // SICHER: eigene Nachricht an das eigene Fenster.
                     let _ = unsafe { PostMessageW(Some(hwnd), msg, wparam, lparam) };
+                }
+                None => {}
+            }
+            return LRESULT(0);
+        }
+        WM_FRAME_SERVER => {
+            // SICHER: `lparam` stammt aus `Box::into_raw` im Thread von `frame_server`; nur
+            // dieser schickt WM_FRAME_SERVER, jede Nachricht wird genau einmal übernommen.
+            let text = unsafe { Box::from_raw(lparam.0 as *mut String) };
+            match zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                Some(Ok(mut z)) => {
+                    let u = z.u();
+                    z.kamera.frame_server_fertig(&u, &text);
+                }
+                Some(Err(_)) => {
+                    // Zustand ausgeliehen: später noch einmal (Zeiger wieder abgeben)
+                    let p = Box::into_raw(text);
+                    // SICHER: eigene Nachricht an das eigene Fenster; siehe oben.
+                    if unsafe { PostMessageW(Some(hwnd), msg, wparam, LPARAM(p as isize)) }.is_err()
+                    {
+                        // SICHER: der Zeiger ging nicht hinaus.
+                        drop(unsafe { Box::from_raw(p) });
+                    }
                 }
                 None => {}
             }
@@ -2967,6 +3113,25 @@ unsafe extern "system" fn info_rueckruf(
 }
 
 /// „Zurücksetzen…“: nach Rückfrage somika.ini löschen und das Fenster an die Vorgabestelle setzen.
+/// Rückfrage vor „↺“: Gespeicherte Standardwerte der Kamera entfernen? Vorgabe „Nein“.
+fn standard_entfernen_fragen(hwnd: HWND, name: &str) -> bool {
+    let t = format!(
+        "Alle für {name} gespeicherten Standardwerte entfernen?\n\nDas betrifft alle Apps und \
+         auch Werte, die in den Windows-Einstellungen (Kameras) gespeichert wurden. Danach nimmt \
+         die Kamera wieder ihre eigenen Werte, sobald eine App sie neu öffnet."
+    );
+    // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
+    let antwort = unsafe {
+        MessageBoxW(
+            Some(hwnd),
+            &hs(&t),
+            w!("somika – Kamera-Standardwerte"),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+        )
+    };
+    antwort == IDYES
+}
+
 fn zuruecksetzen(hwnd: HWND) {
     // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
     let antwort = unsafe {
@@ -3303,6 +3468,16 @@ pub fn starten(version: &str) -> Result<(), String> {
             ID_KAMERA_WINDOWS,
         )
         .map_err(e)?,
+        standard: kind(
+            hwnd,
+            w!("BUTTON"),
+            "Für alle A&pps speichern",
+            knopf_k,
+            ID_STANDARD,
+        )
+        .map_err(e)?,
+        entfernen: kind(hwnd, w!("BUTTON"), "↺", knopf_k, ID_STANDARD_WEG).map_err(e)?,
+        speichert: false,
         liste: Vec::new(),
         geladen: false,
         gewaehlt: None,
@@ -3345,6 +3520,8 @@ pub fn starten(version: &str) -> Result<(), String> {
         kamera.status,
         kamera.anhalten,
         kamera.windows,
+        kamera.standard,
+        kamera.entfernen,
     ]);
     tipp_ziele.extend(kamera.zeilen.iter().flat_map(|z| [z.regler, z.auswahl]));
     tipp_ziele.push(kamera.weitere_knopf);
@@ -3429,6 +3606,15 @@ pub fn starten(version: &str) -> Result<(), String> {
     z.u().tipp_setzen(
         z.kamera.anhalten,
         "Hält die Vorschau an und gibt die Kamera frei. Beim Minimieren hält somika sie selbst an.",
+    );
+    z.u().tipp_setzen(
+        z.kamera.standard,
+        "Speichert die jetzigen Werte als Standard für alle Apps (wie Einstellungen › Kameras); \
+         sie gelten, sobald eine App die Kamera öffnet.",
+    );
+    z.u().tipp_setzen(
+        z.kamera.entfernen,
+        "Gespeicherte Standardwerte dieser Kamera entfernen (für alle Apps)",
     );
     z.u().tipp_setzen(
         z.kamera.windows,

@@ -413,6 +413,29 @@ Rückmeldung: „Test ok“ oder was anders war (am besten mit Bildschirmfoto).
 
 Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen), Video-HDR, „Als Standard für alle Apps“ und „Zurücksetzen“ (Frame Server), Administrator-Aktionen per eigenem UAC-Aufruf (`--admin`): Gerät deaktivieren/aktivieren, Audioverbesserungen umschalten, Gerät umbenennen. Prüfung der Parameter im erhöhten Prozess (nur bekannte Aktionen, nur vorhandene Geräte-IDs).
 
+Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
+
+| Aufgabe | Inhalt | Version | Stand |
+|---|---|---|---|
+| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 | gebaut, Test W-42 offen |
+| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.2 | offen |
+| M4-3 | Administrator-Aufruf `somika --admin <aktion> <gerät>` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03); erste Aktion: Audiogerät deaktivieren/aktivieren | 0.3.3 | offen |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.4 | offen |
+| M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
+
+**Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
+
+### So testest Du „Für alle Apps speichern“ (ab somika 0.3.1, Test W-42)
+
+1. somika starten, C920 läuft. Steht unter den Knöpfen „Für alle Apps speichern“ und „↺“? Ist „Für alle Apps speichern“ erst bedienbar, wenn die Regler da sind?
+2. Helligkeit deutlich höher stellen, Weißabgleich auf Auto lassen, „Für alle Apps speichern“ (Alt+P): Steht in der Statuszeile „HD Pro Webcam C920: N Werte als Standard für alle Apps gespeichert.“?
+3. somika schließen, **Windows-Kamera-App** öffnen: Ist das Bild genauso hell? Einstellungen › Bluetooth und Geräte › Kameras › C920: Steht die Helligkeit auf dem gespeicherten Wert?
+4. Mit der OBSBOT Tiny 2: Kopf nach links schwenken, speichern, somika schließen, Kamera-App öffnen: Schaut die Kamera nach links?
+5. In somika „↺“: Kommt die Rückfrage mit „Nein“ vorgewählt? „Ja“: Steht „gespeicherte Standardwerte entfernt“? Kamera-App neu öffnen: Wieder die eigenen Werte der Kamera?
+6. Dunkelmodus: Sind die zwei neuen Knöpfe dunkel? Tooltips vorhanden?
+
+Rückmeldung: „Test ok“ oder was anders war.
+
 ## M5 Feinschliff (0.5.0, 5 PT)
 
 Bedienungshilfen (UI Automation prüfen mit Accessibility Insights, Sprachausgabe), Hochkontrast, Tastatur, Englisch, Größen bei 100/150/200/300 %, Leistung (Start, CPU, Speicher), ARM64-Build, Authenticode-Signatur, Benutzerhandbuch.

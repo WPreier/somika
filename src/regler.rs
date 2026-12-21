@@ -222,6 +222,29 @@ pub fn hinweis(schluessel: &str) -> &'static str {
     }
 }
 
+/// Ein Wert, den somika beim Frame Server als Standard für alle Apps speichert (ab 0.3.1, M4-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Vorgabe {
+    pub regler: KameraRegler,
+    pub wert: i32,
+    /// „Auto“ speichern statt des Werts
+    pub auto: bool,
+}
+
+/// Was „Für alle Apps speichern“ schreibt: jeder Regler der Kamera mit seinem jetzigen Wert (in
+/// den Bereich des Treibers gezwungen, R-05), Regler mit „Auto“ als Automatik. Wie in den
+/// Windows-Einstellungen gilt das danach in jeder App, die die Kamera öffnet.
+pub fn vorgaben(liste: &[Info]) -> Vec<Vorgabe> {
+    liste
+        .iter()
+        .map(|i| Vorgabe {
+            regler: i.regler,
+            wert: i.begrenzen(i.wert),
+            auto: i.auto_moeglich && i.auto,
+        })
+        .collect()
+}
+
 /// Zeigen zwei Listen dieselben Regler (dann nur Werte nachführen, kein neues Layout)?
 pub fn gleiche_regler(a: &[Info], b: &[Info]) -> bool {
     a.len() == b.len()
@@ -326,6 +349,31 @@ mod tests {
         assert_eq!(info("netzfrequenz", (0, 3, 1, 1), false).auswahl().len(), 4);
         assert!(info("helligkeit", (0, 255, 1, 128), false).ist_haupt());
         assert!(!n.ist_haupt());
+    }
+
+    #[test]
+    fn vorgaben_aus_dem_stand() {
+        let mut l = vec![
+            info("helligkeit", (0, 255, 1, 128), false),
+            info("fokus", (0, 250, 5, 0), true),
+            info("weissabgleich", (2000, 6500, 1, 4000), true),
+        ];
+        l[0].wert = 300; // Treiber meldet Unsinn: wird begrenzt
+        l[1].wert = 42;
+        l[1].auto = false;
+        l[2].auto = true;
+        let v = vorgaben(&l);
+        assert_eq!(v.len(), 3);
+        assert_eq!(
+            (v[0].regler.schluessel, v[0].wert, v[0].auto),
+            ("helligkeit", 255, false)
+        );
+        assert_eq!((v[1].wert, v[1].auto), (40, false));
+        assert!(v[2].auto);
+        // Auto ohne Fähigkeit zählt nicht
+        l[0].auto = true;
+        assert!(!vorgaben(&l)[0].auto);
+        assert!(vorgaben(&[]).is_empty());
     }
 
     #[test]

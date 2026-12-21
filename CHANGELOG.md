@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.1] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „M4 starten“. Was: Programm, Doku, CRA.
+
+* **M4 begonnen**, Aufteilung M4-1 bis M4-5 in docs/04.
+* **Für alle Apps speichern** (M4-1): speichert die jetzigen Kamerawerte beim Frame Server als Standard für alle Apps (wie Einstellungen › Kameras), „Auto“ als Automatik; **↺** entfernt nach Rückfrage alle gespeicherten Standardwerte der Kamera. Eigener Thread, Ergebnis in der Statuszeile.
+* Tests: `regler::vorgaben`, Kamera-Layout mit zweiter Knopfzeile; 80 Tests.
+* W-41a (OBSBOT Tiny 2) auf WOLFI-W1126 bestanden; M3 mit 0.3.0 abgeschlossen.
+
 ## [0.3.0] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-41a mit 0.2.8 bestanden). Was: Programm, Doku, CRA.
@@ -381,6 +390,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.1]: https://github.com/WPreier/somika/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/WPreier/somika/compare/v0.2.8...v0.3.0
 [0.2.8]: https://github.com/WPreier/somika/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/WPreier/somika/compare/v0.2.6...v0.2.7

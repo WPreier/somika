@@ -10,6 +10,7 @@
 use super::com::text_uebernehmen;
 use super::{fehler, wert};
 use crate::bericht::{Erweitert, Kamera, Regler, Wert};
+use crate::regler::Vorgabe;
 use crate::steuerung::{self, Gruppe, KameraRegler, StandardAktion};
 use windows::Win32::Media::DirectShow::{
     CameraControl_Exposure, CameraControl_Flags_Auto, CameraControl_Focus, CameraControl_Iris,
@@ -24,12 +25,12 @@ use windows::Win32::Media::KernelStreaming::{
     KSPROPERTY_CAMERACONTROL_EXTENDED_DIGITALWINDOW,
     KSPROPERTY_CAMERACONTROL_EXTENDED_EYEGAZECORRECTION,
     KSPROPERTY_CAMERACONTROL_EXTENDED_PROPERTY, KSPROPERTY_CAMERACONTROL_EXTENDED_VIDEOHDR,
-    KSPROPERTY_TYPE_SET, KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL, KSPROPERTY_VIDEOPROCAMP_S,
-    PROPSETID_VIDCAP_CAMERACONTROL, PROPSETID_VIDCAP_VIDEOPROCAMP,
+    KSPROPERTY_TYPE_SET, KSPROPERTY_VIDEOPROCAMP_FLAGS_AUTO, KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL,
+    KSPROPERTY_VIDEOPROCAMP_S, PROPSETID_VIDCAP_CAMERACONTROL, PROPSETID_VIDCAP_VIDEOPROCAMP,
 };
 use windows::Win32::Media::MediaFoundation::{
     CLSID_CameraConfigurationManager, IMFActivate, IMFAttributes, IMFCameraConfigurationManager,
-    IMFExtendedCameraController, IMFGetService, IMFMediaSource,
+    IMFCameraControlDefaultsCollection, IMFExtendedCameraController, IMFGetService, IMFMediaSource,
     MF_CAMERA_CONTROL_CONFIGURATION_TYPE_POSTSTART, MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MFCreateAttributes,
@@ -435,6 +436,114 @@ fn bereich(a: &IMFActivate, r: KameraRegler) -> Result<(i32, i32)> {
     ergebnis
 }
 
+/// Schreibt einen Standardwert in die Sammlung des Frame Servers (Flags MANUAL oder AUTO; beide
+/// Zahlen sind in ProcAmp und CameraControl gleich: 2 und 1).
+fn eintrag_schreiben(
+    sammlung: &IMFCameraControlDefaultsCollection,
+    set: GUID,
+    id: u32,
+    w: i32,
+    auto: bool,
+) -> Result<()> {
+    // SICHER: Zeiger auf lokale GUID; Größen wie im Microsoft-Beispiel.
+    let c = unsafe {
+        sammlung.GetOrAddControl(
+            MF_CAMERA_CONTROL_CONFIGURATION_TYPE_POSTSTART,
+            &set,
+            id,
+            GROESSE,
+            GROESSE,
+        )?
+    };
+    let (mut z, mut zg, mut d, mut dg) = (core::ptr::null_mut(), 0u32, core::ptr::null_mut(), 0u32);
+    // SICHER: Ausgabezeiger auf lokale Variablen; Unlock folgt in jedem Fall.
+    unsafe { c.LockControlData(&mut z, &mut zg, Some(&mut d), Some(&mut dg))? };
+    let geschrieben = if z.is_null() || d.is_null() || zg < GROESSE || dg < GROESSE {
+        false
+    } else {
+        let mut s = KSPROPERTY_VIDEOPROCAMP_S::default();
+        s.Property.Anonymous.Anonymous = KSIDENTIFIER_0_0 {
+            Set: set,
+            Id: id,
+            Flags: KSPROPERTY_TYPE_SET,
+        };
+        s.Value = w;
+        s.Flags = if auto {
+            KSPROPERTY_VIDEOPROCAMP_FLAGS_AUTO as u32
+        } else {
+            KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL as u32
+        };
+        // SICHER: beide Puffer sind gesperrt und mindestens GROESSE Bytes groß.
+        unsafe {
+            core::ptr::write_unaligned(z as *mut KSPROPERTY_VIDEOPROCAMP_S, s);
+            core::ptr::write_unaligned(d as *mut KSPROPERTY_VIDEOPROCAMP_S, s);
+        }
+        true
+    };
+    // SICHER: zu LockControlData oben.
+    unsafe { c.UnlockControlData()? };
+    if geschrieben {
+        Ok(())
+    } else {
+        Err(windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_UNEXPECTED,
+        ))
+    }
+}
+
+/// Die Kamera mit diesem symbolischen Link (für den Frame Server).
+fn aktivierung_zu(link: &str) -> Result<IMFActivate> {
+    aktivierungen()?
+        .into_iter()
+        .find(|a| {
+            text_attribut(a, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK)
+                .is_ok_and(|l| l.eq_ignore_ascii_case(link))
+        })
+        .ok_or_else(|| {
+            windows::core::Error::from_hresult(windows::core::HRESULT(
+                0x8007_048F_u32 as i32, // ERROR_DEVICE_NOT_CONNECTED
+            ))
+        })
+}
+
+/// Frame-Server-Sammlung der Kamera laden, `aendern` anwenden, speichern (ab 0.3.1, M4-1).
+fn sammlung_aendern(
+    link: &str,
+    aendern: impl FnOnce(&IMFCameraControlDefaultsCollection) -> Result<()>,
+) -> Result<()> {
+    let a = aktivierung_zu(link)?;
+    let k = konfiguration()?;
+    let ergebnis = (|| {
+        // SICHER: Aufruf ohne Zeiger; das IMFActivate dient als Attributspeicher.
+        let sammlung = unsafe { k.LoadDefaults(&a)? };
+        aendern(&sammlung)?;
+        // SICHER: Aufruf ohne Zeiger.
+        unsafe { k.SaveDefaults(&sammlung) }
+    })();
+    // SICHER: Objekt wird danach nicht mehr benutzt.
+    unsafe { k.Shutdown() };
+    ergebnis
+}
+
+/// Alle Werte als Standard für alle Apps speichern (wie die Windows-Einstellungen). Ergebnis:
+/// Anzahl gespeicherter Werte. Die Werte sind schon in den Bereich des Treibers gezwungen.
+pub fn vorgaben_speichern(link: &str, vorgaben: &[Vorgabe]) -> Result<usize> {
+    sammlung_aendern(link, |sammlung| {
+        for v in vorgaben {
+            eintrag_schreiben(sammlung, satz(v.regler.gruppe), v.regler.id, v.wert, v.auto)?;
+        }
+        Ok(())
+    })?;
+    Ok(vorgaben.len())
+}
+
+/// Alle gespeicherten Standardwerte dieser Kamera entfernen (auch die der Windows-Einstellungen);
+/// danach gilt wieder, was die Kamera selbst mitbringt.
+pub fn vorgaben_entfernen(link: &str) -> Result<()> {
+    // SICHER: Aufruf ohne Zeiger.
+    sammlung_aendern(link, |sammlung| unsafe { sammlung.RemoveAllControls() })
+}
+
 /// Setzt oder entfernt einen Standardwert für alle Apps. Liefert eine Meldung für den Nutzer.
 pub fn standardwert_aendern(
     nr: usize,
@@ -467,46 +576,7 @@ pub fn standardwert_aendern(
                 unsafe { sammlung.RemoveControl(&set, r.id)? };
             }
             StandardAktion::Setzen(w) => {
-                // SICHER: Zeiger auf lokale GUID; Größen wie im Microsoft-Beispiel.
-                let c = unsafe {
-                    sammlung.GetOrAddControl(
-                        MF_CAMERA_CONTROL_CONFIGURATION_TYPE_POSTSTART,
-                        &set,
-                        r.id,
-                        GROESSE,
-                        GROESSE,
-                    )?
-                };
-                let (mut z, mut zg, mut d, mut dg) =
-                    (core::ptr::null_mut(), 0u32, core::ptr::null_mut(), 0u32);
-                // SICHER: Ausgabezeiger auf lokale Variablen; Unlock folgt in jedem Fall.
-                unsafe { c.LockControlData(&mut z, &mut zg, Some(&mut d), Some(&mut dg))? };
-                let geschrieben = if z.is_null() || d.is_null() || zg < GROESSE || dg < GROESSE {
-                    false
-                } else {
-                    let mut s = KSPROPERTY_VIDEOPROCAMP_S::default();
-                    s.Property.Anonymous.Anonymous = KSIDENTIFIER_0_0 {
-                        Set: set,
-                        Id: r.id,
-                        Flags: KSPROPERTY_TYPE_SET,
-                    };
-                    s.Value = w;
-                    // MANUAL hat in beiden Sätzen den Wert 2.
-                    s.Flags = KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL as u32;
-                    // SICHER: beide Puffer sind gesperrt und mindestens GROESSE Bytes groß.
-                    unsafe {
-                        core::ptr::write_unaligned(z as *mut KSPROPERTY_VIDEOPROCAMP_S, s);
-                        core::ptr::write_unaligned(d as *mut KSPROPERTY_VIDEOPROCAMP_S, s);
-                    }
-                    true
-                };
-                // SICHER: zu LockControlData oben.
-                unsafe { c.UnlockControlData()? };
-                if !geschrieben {
-                    return Err(windows::core::Error::from_hresult(
-                        windows::Win32::Foundation::E_UNEXPECTED,
-                    ));
-                }
+                eintrag_schreiben(&sammlung, set, r.id, w, false)?;
             }
         }
         // SICHER: Aufruf ohne Zeiger.
