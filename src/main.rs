@@ -69,7 +69,7 @@ somika – Sound, Mikrofon und Kamera auf einer Seite
 
 Aufruf:
   somika
-      Öffnet das Fenster (Bereiche Ausgabe und Eingabe; Kamera folgt).
+      Öffnet das Fenster (Bereiche Ausgabe, Eingabe und Kamera).
 
   In PowerShell bitte „| Out-Host“ anhängen, damit PowerShell auf die Ausgabe wartet,
   z. B.: .\\somika.exe probe | Out-Host
@@ -83,6 +83,11 @@ Aufruf:
       Setzt das Standard-Audiogerät wie die Windows-Einstellungen (Vorversuch M0-3,
       nicht dokumentierte Schnittstelle IPolicyConfig). Die ID steht im Bericht von „probe“.
       Ohne Angabe: alle Rollen.
+
+  somika audiogeraet <geraete-id> an|aus
+      Aktiviert bzw. deaktiviert ein Audiogerät wie „Zulassen“ / „Nicht zulassen“ in den
+      Windows-Einstellungen. Die ID steht im Bericht von „probe“. Im Fenster: Rechtsklick
+      auf die Geräteauswahl.
 
   somika kamera-standard
       Zeigt alle Kameras mit Nummer und die gespeicherten „Standardwerte für alle Apps“
@@ -173,6 +178,10 @@ enum Befehl {
         rollen: String,
     },
     KameraListe,
+    Audiogeraet {
+        id: String,
+        an: bool,
+    },
     KameraStandard {
         nr: usize,
         regler: steuerung::KameraRegler,
@@ -212,6 +221,10 @@ fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
             rollen: (*r).to_string(),
         }),
         ["kamera-standard"] => Ok(Befehl::KameraListe),
+        ["audiogeraet", id, a @ ("an" | "aus")] => Ok(Befehl::Audiogeraet {
+            id: (*id).to_string(),
+            an: *a == "an",
+        }),
         ["kamera-standard", nr, regler, wert] => {
             let nr: usize = nr
                 .parse()
@@ -265,6 +278,7 @@ fn ausfuehren(a: &[String]) -> Result<(), String> {
         Befehl::Probe { datei } => probe(datei.as_deref()),
         Befehl::Standard { id, rollen } => standard(&id, &rollen),
         Befehl::KameraListe => kamera_liste(),
+        Befehl::Audiogeraet { id, an } => audiogeraet(&id, an),
         Befehl::KameraStandard { nr, regler, aktion } => kamera_standard(nr, regler, aktion),
         Befehl::Mono { an } => mono(an),
         Befehl::Ducking { wert } => ducking(wert),
@@ -356,6 +370,29 @@ fn standard(id: &str, rollen: &str) -> Result<(), String> {
     win::policy_config::standard_setzen(id, r).map_err(|e| win::fehler(&e))?;
     zeile!("Standardgerät gesetzt ({rollen}): {id}");
     Ok(())
+}
+
+/// `somika audiogeraet <id> an|aus` (ab 0.3.7): Audiogerät aktivieren bzw. deaktivieren, als der
+/// Benutzer, der es aufruft (keine UAC-Abfrage; dafür ist das Fenster da).
+#[cfg(windows)]
+fn audiogeraet(id: &str, an: bool) -> Result<(), String> {
+    let _com = vorbereiten()?;
+    match win::policy_config::sichtbar_setzen(id, an) {
+        Ok(()) => {
+            zeile!("{id}: {}", if an { "aktiviert" } else { "deaktiviert" });
+            Ok(())
+        }
+        Err(e) if e.code() == windows::Win32::Foundation::E_ACCESSDENIED => Err(format!(
+            "{} – braucht Administratorrechte (Eingabeaufforderung „Als Administrator ausführen“)",
+            win::fehler(&e)
+        )),
+        Err(e) => Err(win::fehler(&e)),
+    }
+}
+
+#[cfg(not(windows))]
+fn audiogeraet(_id: &str, _an: bool) -> Result<(), String> {
+    Err("somika läuft nur unter Windows 11.".into())
 }
 
 /// Fenster: wie `vorbereiten`, aber COM im Single-Thread-Apartment (für die Oberfläche).
@@ -645,6 +682,15 @@ mod tests {
             })
         );
         assert!(befehl_lesen(&s(&["standard", "x", "falsch"])).is_err());
+        assert_eq!(
+            befehl_lesen(&s(&["audiogeraet", "{0.0.0}.{x}", "aus"])),
+            Ok(Befehl::Audiogeraet {
+                id: "{0.0.0}.{x}".into(),
+                an: false
+            })
+        );
+        assert!(befehl_lesen(&s(&["audiogeraet", "x"])).is_err());
+        assert!(befehl_lesen(&s(&["audiogeraet", "x", "weg"])).is_err());
         assert!(befehl_lesen(&s(&["loeschen"])).is_err());
         assert_eq!(
             befehl_lesen(&s(&["kamera-standard"])),

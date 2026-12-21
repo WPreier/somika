@@ -93,6 +93,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture, IsWi
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
+    AppendMenuW, CreatePopupMenu, DestroyMenu, MF_GRAYED, MF_SEPARATOR, MF_STRING, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, TrackPopupMenu, WM_CONTEXTMENU,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
     CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CBN_SELCHANGE, CBS_DROPDOWNLIST,
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
@@ -157,6 +161,11 @@ const ID_STANDARD: i32 = 405;
 const ID_STANDARD_WEG: i32 = 406;
 /// Frame Server fertig (`lparam` = `Box<String>` mit der Meldung, aus `Box::into_raw`)
 const WM_FRAME_SERVER: u32 = WM_APP + 10;
+/// Audiogerät ein- oder ausgeschaltet (`lparam` = `Box<String>` mit der Meldung, ab 0.3.7)
+const WM_AUDIO_SCHALTER: u32 = WM_APP + 11;
+/// Kontextmenü der Geräteauswahl: Gerät deaktivieren bzw. deaktiviertes Gerät i aktivieren
+const MENUE_AUS: usize = 1;
+const MENUE_AN: usize = 100;
 /// `E_ACCESSDENIED`: der Windows-Datenschutz sperrt die Kamera
 const ZUGRIFF_VERWEIGERT: u32 = 0x8007_0005;
 const TAKT: usize = 1;
@@ -505,7 +514,13 @@ impl Bereich {
         match Endpunkt::oeffnen(&g.id) {
             Ok(e) => {
                 self.format_setzen(u, &e.format_text());
-                u.tipp_setzen(self.f.geraet, &g.name);
+                u.tipp_setzen(
+                    self.f.geraet,
+                    &format!(
+                        "{}\nRechtsklick: Gerät deaktivieren oder deaktivierte wieder aktivieren.",
+                        g.name
+                    ),
+                );
                 self.pegel_melder = None;
                 if u.melder {
                     self.pegel_melder = PegelAnmeldung::neu(e.lautstaerke(), u.hwnd).ok();
@@ -2860,6 +2875,30 @@ unsafe extern "system" fn fensterfunktion(
             }
             return LRESULT(0);
         }
+        WM_AUDIO_SCHALTER => {
+            // SICHER: `lparam` stammt aus `Box::into_raw` im Thread von `audio_schalten`; nur
+            // dieser schickt WM_AUDIO_SCHALTER, jede Nachricht wird genau einmal übernommen.
+            let text = unsafe { Box::from_raw(lparam.0 as *mut String) };
+            match zustand(hwnd).map(|z| z.try_borrow()) {
+                Some(Ok(z)) => z.u().hinweis(&text),
+                Some(Err(_)) => {
+                    let p = Box::into_raw(text);
+                    // SICHER: eigene Nachricht an das eigene Fenster; siehe oben.
+                    if unsafe { PostMessageW(Some(hwnd), msg, wparam, LPARAM(p as isize)) }.is_err()
+                    {
+                        // SICHER: der Zeiger ging nicht hinaus.
+                        drop(unsafe { Box::from_raw(p) });
+                    }
+                }
+                None => {}
+            }
+            return LRESULT(0);
+        }
+        WM_CONTEXTMENU => {
+            if audio_menue(hwnd, HWND(wparam.0 as *mut core::ffi::c_void), lparam) {
+                return LRESULT(0);
+            }
+        }
         WM_REGLER_STANDARD => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 z.kamera.standard(HWND(wparam.0 as *mut core::ffi::c_void));
@@ -3123,6 +3162,132 @@ unsafe extern "system" fn info_rueckruf(
 
 /// „Zurücksetzen…“: nach Rückfrage somika.ini löschen und das Fenster an die Vorgabestelle setzen.
 /// Rückfrage vor „↺“: Gespeicherte Standardwerte der Kamera entfernen? Vorgabe „Nein“.
+/// Rechtsklick (oder Umschalt+F10) auf die Geräteauswahl von Ausgabe oder Eingabe (ab 0.3.7,
+/// M4-3): Menü „… deaktivieren“ und „… aktivieren“ für die deaktivierten Geräte dieser Richtung.
+/// Ergebnis: Das Menü gehörte zu somika.
+fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
+    // Nur kurz ausleihen: Menü und Rückfrage laufen in eigenen Nachrichtenschleifen
+    let Some((ausgabe, aktuell)) = zustand(hwnd).and_then(|z| {
+        let z = z.try_borrow().ok()?;
+        let b = [&z.aus, &z.ein].into_iter().find(|b| b.f.geraet == ziel)?;
+        let aktuell = b.aktuell.as_ref().map(|(id, _)| {
+            let name = b
+                .geraete
+                .iter()
+                .find(|g| g.id == *id)
+                .map_or_else(|| id.clone(), |g| g.name.clone());
+            (id.clone(), name)
+        });
+        Some((b.seite.ausgabe(), aktuell))
+    }) else {
+        return false;
+    };
+    let aus = audio::deaktivierte_geraete(ausgabe).unwrap_or_default();
+    // SICHER: Menü wird unten wieder zerstört; Texte leben bis nach dem Aufruf.
+    let wahl = unsafe {
+        let Ok(menue) = CreatePopupMenu() else {
+            return true;
+        };
+        if let Some((_, name)) = &aktuell {
+            let t = hs(&format!("„{name}“ deaktivieren …"));
+            let _ = AppendMenuW(menue, MF_STRING, MENUE_AUS, &t);
+        }
+        let _ = AppendMenuW(menue, MF_SEPARATOR, 0, None);
+        if aus.is_empty() {
+            let _ = AppendMenuW(
+                menue,
+                MF_STRING | MF_GRAYED,
+                0,
+                w!("Keine deaktivierten Geräte"),
+            );
+        }
+        for (i, g) in aus.iter().enumerate().take(32) {
+            let t = hs(&format!("„{}“ aktivieren", g.name));
+            let _ = AppendMenuW(menue, MF_STRING, MENUE_AN + i, &t);
+        }
+        // Tastatur (lparam = -1): unter der Auswahl
+        let (mut x, mut y) = (
+            (lparam.0 & 0xFFFF) as i16 as i32,
+            ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
+        );
+        if lparam.0 == -1 {
+            let mut r = RECT::default();
+            let _ = GetWindowRect(ziel, &mut r);
+            (x, y) = (r.left, r.bottom);
+        }
+        let w = TrackPopupMenu(
+            menue,
+            TPM_RETURNCMD | TPM_RIGHTBUTTON,
+            x,
+            y,
+            None,
+            hwnd,
+            None,
+        );
+        let _ = DestroyMenu(menue);
+        w.0 as usize
+    };
+    let auftrag = match wahl {
+        MENUE_AUS => aktuell.filter(|(_, name)| audio_aus_fragen(hwnd, name)),
+        n if n >= MENUE_AN => aus
+            .get(n - MENUE_AN)
+            .map(|g| (g.id.clone(), g.name.clone())),
+        _ => None,
+    };
+    if let Some((id, name)) = auftrag {
+        audio_schalten(hwnd, id, name, wahl != MENUE_AUS);
+    }
+    true
+}
+
+fn audio_aus_fragen(hwnd: HWND, name: &str) -> bool {
+    let t = format!(
+        "„{name}“ deaktivieren?\n\nWindows und alle Apps können das Gerät dann nicht mehr \
+         benutzen, bis Du es wieder aktivierst (Rechtsklick auf die Geräteauswahl). Braucht \
+         Windows dafür Administratorrechte, fragt es nach."
+    );
+    // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
+    let antwort = unsafe {
+        MessageBoxW(
+            Some(hwnd),
+            &hs(&t),
+            w!("somika – Audiogerät deaktivieren"),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+        )
+    };
+    antwort == IDYES
+}
+
+/// Audiogerät im eigenen Thread ein- oder ausschalten (eine UAC-Abfrage darf das Fenster nicht
+/// blockieren); das Ergebnis kommt als WM_AUDIO_SCHALTER in die Hinweiszeile.
+fn audio_schalten(hwnd: HWND, id: String, name: String, an: bool) {
+    let ziel = hwnd.0 as isize;
+    let _ = std::thread::Builder::new()
+        .name("somika-audio-schalter".into())
+        .spawn(move || {
+            let ergebnis =
+                super::com::Com::starten_sta().and_then(|_com| super::admin::audio(&id, an));
+            let text = match ergebnis {
+                Ok(code) => admin::audio_text(&name, an, code),
+                Err(e) => format!(
+                    "{name}: nicht {} ({})",
+                    if an { "aktiviert" } else { "deaktiviert" },
+                    fehler(&e)
+                ),
+            };
+            let p = Box::into_raw(Box::new(text));
+            let hwnd = HWND(ziel as *mut core::ffi::c_void);
+            // SICHER: wie bei `frame_server`: Zeiger aus `Box::into_raw`, wird im Fenster mit
+            // `Box::from_raw` übernommen oder hier freigegeben, wenn die Nachricht nicht hinausgeht.
+            if unsafe { PostMessageW(Some(hwnd), WM_AUDIO_SCHALTER, WPARAM(0), LPARAM(p as isize)) }
+                .is_err()
+            {
+                // SICHER: siehe oben.
+                drop(unsafe { Box::from_raw(p) });
+            }
+        });
+}
+
 fn standard_entfernen_fragen(hwnd: HWND, name: &str) -> bool {
     let t = format!(
         "Alle für {name} gespeicherten Standardwerte entfernen?\n\nDas betrifft alle Apps und \

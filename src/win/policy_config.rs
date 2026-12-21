@@ -117,6 +117,19 @@ pub enum Rollen {
     Kommunikation,
 }
 
+/// Audiogerät aktivieren (`an`) oder deaktivieren, wie „Zulassen“ / „Nicht zulassen“ in den
+/// Windows-Einstellungen (ab 0.3.7, M4-3). Ob das Administratorrechte braucht, zeigt der Versuch:
+/// dann kommt `E_ACCESSDENIED`, und das Fenster nimmt `somika --admin`.
+pub fn sichtbar_setzen(id: &str, an: bool) -> Result<()> {
+    let pc = erzeugen()?;
+    let id = HSTRING::from(id);
+    // SICHER: gültige, nullterminierte ID.
+    unsafe {
+        pc.SetEndpointVisibility(PCWSTR(id.as_ptr()), BOOL::from(an))
+            .ok()
+    }
+}
+
 /// Standardgerät setzen (M0-3).
 pub fn standard_setzen(id: &str, rollen: Rollen) -> Result<()> {
     let pc = erzeugen()?;

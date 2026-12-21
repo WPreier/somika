@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.7] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-42c und W-44 bestanden), weiter mit M4-3. Was: Programm, Doku, CRA.
+
+* **Audiogerät deaktivieren und aktivieren** (M4-3): Rechtsklick (oder Umschalt+F10) auf die Geräteauswahl von Ausgabe oder Eingabe; wie „Zulassen“ / „Nicht zulassen“ in Windows. Erst als Benutzer, mit UAC-Abfrage (`somika --admin audio-deaktivieren|audio-aktivieren`) nur nach „Zugriff verweigert“; der erhöhte Prozess prüft ID-Form, Gerät und Zustand (R-03).
+* Neuer Befehl `somika audiogeraet <id> an|aus`.
+* M4-1 (W-42c) und M4-2 (W-44) bestanden.
+* `admin::id_ok`, `audio_text` (1 Test), `audio::deaktivierte_geraete`, `policy_config::sichtbar_setzen`; 88 Tests.
+
 ## [0.3.6] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-43a bestanden), weiter mit M4-2. Was: Programm, Doku, CRA.
@@ -431,6 +440,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.7]: https://github.com/WPreier/somika/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/WPreier/somika/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/WPreier/somika/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/WPreier/somika/compare/v0.3.3...v0.3.4

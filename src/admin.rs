@@ -19,6 +19,12 @@ use crate::steuerung;
 pub const KAMERA_VORGABEN: &str = "kamera-vorgaben";
 /// Alle Kamera-Standardwerte einer Kamera entfernen.
 pub const KAMERA_ENTFERNEN: &str = "kamera-vorgaben-entfernen";
+/// Audiogerät deaktivieren bzw. wieder aktivieren (ab 0.3.7, M4-3; wie „Nicht zulassen“ /
+/// „Zulassen“ in den Windows-Einstellungen).
+pub const AUDIO_AUS: &str = "audio-deaktivieren";
+pub const AUDIO_AN: &str = "audio-aktivieren";
+/// Längste Geräte-ID eines Audio-Endpunkts, die der erhöhte Prozess annimmt.
+pub const ID_LAENGE: usize = 128;
 /// Höchstens so viele Werte in einem Aufruf (somika kennt 18 Regler).
 pub const HOECHSTENS: usize = 32;
 /// Längster symbolischer Link, den der erhöhte Prozess annimmt.
@@ -29,6 +35,10 @@ pub const OK: u32 = 0;
 pub const ARGUMENTE: u32 = 100;
 pub const KAMERA_FEHLT: u32 = 101;
 pub const FRAME_SERVER: u32 = 102;
+/// Audiogerät gibt es nicht oder nicht im passenden Zustand (schon aus bzw. schon an).
+pub const GERAET_FEHLT: u32 = 103;
+/// Windows hat das Ein- oder Ausschalten des Audiogeräts abgelehnt.
+pub const AUDIO: u32 = 104;
 
 /// Was der erhöhte Prozess tun soll.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +50,20 @@ pub enum Auftrag {
     },
     /// Alle gespeicherten Standardwerte der Kamera entfernen.
     Entfernen { link: String },
+    /// Audiogerät aktivieren (`an`) oder deaktivieren.
+    Audio { id: String, an: bool },
+}
+
+/// Ist das eine Geräte-ID eines Audio-Endpunkts, wie Windows sie liefert
+/// (`{0.0.0.00000000}.{8b2a…-…}`)? Nur Ziffern, Hex-Buchstaben, Punkt, Bindestrich und
+/// geschweifte Klammern.
+pub fn id_ok(id: &str) -> bool {
+    id.starts_with("{0.0.")
+        && id.len() <= ID_LAENGE
+        && id.ends_with('}')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() || matches!(c, '.' | '-' | '{' | '}'))
 }
 
 /// Ist das ein symbolischer Link einer Kamera, wie Windows ihn liefert? Nur Zeichen, die sich
@@ -55,6 +79,10 @@ pub fn link_ok(l: &str) -> bool {
 /// Angaben nach `--admin` lesen und prüfen. Unbekanntes wird abgelehnt, nicht übergangen.
 pub fn lesen(a: &[&str]) -> Result<Auftrag, String> {
     match a {
+        [aktion @ (AUDIO_AUS | AUDIO_AN), id] if id_ok(id) => Ok(Auftrag::Audio {
+            id: (*id).to_string(),
+            an: *aktion == AUDIO_AN,
+        }),
         [KAMERA_ENTFERNEN, link] if link_ok(link) => Ok(Auftrag::Entfernen {
             link: (*link).to_string(),
         }),
@@ -97,6 +125,9 @@ pub fn lesen(a: &[&str]) -> Result<Auftrag, String> {
 pub fn argumente(a: &Auftrag) -> Vec<String> {
     match a {
         Auftrag::Entfernen { link } => vec![KAMERA_ENTFERNEN.into(), link.clone()],
+        Auftrag::Audio { id, an } => {
+            vec![if *an { AUDIO_AN } else { AUDIO_AUS }.into(), id.clone()]
+        }
         Auftrag::Vorgaben { link, werte } => {
             let mut v = vec![KAMERA_VORGABEN.into(), link.clone()];
             v.extend(werte.iter().map(|(r, w)| match w {
@@ -184,6 +215,26 @@ pub fn ergebnis_text(kamera: &str, anzahl: usize, code: u32) -> String {
                         Kamera-Standardwerte."
             .to_string(),
         c => format!("{kamera}: nicht gespeichert (Rückgabewert 0x{c:08X})."),
+    }
+}
+
+/// Meldung zum Ein- oder Ausschalten eines Audiogeräts (`code`: Rückgabewert des erhöhten
+/// Prozesses bzw. `OK`, wenn es ohne ihn ging).
+pub fn audio_text(geraet: &str, an: bool, code: u32) -> String {
+    let was = if an { "aktiviert" } else { "deaktiviert" };
+    match code {
+        OK if an => format!("{geraet}: aktiviert."),
+        OK => {
+            format!("{geraet}: deaktiviert. Wieder einschalten: Rechtsklick auf die Geräteauswahl.")
+        }
+        GERAET_FEHLT => format!("{geraet}: nicht {was} (Gerät nicht gefunden oder schon {was})."),
+        AUDIO => format!("{geraet}: nicht {was} (Windows hat abgelehnt)."),
+        ARGUMENTE => format!("{geraet}: nicht {was} (Angaben abgelehnt)."),
+        ABGEBROCHEN => format!(
+            "Abgebrochen: {geraet} bleibt {}.",
+            if an { "deaktiviert" } else { "aktiv" }
+        ),
+        c => format!("{geraet}: nicht {was} (Rückgabewert 0x{c:08X})."),
     }
 }
 
@@ -287,5 +338,35 @@ mod tests {
                 werte: vec![(r("fokus"), None)]
             }
         );
+    }
+
+    const ID: &str = "{0.0.0.00000000}.{8b2a3e5c-1f00-4d7e-9a1b-0c2d3e4f5a6b}";
+
+    #[test]
+    fn audiogeraet() {
+        assert!(id_ok(ID));
+        assert!(id_ok(
+            "{0.0.1.00000000}.{8B2A3E5C-1F00-4D7E-9A1B-0C2D3E4F5A6B}"
+        ));
+        assert!(!id_ok("{0.0.0}.{x}"));
+        assert!(!id_ok("{0.0.0.0}\\x}"));
+        assert!(!id_ok("{0.0.0.0} {a}"));
+        assert!(!id_ok("{0.0.0.0}\"\"}"));
+        assert!(!id_ok(&format!("{{0.0.{}}}", "0".repeat(ID_LAENGE))));
+        for an in [false, true] {
+            let a = Auftrag::Audio { id: ID.into(), an };
+            let teile = argumente(&a);
+            let s: Vec<&str> = teile.iter().map(String::as_str).collect();
+            assert_eq!(lesen(&s), Ok(a.clone()));
+            assert!(kommandozeile(&a).unwrap().ends_with(&format!("\"{ID}\"")));
+        }
+        assert!(lesen(&[AUDIO_AUS]).is_err());
+        assert!(lesen(&[AUDIO_AUS, ID, "mehr"]).is_err());
+        assert!(lesen(&[AUDIO_AN, LINK]).is_err());
+        assert!(lesen(&[KAMERA_ENTFERNEN, ID]).is_err());
+        assert!(audio_text("Lautsprecher", false, OK).contains("Rechtsklick"));
+        assert_eq!(audio_text("Mikrofon", true, OK), "Mikrofon: aktiviert.");
+        assert!(audio_text("X", false, ABGEBROCHEN).contains("bleibt aktiv"));
+        assert!(audio_text("X", true, GERAET_FEHLT).contains("schon aktiviert"));
     }
 }

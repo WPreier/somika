@@ -75,7 +75,7 @@ Beide Seiten der Windows-Einstellungen sind **keine eigenen Treiber-Dialoge**, s
 | Audioverbesserungen setzen | Property Store mit `STGM_WRITE` | ja | **Administrator** |
 | Räumlicher Klang lesen | `ISpatialAudioClient` (unterstützte Formate) | ja | Benutzer |
 | Räumlicher Klang setzen | nicht dokumentiert | **nein** | – (nur Anzeige + Sprung in Windows) |
-| Gerät zulassen/deaktivieren | `IPolicyConfig::SetEndpointVisibility` | **nein** | Administrator (prüfen in M0) |
+| Gerät zulassen/deaktivieren | `IPolicyConfig::SetEndpointVisibility` | **nein** | Administrator vermutet; ab 0.3.7 erst als Benutzer versucht, bei „Zugriff verweigert“ mit UAC (Test W-45) |
 | Lautstärkemixer je App | `IAudioSessionManager2::GetSessionEnumerator`, `IAudioSessionControl2` (Prozess), `ISimpleAudioVolume`, `IAudioSessionNotification` | ja | Benutzer |
 | Ausgabegerät je App | `IAudioPolicyConfigFactory` (WinRT, nicht dokumentiert) | **nein** | – (erst nach 1.0, Vorschlag V-04) |
 | Mikrofonverstärkung | `IDeviceTopology` → Teil mit Namen „Microphone Boost“/Subtyp `KSNODETYPE_LOUDNESS` → `IAudioVolumeLevel` | ja | Benutzer |

@@ -9,6 +9,7 @@ use super::com::{Com, MediaFoundation};
 use super::kamera;
 use crate::admin::{self, Auftrag};
 use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+use windows::Win32::Media::Audio::{DEVICE_STATE_ACTIVE, DEVICE_STATE_DISABLED};
 use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
 use windows::Win32::UI::Shell::{
     SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
@@ -70,6 +71,22 @@ pub fn starten(a: &Auftrag) -> Result<u32> {
     ergebnis
 }
 
+/// Im Fenster (eigener Thread mit COM im STA): Audiogerät ein- oder ausschalten. Erst als
+/// normaler Benutzer; nur wenn Windows das ablehnt (`E_ACCESSDENIED`), mit UAC-Abfrage als
+/// `somika --admin audio-…` (R-03). Ergebnis: Rückgabewert wie beim erhöhten Prozess.
+pub fn audio(id: &str, an: bool) -> Result<u32> {
+    match super::policy_config::sichtbar_setzen(id, an) {
+        Ok(()) => Ok(admin::OK),
+        Err(e) if e.code() == windows::Win32::Foundation::E_ACCESSDENIED => {
+            starten(&Auftrag::Audio {
+                id: id.to_string(),
+                an,
+            })
+        }
+        Err(e) => Err(e),
+    }
+}
+
 /// Im erhöhten Prozess: die eine Aktion ausführen. Ergebnis: Rückgabewert (`admin::OK` usw.).
 pub fn ausfuehren(a: &Auftrag) -> u32 {
     let Ok(_com) = Com::starten() else {
@@ -80,6 +97,21 @@ pub fn ausfuehren(a: &Auftrag) -> u32 {
     };
     let kamera_fehlt = |e: &windows::core::Error| e.code().0 as u32 == kamera::NICHT_VERBUNDEN;
     match a {
+        Auftrag::Audio { id, an } => {
+            // Das Gerät muss es geben, und zwar im passenden Zustand (nicht dem Aufrufer glauben)
+            let soll = if *an {
+                DEVICE_STATE_DISABLED.0
+            } else {
+                DEVICE_STATE_ACTIVE.0
+            };
+            if super::audio::zustand(id).ok() != Some(soll) {
+                return admin::GERAET_FEHLT;
+            }
+            match super::policy_config::sichtbar_setzen(id, *an) {
+                Ok(()) => admin::OK,
+                Err(_) => admin::AUDIO,
+            }
+        }
         Auftrag::Entfernen { link } => match kamera::vorgaben_entfernen(link) {
             Ok(()) => admin::OK,
             Err(e) if kamera_fehlt(&e) => admin::KAMERA_FEHLT,

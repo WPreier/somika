@@ -12,10 +12,11 @@ use windows::Win32::Foundation::{CloseHandle, PROPERTYKEY};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
     AudioSessionStateActive, AudioSessionStateExpired, AudioSessionStateInactive, DEVICE_STATE,
-    DEVICE_STATE_ACTIVE, DEVICE_STATEMASK_ALL, EDataFlow, IAudioClient, IAudioSessionControl2,
-    IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
-    PKEY_AudioEndpoint_Disable_SysFx, PKEY_AudioEndpoint_FormFactor, PKEY_AudioEngine_DeviceFormat,
-    WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eCommunications, eConsole, eRender,
+    DEVICE_STATE_ACTIVE, DEVICE_STATE_DISABLED, DEVICE_STATEMASK_ALL, EDataFlow, IAudioClient,
+    IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
+    ISimpleAudioVolume, MMDeviceEnumerator, PKEY_AudioEndpoint_Disable_SysFx,
+    PKEY_AudioEndpoint_FormFactor, PKEY_AudioEngine_DeviceFormat, WAVEFORMATEX,
+    WAVEFORMATEXTENSIBLE, eCapture, eCommunications, eConsole, eRender,
 };
 use windows::Win32::System::Com::StructuredStorage::{
     PROPVARIANT, PropVariantToStringAlloc, PropVariantToUInt32,
@@ -345,12 +346,34 @@ pub struct Eintrag {
 
 /// Alle **aktiven** Geräte einer Richtung (Befund M0 W-05: nur aktive anzeigen).
 pub fn aktive_geraete(ausgabe: bool) -> Result<Vec<Eintrag>> {
+    geraete(ausgabe, DEVICE_STATE_ACTIVE)
+}
+
+/// Alle **deaktivierten** Geräte einer Richtung (zum Wieder-Aktivieren, ab 0.3.7).
+pub fn deaktivierte_geraete(ausgabe: bool) -> Result<Vec<Eintrag>> {
+    geraete(ausgabe, DEVICE_STATE_DISABLED)
+}
+
+/// Zustand eines Endpunkts (`DEVICE_STATE_*`) zu seiner ID.
+pub fn zustand(id: &str) -> Result<u32> {
+    let aufz = geraete_aufzaehler()?;
+    let id = windows::core::HSTRING::from(id);
+    // SICHER: gültige, nullterminierte ID; Zustand in eine lokale Variable.
+    unsafe {
+        Ok(aufz
+            .GetDevice(windows::core::PCWSTR(id.as_ptr()))?
+            .GetState()?
+            .0)
+    }
+}
+
+fn geraete(ausgabe: bool, zustand: DEVICE_STATE) -> Result<Vec<Eintrag>> {
     let fluss = if ausgabe { eRender } else { eCapture };
     let aufz = geraete_aufzaehler()?;
     let std_konsole = standard_id(&aufz, fluss, eConsole);
     let std_komm = standard_id(&aufz, fluss, eCommunications);
     // SICHER: Aufruf ohne Zeiger.
-    let sammlung = unsafe { aufz.EnumAudioEndpoints(fluss, DEVICE_STATE_ACTIVE)? };
+    let sammlung = unsafe { aufz.EnumAudioEndpoints(fluss, zustand)? };
     // SICHER: Aufruf ohne Zeiger.
     let anzahl = unsafe { sammlung.GetCount()? };
     let mut liste = Vec::new();

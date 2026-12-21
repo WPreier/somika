@@ -417,9 +417,9 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
-| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | gebaut, Test W-42c offen |
-| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | gebaut, Test W-44 offen |
-| M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | Aufruf gebaut, Audiogerät offen |
+| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | **fertig**, W-42c bestanden |
+| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | **fertig**, W-44 bestanden (Studio Effects ohne Testgerät, F-11) |
+| M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | gebaut, Test W-45 offen |
 | M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.8 | offen |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
@@ -487,6 +487,8 @@ Rückmeldung: „Test ok“ und der Text der Hinweiszeile je Kamera.
 
 Rückmeldung: „Test ok“ oder was abweicht.
 
+**Ergebnis W-42c (21.12.2026):** bestanden („Test ok weiter“, zusammen mit W-44).
+
 **Ergebnis W-43a (21.12.2026):** bestanden („Test ok weiter“).
 
 **Stand 0.3.6 (21.12.2026):** **M4-2.** Unter „Weitere Regler“ stehen nach den bisherigen Reglern bis zu vier **erweiterte Steuerungen**, jede als Auswahl, und nur, wenn die Kamera sie über `IMFExtendedCameraController` meldet:
@@ -507,6 +509,20 @@ Angeboten wird nur, was die Kamera in `GetCapabilities` meldet; Bits, die somika
 3. Hast Du Zugang zu einem Copilot+ PC mit Studio Effects (NPU): dort dasselbe; sonst bleibt das offen (F-11).
 
 Rückmeldung: „Test ok“ oder was abweicht.
+
+**Ergebnis W-44 (21.12.2026):** bestanden („Test ok weiter“).
+
+**Stand 0.3.7 (21.12.2026):** **M4-3, Audiogerät deaktivieren und aktivieren.** Rechtsklick (oder Umschalt+F10) auf die **Geräteauswahl** von Ausgabe oder Eingabe öffnet ein Menü: „„<Gerät>“ deaktivieren …“ für das gewählte Gerät (mit Rückfrage, Vorgabe „Nein“) und darunter „„<Gerät>“ aktivieren“ für jedes deaktivierte Gerät dieser Richtung (oder grau „Keine deaktivierten Geräte“). Das ist dasselbe wie „Zulassen“ / „Nicht zulassen“ in den Windows-Einstellungen (Ton › Geräteeigenschaften) und wie „Deaktivieren“ in der Systemsteuerung › Sound (`IPolicyConfig::SetEndpointVisibility`). somika versucht es zuerst als normaler Benutzer; **nur wenn Windows mit „Zugriff verweigert“ ablehnt**, startet es `somika --admin audio-deaktivieren|audio-aktivieren "<Geräte-ID>"` mit UAC-Abfrage. Der erhöhte Prozess nimmt nur IDs in der Form, die Windows liefert (`{0.0.…}.{…}`, nur Hex-Ziffern, Punkt, Bindestrich, Klammern, höchstens 128 Zeichen), und schaltet nur, wenn es das Gerät gibt und es im passenden Zustand ist (aktiv zum Deaktivieren, deaktiviert zum Aktivieren); R-03. Das Ergebnis steht in der Hinweiszeile, die Gerätelisten folgen von selbst. Neu auf der Kommandozeile: `somika audiogeraet <id> an|aus` (ohne UAC, sagt bei „Zugriff verweigert“, dass Administratorrechte nötig sind). Ob Windows 11 dafür Administratorrechte verlangt, zeigt Test W-45 (docs/01 nahm es an, geprüft war es nicht). Getestet: `admin::id_ok`, Lesen und Bauen der neuen Aktionen, `audio_text` (1 neuer Test), Kommandozeile; 88 Tests. **Test W-45 mit 0.3.7.**
+
+### So testest Du Audiogerät deaktivieren und aktivieren (ab somika 0.3.7, Test W-45)
+
+1. Eingabeaufforderung **als normaler Benutzer**: `somika-0.3.7-x64.exe probe | more`, eine Geräte-ID eines Geräts suchen, das Du gerade nicht brauchst (z. B. ein zweiter Ausgang), dann `somika-0.3.7-x64.exe audiogeraet "<id>" aus`. Steht „deaktiviert“ oder „braucht Administratorrechte“? Danach `… audiogeraet "<id>" an`.
+2. somika normal starten, **Rechtsklick auf die Geräteauswahl der Ausgabe**: Erscheint das Menü mit „„<Gerät>“ deaktivieren …“ und „Keine deaktivierten Geräte“? Mit der Tastatur: Geräteauswahl anwählen, Umschalt+F10.
+3. Ein Gerät deaktivieren: Rückfrage „Ja“; kommt eine UAC-Abfrage oder nicht? Was steht in der Hinweiszeile? Verschwindet das Gerät aus der Liste (und in Windows › Ton)?
+4. Wieder Rechtsklick: Steht das Gerät unter „… aktivieren“? Aktivieren: ist es wieder in der Liste?
+5. Dasselbe in der Eingabe mit einem Mikrofon.
+
+Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 
 ## M5 Feinschliff (0.5.0, 5 PT)
 
