@@ -310,8 +310,9 @@ Begonnen am 20.12.2026 (Auftrag „M3 starten“). Aufteilung:
 |---|---|---|---|
 | M3-1 | Bereich **Kamera**: Auswahl, Hot-Plug, Live-Vorschau, Statuszeile, Freigabe beim Minimieren, verständliche Fehler, „In Windows öffnen“ | 0.2.1, 0.2.2 | **fertig**, auf WOLFI-W1126 bestanden (W-38, W-38a) |
 | M3-2 | Regler Helligkeit, Kontrast, Weißabgleich (ProcAmp) und Belichtung, Fokus (CameraControl) mit „Auto“; Standardwert per Doppelklick | 0.2.3 | **fertig**, auf WOLFI-W1126 bestanden (W-39) |
-| M3-3 | „Weitere Regler“ (aufklappbar), Netzfrequenz als Auswahl 50/60 Hz, Gegenlicht als Schalter, Belichtung als Zeit (schon 0.2.3) | 0.2.4 bis 0.2.6 | Regler bestanden (W-40), Darstellung beim Höhe-Ändern in 0.2.6 korrigiert, Test W-40a offen |
-| M3-4 | Drehung (`MF_MT_VIDEO_ROTATION`), dann Tests, Sicherheitsaudit M3 und **0.3.0** | 0.3.0 | offen |
+| M3-3 | „Weitere Regler“ (aufklappbar), Netzfrequenz als Auswahl 50/60 Hz, Gegenlicht als Schalter, Belichtung als Zeit (schon 0.2.3) | 0.2.4 bis 0.2.6 | auf WOLFI-W1126 bestanden (W-40, W-40a) |
+| M3-4 | Drehung (`MF_MT_VIDEO_ROTATION`), Zeitlimit für Kameras ohne Bilder | 0.2.7 | gebaut, Test W-41 offen |
+| M3-5 | Sicherheitsaudit M3 und **0.3.0** | 0.3.0 | offen |
 
 **Stand 0.2.1 (20.12.2026):** **M3-1.** Die rechte Spalte zeigt jetzt den Bereich **KAMERA** (Alt+K springt zur Auswahl): Gerät, darunter die **Live-Vorschau**, eine Statuszeile und die Knöpfe **Vorschau anhalten** (Alt+C) und **In Windows öffnen** (Alt+Ö). Die Vorschau startet von selbst, sobald das Fenster sichtbar ist (wie die Pegelanzeige, F-14; Rückfrage F-15), und endet beim Minimieren (R-04): Dann ist die Kamera für andere Programme frei, die Kamera-LED geht aus. somika wählt das größte Format bis 1280 × 720 mit mindestens 15 Bildern/s, lässt es von Windows in RGB32 umwandeln und malt es mit GDI, Seitenverhältnis wie die Kamera, höchstens 55 % der Fensterhöhe (`src/vorschau.rs`, `src/win/vorschau.rs`, `layout::kamera`, alles außer dem Windows-Teil unter Linux getestet). Die Statuszeile zeigt Format und Bildrate („Vorschau 1280 × 720, 30 Bilder/s“) oder einen verständlichen Fehler: Kamera von einer anderen App belegt, getrennt, vom Windows-Datenschutz gesperrt (dann öffnet „In Windows öffnen“ Datenschutz › Kamera). Neue oder abgezogene Kameras erkennt somika ohne Neustart (`WM_DEVICECHANGE`, nach 500 ms nachlesen). Kein Bild wird gespeichert, nichts verlässt den Rechner. **Nächster Schritt:** Test W-38 auf WOLFI-W1126, dann M3-2 (Regler).
 
@@ -341,6 +342,20 @@ Rückmeldung: „Test ok“ oder was anders war.
 **W-40 am 21.12.2026 mit 0.2.5:** Die Regler funktionieren alle. **Fehler:** Beim Ändern der Fensterhöhe überschreiben sich Regler und Knöpfe im Kamerabereich gegenseitig und zerstören die Darstellung; die anderen Bereiche sind in Ordnung.
 
 **Stand 0.2.6 (21.12.2026):** **Darstellung im Kamerabereich korrigiert (W-40a).** Ursache: Im Kamerabereich verschiebt sich beim Höhe-Ändern alles (die Vorschau wird größer oder kleiner, alle Zeilen darunter rutschen mit). Windows kopierte beim Verschieben eines Steuerelements den alten Bildinhalt an die neue Stelle, statt es neu malen zu lassen; zugleich malte die Vorschau bis zu 30-mal je Sekunde und durfte dabei in Nachbarn hineinmalen, solange diese noch nicht verschoben waren. So wanderten Reste von Bild, Reglern und Knöpfen mit. Behoben: (1) Steuerelemente werden mit `SWP_NOCOPYBITS` verschoben und malen sich an der neuen Stelle ganz neu; (2) alle Steuerelemente haben `WS_CLIPSIBLINGS`, keines malt in ein anderes hinein; (3) nach jeder Anordnung wird der Kamerabereich ganz neu gemalt. Dazu die Anordnung selbst: Bei sehr niedrigem Fenster mit großer Schrift ragten Knöpfe unten aus dem Bereich in die Fußzeile; jetzt fallen zuerst „Weitere Regler“, dann die letzten Hauptregler weg. Neuer Test `layout::kamera_ueberlappt_nie` prüft 7 Breiten × 143 Höhen × 3 Zustände × 2 Schriftgrößen: kein Feld überdeckt ein anderes oder die Fußzeile; 76 Tests. **Test W-40a mit 0.2.6.**
+
+**W-40a bestanden** am 21.12.2026 mit 0.2.6 („Test ok weiter“).
+
+**Stand 0.2.7 (21.12.2026):** **M3-4, Drehung und Zeitlimit.** (1) **Drehung:** Meldet eine Kamera im Bildformat eine Drehung (`MF_MT_VIDEO_ROTATION`, 90°, 180° oder 270°; üblich bei eingebauten Kameras in Tablets und 2-in-1-Geräten), dreht somika jedes Bild aufrecht (`vorschau::drehen`, im Uhrzeigersinn um den gemeldeten Wert; Microsoft beschreibt den Wert als Drehung des Bilds gegen den Uhrzeigersinn). Bei 90° und 270° wird die Vorschau hochkant; die Statuszeile sagt „um 90° gedreht“. Die C920 meldet keine Drehung; ob die Richtung bei einer gedrehten Kamera stimmt, ist mangels Gerät **noch nicht auf Hardware geprüft**. (2) **Zeitlimit:** Bisher wartete die Vorschau unbegrenzt auf das nächste Bild; lieferte ein Treiber keines, blieb die Kamera belegt, auch nach „Anhalten“ oder Minimieren. Jetzt wacht ein zweiter kurzer Thread (`wache_starten`, alle 200 ms): Kommt beim Start 10 s lang, später 5 s lang kein Bild, beendet er die Kamera-Quelle; in der Statuszeile steht „Die Kamera liefert keine Bilder. Kamera abziehen und wieder anstecken, dann „Vorschau starten“.“ Wird die Vorschau angehalten, minimiert oder geschlossen, beendet die Wache die Quelle sofort, auch wenn der Thread gerade auf ein Bild wartet (R-04). Getestet: `vorschau::drehen` mit allen Winkeln und viermal 90°, Größenprüfung, Text mit Drehung (2 neue Tests); 78 Tests. **Test W-41 mit 0.2.7**, danach Sicherheitsaudit M3 und 0.3.0.
+
+### So testest Du Drehung und Zeitlimit (ab somika 0.2.7, Test W-41)
+
+1. somika starten: Kommt das Bild der C920 wie bisher, aufrecht, und steht in der Statuszeile **kein** „gedreht“?
+2. „■ Vorschau anhalten“ und Minimieren: Geht die Kamera-LED wie bisher innerhalb von 1 s aus? Wieder starten: Kommt das Bild?
+3. Vorschau 2 Minuten laufen lassen, auch bei wenig Licht (Hand vor die Linse): Läuft sie weiter, ohne dass „liefert keine Bilder“ erscheint?
+4. Kamera abziehen: Steht wie bisher „Die Kamera wurde getrennt.“?
+5. Falls Du ein Tablet oder einen 2-in-1-Rechner mit eingebauter Kamera hast (freiwillig): Steht das Bild dort aufrecht, auch hochkant gehalten?
+
+Rückmeldung: „Test ok“ oder was anders war.
 
 ### So testest Du die Darstellung beim Höhe-Ändern (ab somika 0.2.6, Test W-40a)
 

@@ -144,6 +144,62 @@ pub fn zeilen_kopieren(quelle: &[u8], b: u32, h: u32, schritt: i32, ziel: &mut V
     true
 }
 
+/// Bildgröße nach dem Drehen um `grad` (0, 90, 180, 270; bei 90 und 270 sind Breite und Höhe
+/// vertauscht). Andere Werte zählen als 0.
+pub fn gedreht(b: u32, h: u32, grad: u32) -> (u32, u32) {
+    match grad {
+        90 | 270 => (h, b),
+        _ => (b, h),
+    }
+}
+
+/// Wie weit die Vorschau ein Bild drehen muss, damit es aufrecht steht, aus
+/// `MF_MT_VIDEO_ROTATION` (Microsoft: Drehung des Bilds gegen den Uhrzeigersinn, nur 0, 90, 180
+/// und 270). Ergebnis im Uhrzeigersinn; unbekannte Werte: 0 (nicht drehen).
+pub fn aufrichten(rotation: u32) -> u32 {
+    match rotation {
+        90 => 90,
+        180 => 180,
+        270 => 270,
+        _ => 0,
+    }
+}
+
+/// Bild (32 Bit je Bildpunkt, Zeilen von oben nach unten, ohne Lücken) um `grad` im
+/// Uhrzeigersinn drehen (ab 0.2.7, M3-4). Ergebnis: neue Breite und Höhe; `ziel` bleibt leer, wenn
+/// die Daten nicht zur Größe passen.
+pub fn drehen(quelle: &[u8], b: u32, h: u32, grad: u32, ziel: &mut Vec<u8>) -> (u32, u32) {
+    ziel.clear();
+    let (nb, nh) = gedreht(b, h, grad);
+    let (bu, hu) = (b as usize, h as usize);
+    if quelle.len() != bu * hu * 4 || bu == 0 || hu == 0 {
+        return (nb, nh);
+    }
+    if !matches!(grad, 90 | 180 | 270) {
+        ziel.extend_from_slice(quelle);
+        return (nb, nh);
+    }
+    ziel.resize(quelle.len(), 0);
+    let nbu = nb as usize;
+    for y in 0..hu {
+        for x in 0..bu {
+            // Zielpunkt von (x, y) bei Drehung im Uhrzeigersinn
+            let (zx, zy) = match grad {
+                90 => (hu - 1 - y, x),
+                180 => (bu - 1 - x, hu - 1 - y),
+                _ => (y, bu - 1 - x),
+            };
+            let q = (y * bu + x) * 4;
+            let z = (zy * nbu + zx) * 4;
+            ziel[z..z + 4].copy_from_slice(&quelle[q..q + 4]);
+        }
+    }
+    (nb, nh)
+}
+
+/// HRESULT, wenn die Kamera innerhalb des Zeitlimits kein Bild liefert (`ERROR_TIMEOUT`).
+pub const KEINE_BILDER: u32 = 0x8007_05B4;
+
 /// Verständlicher Text zu bekannten Fehlern beim Öffnen oder Lesen der Kamera.
 pub fn fehlertext(hresult: u32) -> Option<&'static str> {
     match hresult {
@@ -155,24 +211,79 @@ pub fn fehlertext(hresult: u32) -> Option<&'static str> {
         0xC00D_3704 => {
             Some("Die Kamera startet nicht (von einer anderen App belegt oder Treiberfehler).")
         }
+        KEINE_BILDER => Some(
+            "Die Kamera liefert keine Bilder. Kamera abziehen und wieder anstecken, dann „Vorschau starten“.",
+        ),
         _ => None,
     }
 }
 
 /// Text der Statuszeile unter der Vorschau, solange sie läuft.
-pub fn status_text(t: &Typ) -> String {
+pub fn status_text(t: &Typ, grad: u32) -> String {
     let fps = t.bilder_je_s();
     let fps = if (fps - fps.round()).abs() < 0.05 {
         format!("{}", fps.round() as u32)
     } else {
         format!("{fps:.1}").replace('.', ",")
     };
-    format!("Vorschau {} × {}, {fps} Bilder/s", t.b, t.h)
+    let drehung = if matches!(grad, 90 | 180 | 270) {
+        format!(", um {grad}° gedreht")
+    } else {
+        String::new()
+    };
+    format!("Vorschau {} × {}, {fps} Bilder/s{drehung}", t.b, t.h)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Bild 3 × 2 mit Bildpunkten 1..6 (je ein Byte gesetzt, Rest 0).
+    fn klein() -> Vec<u8> {
+        (1..=6u8).flat_map(|v| [v, 0, 0, 0]).collect()
+    }
+
+    fn werte(p: &[u8]) -> Vec<u8> {
+        p.chunks(4).map(|c| c[0]).collect()
+    }
+
+    #[test]
+    fn drehen_um_alle_winkel() {
+        // 1 2 3
+        // 4 5 6
+        let mut z = Vec::new();
+        assert_eq!(drehen(&klein(), 3, 2, 0, &mut z), (3, 2));
+        assert_eq!(werte(&z), [1, 2, 3, 4, 5, 6]);
+        // im Uhrzeigersinn: 4 1 / 5 2 / 6 3
+        assert_eq!(drehen(&klein(), 3, 2, 90, &mut z), (2, 3));
+        assert_eq!(werte(&z), [4, 1, 5, 2, 6, 3]);
+        assert_eq!(drehen(&klein(), 3, 2, 180, &mut z), (3, 2));
+        assert_eq!(werte(&z), [6, 5, 4, 3, 2, 1]);
+        // 3 6 / 2 5 / 1 4
+        assert_eq!(drehen(&klein(), 3, 2, 270, &mut z), (2, 3));
+        assert_eq!(werte(&z), [3, 6, 2, 5, 1, 4]);
+        // viermal 90° ergibt das Ausgangsbild
+        let mut a = klein();
+        let (mut b, mut h) = (3, 2);
+        for _ in 0..4 {
+            (b, h) = drehen(&a.clone(), b, h, 90, &mut a);
+        }
+        assert_eq!((b, h, werte(&a)), (3, 2, vec![1, 2, 3, 4, 5, 6]));
+    }
+
+    #[test]
+    fn drehen_prueft_die_groesse() {
+        let mut z = vec![9];
+        drehen(&klein()[..20], 3, 2, 90, &mut z);
+        assert!(z.is_empty());
+        drehen(&[], 0, 0, 90, &mut z);
+        assert!(z.is_empty());
+        assert_eq!(gedreht(1280, 720, 270), (720, 1280));
+        assert_eq!(gedreht(1280, 720, 45), (1280, 720));
+        assert_eq!(aufrichten(90), 90);
+        assert_eq!(aufrichten(7), 0);
+        assert!(fehlertext(KEINE_BILDER).unwrap().contains("keine Bilder"));
+    }
 
     fn t(b: u32, h: u32, fps: u32) -> Typ {
         Typ {
@@ -297,7 +408,7 @@ mod tests {
         assert!(fehlertext(0xC00D_3EA3).unwrap().contains("andere"));
         assert_eq!(fehlertext(0x8000_4005), None);
         assert_eq!(
-            status_text(&t(1280, 720, 30)),
+            status_text(&t(1280, 720, 30), 0),
             "Vorschau 1280 × 720, 30 Bilder/s"
         );
         let ntsc = Typ {
@@ -305,12 +416,16 @@ mod tests {
             h: 360,
             rate: (30000, 1001),
         };
-        assert_eq!(status_text(&ntsc), "Vorschau 640 × 360, 30 Bilder/s");
+        assert_eq!(status_text(&ntsc, 0), "Vorschau 640 × 360, 30 Bilder/s");
         let halb = Typ {
             b: 640,
             h: 360,
             rate: (25, 2),
         };
-        assert_eq!(status_text(&halb), "Vorschau 640 × 360, 12,5 Bilder/s");
+        assert_eq!(status_text(&halb, 0), "Vorschau 640 × 360, 12,5 Bilder/s");
+        assert_eq!(
+            status_text(&halb, 90),
+            "Vorschau 640 × 360, 12,5 Bilder/s, um 90° gedreht"
+        );
     }
 }

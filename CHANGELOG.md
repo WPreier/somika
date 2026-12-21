@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.7] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-40a mit 0.2.6 bestanden). Was: Programm, Doku, CRA.
+
+* **Drehung** (M3-4): Meldet die Kamera `MF_MT_VIDEO_ROTATION` (90°, 180°, 270°), dreht die Vorschau das Bild aufrecht; hochkant wird die Vorschau höher, die Statuszeile nennt die Drehung. Noch nicht mit einer gedrehten Kamera geprüft.
+* **Zeitlimit:** Eine Wache beendet die Kamera-Quelle nach 10 s ohne erstes Bild bzw. 5 s ohne weiteres Bild („Die Kamera liefert keine Bilder.“) und sofort beim Anhalten, Minimieren oder Schließen, auch während der Thread auf ein Bild wartet (R-04).
+* Tests: `vorschau::drehen`, `gedreht`, `aufrichten`, Statuszeile mit Drehung; 78 Tests.
+* W-40a (Darstellung beim Höhe-Ändern) auf WOLFI-W1126 bestanden.
+
 ## [0.2.6] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Die Regler funktionieren alle, aber wenn ich die Höhe des Fensters ändere überschreiben sich regler und Buttons im Kamerateil gegenseitig und zerstören das ganze bild. … Bitte prüf das noch einmal.“ Was: Programm, Doku.
@@ -356,6 +365,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.7]: https://github.com/WPreier/somika/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/WPreier/somika/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/WPreier/somika/compare/v0.2.3...v0.2.5
 [0.2.4]: https://github.com/WPreier/somika/commit/2b4c813

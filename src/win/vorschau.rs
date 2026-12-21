@@ -12,27 +12,32 @@
 //! Ab 0.2.3 (M3-2) stellt derselbe Thread auch die Regler der Kamera (`super::kamera::Steuer`):
 //! Er meldet sie mit `WM_REGLER`, führt die Befehle des Fensters zwischen zwei Bildern aus und
 //! liest die Werte jede Sekunde nach (bei „Auto“ ändert die Kamera sie selbst).
+//!
+//! Ab 0.2.7 (M3-4): Meldet die Kamera eine Drehung (`MF_MT_VIDEO_ROTATION`, z. B. eingebaute
+//! Kameras in Tablets), dreht der Thread das Bild aufrecht. Eine Wache (eigener kurzer Thread)
+//! beendet die Quelle, wenn die Kamera zu lange kein Bild liefert oder die Vorschau beendet
+//! wurde, während der Thread auf ein Bild wartet; so bleibt die Kamera nie belegt.
 
 use super::com::{Com, MediaFoundation};
 use super::fehler;
 use super::kamera::Steuer;
 use crate::regler::{Befehl, Info};
 use crate::vorschau::{self, Typ};
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, WPARAM};
 use windows::Win32::Media::MediaFoundation::{
-    IMF2DBuffer2, IMFAttributes, IMFMediaType, IMFSample, IMFSourceReader,
+    IMF2DBuffer2, IMFAttributes, IMFMediaSource, IMFMediaType, IMFSample, IMFSourceReader,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MF_E_INVALIDMEDIATYPE,
     MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
-    MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING,
-    MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED,
-    MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MF2DBuffer_LockFlags_Read,
-    MFCreateAttributes, MFCreateDeviceSource, MFCreateMediaType,
-    MFCreateSourceReaderFromMediaSource, MFGetStrideForBitmapInfoHeader, MFMediaType_Video,
-    MFVideoFormat_RGB32,
+    MF_MT_VIDEO_ROTATION, MF_SOURCE_READER_ALL_STREAMS,
+    MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+    MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED, MF_SOURCE_READERF_ENDOFSTREAM,
+    MF_SOURCE_READERF_ERROR, MF2DBuffer_LockFlags_Read, MFCreateAttributes, MFCreateDeviceSource,
+    MFCreateMediaType, MFCreateSourceReaderFromMediaSource, MFGetStrideForBitmapInfoHeader,
+    MFMediaType_Video, MFVideoFormat_RGB32,
 };
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 use windows::core::{HSTRING, Interface, Result};
@@ -45,6 +50,12 @@ pub const WM_VORSCHAU_ENDE: u32 = WM_APP + 7;
 pub const WM_REGLER: u32 = WM_APP + 8;
 /// So oft liest der Thread die Regler nach.
 const NACHLESEN: Duration = Duration::from_secs(1);
+/// So lange darf das erste Bild dauern (manche Kameras brauchen beim Start einige Sekunden).
+const ZEITLIMIT_START: Duration = Duration::from_secs(10);
+/// So lange darf danach ein Bild ausbleiben (bei wenig Licht liefern Kameras bis 5 Bilder/s).
+const ZEITLIMIT: Duration = Duration::from_secs(5);
+/// So oft schaut die Wache nach.
+const WACHE_TAKT: Duration = Duration::from_millis(200);
 
 /// Das neueste Bild: 32 Bit je Bildpunkt (BGRX), Zeilen von oben nach unten.
 #[derive(Default)]
@@ -65,6 +76,8 @@ impl Bild {
 struct Geteilt {
     bild: Mutex<Bild>,
     typ: Mutex<Option<Typ>>,
+    /// Drehung im Uhrzeigersinn, mit der die Bilder aufrecht stehen (0, 90, 180, 270)
+    drehung: AtomicU32,
     fehler: Mutex<(String, u32)>,
     /// Ein WM_BILD ist unterwegs (nicht für jedes Bild eine Nachricht)
     gemeldet: AtomicBool,
@@ -139,6 +152,11 @@ impl Vorschau {
     /// Format der laufenden Vorschau (None, solange die Kamera startet).
     pub fn typ(&self) -> Option<Typ> {
         self.geteilt.typ.lock().ok().and_then(|t| *t)
+    }
+
+    /// Wie weit die Vorschau die Bilder dreht (0, 90, 180, 270 Grad im Uhrzeigersinn).
+    pub fn drehung(&self) -> u32 {
+        self.geteilt.drehung.load(Ordering::Relaxed)
     }
 
     /// Fehlertext und HRESULT, nachdem die Vorschau mit Fehler endete.
@@ -285,7 +303,75 @@ fn regler_melden(g: &Geteilt, stand: &[Info], hwnd: HWND, nummer: usize) {
     let _ = unsafe { PostMessageW(Some(hwnd), WM_REGLER, WPARAM(0), LPARAM(nummer as isize)) };
 }
 
-fn laufen(link: &str, g: &Geteilt, stopp: &AtomicBool, hwnd: HWND, nummer: usize) -> Result<()> {
+/// Gemeinsamer Stand von Vorschau-Thread und Wache.
+struct Wache {
+    /// Beginn; alle Zeiten zählen ab hier
+    start: Instant,
+    /// Millisekunden seit `start`, als das letzte Bild kam (0: noch keines)
+    letztes: AtomicU64,
+    /// Vorschau-Thread ist fertig (die Wache endet)
+    fertig: AtomicBool,
+    /// Die Wache hat die Quelle wegen des Zeitlimits beendet
+    abgelaufen: AtomicBool,
+}
+
+/// Wache starten: beendet die Quelle, wenn die Vorschau angehalten wurde oder zu lange kein Bild
+/// kam. Ergebnis None, wenn der Thread nicht startet (dann gibt es nur kein Zeitlimit).
+fn wache_starten(quelle: &IMFMediaSource, stopp: Arc<AtomicBool>) -> Option<Arc<Wache>> {
+    let w = Arc::new(Wache {
+        start: Instant::now(),
+        letztes: AtomicU64::new(0),
+        fertig: AtomicBool::new(false),
+        abgelaufen: AtomicBool::new(false),
+    });
+    let w2 = w.clone();
+    // Die Schnittstelle wandert als Zahl in den Thread: Media-Foundation-Quellen sind laut
+    // Microsoft frei verwendbar aus jedem Thread (free-threaded); beide Threads laufen im MTA.
+    let roh = quelle.clone().into_raw() as usize;
+    let gestartet = std::thread::Builder::new()
+        .name("somika-wache".into())
+        .spawn(move || {
+            // SICHER: `roh` ist der Zeiger aus `into_raw` oben (eine eigene Referenz); `from_raw`
+            // übernimmt sie und gibt sie am Ende frei.
+            let quelle = unsafe { IMFMediaSource::from_raw(roh as *mut core::ffi::c_void) };
+            let _com = Com::starten();
+            while !w2.fertig.load(Ordering::Relaxed) {
+                std::thread::sleep(WACHE_TAKT);
+                let letztes = w2.letztes.load(Ordering::Relaxed);
+                let grenze = if letztes == 0 {
+                    ZEITLIMIT_START
+                } else {
+                    Duration::from_millis(letztes) + ZEITLIMIT
+                };
+                let zu_lang = w2.start.elapsed() > grenze;
+                if stopp.load(Ordering::Relaxed) || zu_lang {
+                    if zu_lang && !stopp.load(Ordering::Relaxed) {
+                        w2.abgelaufen.store(true, Ordering::Relaxed);
+                    }
+                    // SICHER: Quelle ist gültig (eigene Referenz); Shutdown lässt ein wartendes
+                    // ReadSample mit Fehler zurückkehren und gibt die Kamera frei. Ein zweites
+                    // Shutdown im Vorschau-Thread ist harmlos (MF_E_SHUTDOWN).
+                    let _ = unsafe { quelle.Shutdown() };
+                    break;
+                }
+            }
+        });
+    if gestartet.is_ok() {
+        Some(w)
+    } else {
+        // SICHER: der Thread ist nicht gestartet, die Referenz aus `into_raw` gehört noch uns.
+        drop(unsafe { IMFMediaSource::from_raw(roh as *mut core::ffi::c_void) });
+        None
+    }
+}
+
+fn laufen(
+    link: &str,
+    g: &Geteilt,
+    stopp: &Arc<AtomicBool>,
+    hwnd: HWND,
+    nummer: usize,
+) -> Result<()> {
     let _com = Com::starten()?;
     let _mf = MediaFoundation::starten()?;
     let a = attribute(2)?;
@@ -302,18 +388,31 @@ fn laufen(link: &str, g: &Geteilt, stopp: &AtomicBool, hwnd: HWND, nummer: usize
         )?;
         MFCreateDeviceSource(&a)?
     };
-    let ergebnis = lesen(&quelle, g, stopp, hwnd, nummer);
+    let wache = wache_starten(&quelle, stopp.clone());
+    let ergebnis = lesen(&quelle, g, stopp, hwnd, nummer, wache.as_deref());
+    if let Some(w) = &wache {
+        w.fertig.store(true, Ordering::Relaxed);
+    }
+    let ergebnis = match ergebnis {
+        Err(_) if wache.is_some_and(|w| w.abgelaufen.load(Ordering::Relaxed)) => {
+            Err(windows::core::Error::from_hresult(windows::core::HRESULT(
+                vorschau::KEINE_BILDER as i32,
+            )))
+        }
+        e => e,
+    };
     // SICHER: Quelle wird danach nicht mehr benutzt; gibt die Kamera frei.
     let _ = unsafe { quelle.Shutdown() };
     ergebnis
 }
 
 fn lesen(
-    quelle: &windows::Win32::Media::MediaFoundation::IMFMediaSource,
+    quelle: &IMFMediaSource,
     g: &Geteilt,
     stopp: &AtomicBool,
     hwnd: HWND,
     nummer: usize,
+    wache: Option<&Wache>,
 ) -> Result<()> {
     let strom = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
     let ra = attribute(1)?;
@@ -336,6 +435,9 @@ fn lesen(
         let i = vorschau::typ_waehlen(&typen)
             .ok_or_else(|| windows::core::Error::from_hresult(MF_E_INVALIDMEDIATYPE))?;
         leser.SetCurrentMediaType(strom, None, &nativ[i])?;
+        let rotation = nativ[i].GetUINT32(&MF_MT_VIDEO_ROTATION).unwrap_or(0);
+        g.drehung
+            .store(vorschau::aufrichten(rotation), Ordering::Relaxed);
         let aus = MFCreateMediaType()?;
         aus.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
         aus.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32)?;
@@ -355,6 +457,8 @@ fn lesen(
     regler_melden(g, &stand, hwnd, nummer);
     let mut gelesen = Instant::now();
     let mut zwischen = Vec::new();
+    let mut gedreht = Vec::new();
+    let grad = g.drehung.load(Ordering::Relaxed);
     while !stopp.load(Ordering::Relaxed) {
         let befehle = g
             .befehle
@@ -399,6 +503,10 @@ fn lesen(
             (b, h, schritt) = ausgabe(&leser, strom)?;
         }
         let Some(probe) = probe else { continue };
+        if let Some(w) = wache {
+            let ms = w.start.elapsed().as_millis().max(1) as u64;
+            w.letztes.store(ms, Ordering::Relaxed);
+        }
         if !zweidimensional(&probe, b, h, &mut zwischen) {
             // SICHER: Puffer wird gesperrt, nur im gemeldeten Umfang gelesen und wieder entsperrt.
             unsafe {
@@ -416,10 +524,18 @@ fn lesen(
         if zwischen.is_empty() {
             continue;
         }
+        let (mut bb, mut bh) = (b, h);
+        if grad != 0 {
+            (bb, bh) = vorschau::drehen(&zwischen, b, h, grad, &mut gedreht);
+            core::mem::swap(&mut zwischen, &mut gedreht);
+            if zwischen.is_empty() {
+                continue;
+            }
+        }
         if let Ok(mut bild) = g.bild.lock() {
             core::mem::swap(&mut bild.pixel, &mut zwischen);
-            bild.b = b;
-            bild.h = h;
+            bild.b = bb;
+            bild.h = bh;
         }
         if !g.gemeldet.swap(true, Ordering::Relaxed) {
             // SICHER: Nachricht mit Zahlen an das Fenster.

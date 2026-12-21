@@ -1492,9 +1492,12 @@ impl KameraAnzeige {
         {
             self.status_gezeigt = true;
             self.fehler_code = 0;
-            self.status(u, &vorschau::status_text(&t));
-            if self.seiten.get() != (t.b, t.h) {
-                self.seiten.set((t.b, t.h));
+            let grad = v.drehung();
+            self.status(u, &vorschau::status_text(&t, grad));
+            // gedreht (90°, 270°): Hochformat, die Vorschau wird höher (ab 0.2.7)
+            let seiten = vorschau::gedreht(t.b, t.h, grad);
+            if self.seiten.get() != seiten {
+                self.seiten.set(seiten);
                 neu = true;
             }
         }
