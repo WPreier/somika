@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.4.1] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Jetzt ist das advisory online und private vulnerability reporting eingeschaltet“. Was: Doku, CRA (Programm unverändert).
+
+* Security Advisory [GHSA-gxph-9qw3-hvg2](https://github.com/WPreier/somika/security/advisories/GHSA-gxph-9qw3-hvg2) zu M4-B1 in `SECURITY.md`, README, R-02 und im Audit M4 eingetragen.
+* Private Vulnerability Reporting ist eingeschaltet (geprüft über die GitHub-Schnittstelle); Audit M4: B-04 und B-06 erfüllt, M-3 und M-9 erledigt.
+
 ## [0.4.0] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-48 mit 0.3.11 bestanden). Was: Programm, Doku, CRA.
@@ -480,6 +487,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.4.1]: https://github.com/WPreier/somika/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/WPreier/somika/compare/v0.3.11...v0.4.0
 [0.3.11]: https://github.com/WPreier/somika/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/WPreier/somika/compare/v0.3.9...v0.3.10
