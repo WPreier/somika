@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.4.2 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.4.3 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -84,7 +84,8 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.3.11 | Sicherheitsaudit M4: DLLs neben somika.exe werden nicht mehr geladen (M4-B1) | fertig (21.12.2026), W-48 bestanden |
 | 0.4.0 | **M4 abgeschlossen**: Sicherheitsaudit M4, Protokoll der Administrator-Aktionen (`somika-protokoll.txt`) | fertig (21.12.2026) |
 | 0.4.1 | Security Advisory GHSA-gxph-9qw3-hvg2 und Private Vulnerability Reporting eingetragen | fertig (21.12.2026) |
-| 0.4.2 | M5: großes Kamerafenster (Vollbild, Spiegeln, Raster, Vordergrund), bis 1080p | fertig (21.12.2026), Test W-49 offen |
+| 0.4.2 | M5: großes Kamerafenster (Vollbild, Spiegeln, Raster, Vordergrund), bis 1080p | fertig (21.12.2026), W-49 bestanden |
+| 0.4.3 | M5: Bildlauf, wenn das Fenster zu klein ist (Mixer und alle Regler erreichbar) | fertig (21.12.2026), Test W-50 offen |
 | 0.4.x bis 0.5.0 | Feinschliff (M5) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

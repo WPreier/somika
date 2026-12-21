@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.4.3] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-49 mit 0.4.2 bestanden), nächster Schritt M5-2. Was: Programm, Doku.
+
+* **Bildlauf** (M5-2, Audit M-7): Ist das Fenster niedriger, als der Inhalt braucht, erscheint rechts eine Bildlaufleiste; Mausrad, Leiste und Tab (blättert zum Feld mit dem Fokus) führen zu jedem Feld.
+* Bei einer Spalte (schmales Fenster) steht der Lautstärkemixer jetzt unter der Eingabe, statt zu fehlen.
+* W-49 (großes Kamerafenster) als bestanden eingetragen; 98 Tests.
+
 ## [0.4.2] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Überlege bitte einen guten Weg die Kamera in einem 2. Fenster und größer darzustellen“, Vorschlag angenommen („Ja bitte mach das so“). Was: Programm, Doku, CRA.
@@ -495,6 +503,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.4.3]: https://github.com/WPreier/somika/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/WPreier/somika/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/WPreier/somika/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/WPreier/somika/compare/v0.3.11...v0.4.0

@@ -89,7 +89,20 @@ pub struct Bereiche {
     pub hinweis: Rechteck,
 }
 
+#[cfg(test)]
 pub fn bereiche(breite: i32, hoehe: i32, zeile: i32, hoehe_audio: i32) -> Bereiche {
+    bereiche_mixer(breite, hoehe, zeile, hoehe_audio, 0)
+}
+
+/// Wie `bereiche`; bei einer Spalte bekommt die Eingabe darunter `mixer` DIP für den
+/// Lautstärkemixer (ab 0.4.3, M5-2; 0: kein Mixer, wie bisher).
+pub fn bereiche_mixer(
+    breite: i32,
+    hoehe: i32,
+    zeile: i32,
+    hoehe_audio: i32,
+    mixer: i32,
+) -> Bereiche {
     let breite = breite.max(MIN_FENSTER.0);
     let hoehe = hoehe.max(MIN_FENSTER.1);
     let hinweis = Rechteck::neu(RAND, hoehe - RAND - zeile, breite - 2 * RAND, zeile);
@@ -127,10 +140,15 @@ pub fn bereiche(breite: i32, hoehe: i32, zeile: i32, hoehe_audio: i32) -> Bereic
         Anordnung::EineSpalte => {
             let b = innen;
             let y2 = oben + hoehe_audio + SPALTENABSTAND;
-            let y3 = y2 + hoehe_audio + SPALTENABSTAND;
+            let h2 = if mixer > 0 {
+                hoehe_audio + SPALTENABSTAND + mixer
+            } else {
+                hoehe_audio
+            };
+            let y3 = y2 + h2 + SPALTENABSTAND;
             (
                 Rechteck::neu(RAND, oben, b, hoehe_audio),
-                Rechteck::neu(RAND, y2, b, hoehe_audio),
+                Rechteck::neu(RAND, y2, b, h2),
                 Rechteck::neu(RAND, y3, b, (hinweis.y - ZEILENABSTAND - y3).max(0)),
             )
         }
@@ -313,17 +331,55 @@ pub fn fuss(zeile: Rechteck, knopf: i32) -> Fuss {
 }
 
 /// Platz für den Lautstärkemixer (ab 0.1.9): bei drei Spalten unter der Ausgabe, bei zwei
-/// Spalten unter der Eingabe. Bei einer Spalte oder wenn nicht einmal Titel und eine Zeile
-/// passen: None (Blättern folgt mit M5).
+/// Spalten und (ab 0.4.3) bei einer Spalte unter der Eingabe. Passen nicht einmal Titel und eine
+/// Zeile: None.
 pub fn mixer_platz(b: &Bereiche, zeile: i32) -> Option<Rechteck> {
     let (s, belegt) = match b.anordnung {
         Anordnung::DreiSpalten => (b.ausgabe, ausgabe_hoehe(zeile)),
-        Anordnung::ZweiSpalten => (b.eingabe, audio_hoehe(zeile)),
-        Anordnung::EineSpalte => return None,
+        Anordnung::ZweiSpalten | Anordnung::EineSpalte => (b.eingabe, audio_hoehe(zeile)),
     };
     let y = s.y + belegt + SPALTENABSTAND;
     let h = s.unten() - y;
     (h >= zeilen_hoehe(2, zeile)).then(|| Rechteck::neu(s.x, y, s.b, h))
+}
+
+/// Höhe des Mixers mit Titel und `apps` Zeilen (ohne App: Titel und „Keine App …“).
+pub fn mixer_hoehe(zeile: i32, apps: usize) -> i32 {
+    zeilen_hoehe(1 + apps.max(1) as i32, zeile)
+}
+
+/// Höhe (DIP), die das Fenster bei dieser Breite braucht, damit alles ganz zu sehen ist: beide
+/// Audio-Bereiche, der Mixer mit allen `apps`, die Kamera mit allen Reglern aus `rm` und einer
+/// Vorschau von mindestens `MIN_BILD`, die Fußzeile (ab 0.4.3, M5-2). Ist das Fenster niedriger,
+/// blättert somika (Bildlauf).
+pub fn bedarf(breite: i32, zeile: i32, rm: &ReglerMasse, apps: usize) -> i32 {
+    let schritt = zeile + ZEILENABSTAND;
+    let audio = audio_hoehe(zeile);
+    let regler = rm.anzahl as i32 + i32::from(rm.knopf) + rm.weitere as i32;
+    let kamera = (ZEILEN_FEST + regler) * schritt + MIN_BILD;
+    let mixer = mixer_hoehe(zeile, apps);
+    let inhalt = match anordnung(breite.max(MIN_FENSTER.0)) {
+        Anordnung::DreiSpalten => (ausgabe_hoehe(zeile) + SPALTENABSTAND + mixer)
+            .max(audio)
+            .max(kamera),
+        Anordnung::ZweiSpalten => (2 * audio + 2 * SPALTENABSTAND + mixer).max(kamera),
+        Anordnung::EineSpalte => 2 * audio + 3 * SPALTENABSTAND + mixer + kamera,
+    };
+    (RAND + inhalt + ZEILENABSTAND + zeile + RAND).max(MIN_FENSTER.1)
+}
+
+/// Neue Stellung des Bildlaufs (Pixel), damit ein Steuerelement von `oben` bis `unten` (Pixel im
+/// Fenster, schon verschoben) ganz zu sehen ist; `hoehe`: sichtbare Höhe, `stellung`: jetzt,
+/// `hoechstens`: größte Stellung.
+pub fn bildlauf_zeigen(oben: i32, unten: i32, hoehe: i32, stellung: i32, hoechstens: i32) -> i32 {
+    let neu = if oben < 0 {
+        stellung + oben
+    } else if unten > hoehe {
+        stellung + (unten - hoehe).min(oben)
+    } else {
+        stellung
+    };
+    neu.clamp(0, hoechstens.max(0))
 }
 
 /// Eine Zeile im Mixer: App-Name | Regler | Zahl | Stumm.
@@ -930,6 +986,82 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn bedarf_passt_alles() {
+        fn schneidet(a: &Rechteck, b: &Rechteck) -> bool {
+            a.b > 0
+                && a.h > 0
+                && b.b > 0
+                && b.h > 0
+                && a.x < b.rechts()
+                && b.x < a.rechts()
+                && a.y < b.unten()
+                && b.y < a.unten()
+        }
+        for m in [M, Masse { zeile: 40, ..M }] {
+            for breite in [480, 560, 639, 640, 800, 959, 960, 1180, 1600] {
+                for (weitere, knopf, apps) in [(0, false, 0), (0, true, 3), (13, true, 12)] {
+                    let rm = ReglerMasse {
+                        anzahl: 5,
+                        weitere,
+                        knopf,
+                        beschriftung: 96,
+                        zahl: 64,
+                        auto: 56,
+                    };
+                    let hoehe = bedarf(breite, m.zeile, &rm, apps);
+                    let ort = format!("{breite} × {hoehe}, Zeile {}, {weitere}/{apps}", m.zeile);
+                    let ber = bereiche_mixer(
+                        breite,
+                        hoehe,
+                        m.zeile,
+                        audio_hoehe(m.zeile),
+                        mixer_hoehe(m.zeile, apps),
+                    );
+                    // Kamera: alle Regler und die weiteren, Vorschau mindestens MIN_BILD
+                    let f = kamera(ber.kamera, &m, (16, 9), hoehe, &rm);
+                    assert_eq!(f.regler.len(), 5 + weitere, "{ort}");
+                    assert!(
+                        f.bild.h >= MIN_BILD.min(hoehe * 55 / 100),
+                        "{ort}: {:?}",
+                        f.bild
+                    );
+                    assert!(f.gross.unten() <= ber.kamera.unten(), "{ort}");
+                    // Mixer: alle Apps
+                    let p = mixer_platz(&ber, m.zeile).expect("Mixer hat Platz");
+                    let mx = mixer(p, &m, apps);
+                    assert_eq!(mx.zeilen.len(), apps, "{ort}");
+                    // nichts überdeckt sich, nichts ragt unten hinaus
+                    let fa = audio(ber.ausgabe, &m, true);
+                    let fe = audio(ber.eingabe, &m, false);
+                    let mut alle = vec![f.bild, f.status, f.anhalten, f.standard, f.gross];
+                    alle.extend(f.regler.iter().flat_map(|z| [z.name, z.regler, z.stumm]));
+                    alle.extend(mx.zeilen.iter().flat_map(|z| [z.name, z.regler, z.stumm]));
+                    alle.extend([mx.titel, mx.rest, fa.testton, fa.windows, fe.testton]);
+                    for (i, a) in alle.iter().enumerate() {
+                        assert!(a.unten() <= ber.hinweis.y, "{ort}: {a:?} auf der Fußzeile");
+                        for b in &alle[i + 1..] {
+                            assert!(!schneidet(a, b), "{ort}: {a:?} auf {b:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bildlauf_zum_feld() {
+        // sichtbar: bleibt
+        assert_eq!(bildlauf_zeigen(100, 130, 400, 50, 500), 50);
+        // unten verdeckt: gerade so weit, dass das Feld unten am Rand steht
+        assert_eq!(bildlauf_zeigen(390, 420, 400, 50, 500), 70);
+        // oben verdeckt: Feld an den oberen Rand
+        assert_eq!(bildlauf_zeigen(-30, 0, 400, 50, 500), 20);
+        // nie über die Grenzen
+        assert_eq!(bildlauf_zeigen(-300, -270, 400, 50, 500), 0);
+        assert_eq!(bildlauf_zeigen(900, 930, 400, 450, 500), 500);
     }
 
     #[test]

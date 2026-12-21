@@ -57,11 +57,13 @@ use crate::steuerung;
 use crate::verstaerkung;
 use crate::vorschau;
 use core::cell::{Cell, RefCell};
-use core::sync::atomic::{AtomicIsize, Ordering};
+use core::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
 use windows::Win32::Foundation::COLORREF;
 use windows::Win32::Foundation::HINSTANCE;
+use windows::Win32::Foundation::POINT;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+use windows::Win32::Graphics::Gdi::MapWindowPoints;
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLACK_BRUSH, DIB_RGB_COLORS, DT_CENTER, DT_SINGLELINE,
     DT_VCENTER, DrawTextW, ExcludeClipRect, GetStockObject, HALFTONE, RestoreDC, SRCCOPY, SaveDC,
@@ -76,6 +78,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::Graphics::Gdi::{CreatePen, LineTo, MoveToEx, PS_SOLID};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::BCM_SETSHIELD;
+use windows::Win32::UI::Controls::SetScrollInfo;
 use windows::Win32::UI::Controls::{
     BST_CHECKED, DRAWITEMSTRUCT, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX,
     InitCommonControlsEx, SetWindowTheme, TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX,
@@ -88,10 +91,12 @@ use windows::Win32::UI::Controls::{
     TDF_ENABLE_HYPERLINKS, TDF_POSITION_RELATIVE_TO_WINDOW, TDN_HYPERLINK_CLICKED,
     TaskDialogIndirect,
 };
+use windows::Win32::UI::HiDpi::GetSystemMetricsForDpi;
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForWindow, SystemParametersInfoForDpi,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
+use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_F11;
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture, IsWindowEnabled};
@@ -122,6 +127,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DLGTEMPLATE, DialogBoxIndirectParamW, EndDialog, GetDlgItem, GetDlgItemTextW, SetDlgItemTextW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageTime, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetScrollInfo, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_POS, SIF_RANGE, SIF_TRACKPOS, SM_CXVSCROLL,
+    WHEEL_DELTA, WM_MOUSEWHEEL, WM_SYSCHAR, WM_VSCROLL,
+};
 use windows::Win32::UI::WindowsAndMessaging::{IsChild, WM_KEYDOWN};
 use windows::Win32::UI::WindowsAndMessaging::{
     MB_ICONINFORMATION, MB_ICONQUESTION, SW_RESTORE, WM_HELP,
@@ -180,6 +189,12 @@ const STN_DBLCLK: u32 = 1;
 const WM_GROSS: u32 = WM_APP + 12;
 /// Farbe des Drittel-Rasters (hellgrau, auf hellem und dunklem Bild sichtbar).
 const RASTER_FARBE: u32 = 0x00C0_C0C0;
+/// Fokus hat sich mit der Tastatur bewegt: Feld in den sichtbaren Teil blättern (ab 0.4.3)
+const WM_FOKUS: u32 = WM_APP + 13;
+
+/// Bildlauf des Hauptfensters in Pixeln (ab 0.4.3, M5-2): um so viel stehen alle Steuerelemente
+/// höher (`verschieben`). Nur im Fenster-Thread.
+static VERSATZ: AtomicI32 = AtomicI32::new(0);
 /// Frame Server fertig (`lparam` = `Box<String>` mit der Meldung, aus `Box::into_raw`)
 const WM_FRAME_SERVER: u32 = WM_APP + 10;
 /// Audiogerät ein- oder ausgeschaltet (`lparam` = `Box<String>` mit der Meldung, ab 0.3.7)
@@ -1754,6 +1769,9 @@ struct Zustand {
     maximiert: Cell<bool>,
     /// Großes Kamerafenster, wenn offen (ab 0.4.2)
     gross: Option<HWND>,
+    /// Bildlauf (ab 0.4.3): Stellung und größte Stellung in Pixeln (0: keine Bildlaufleiste)
+    bildlauf: Cell<i32>,
+    bildlauf_max: Cell<i32>,
     /// Seine Einstellungen (aus `somika.ini`, beim Schließen aktualisiert)
     kamerafenster: einstellungen::Kamerafenster,
 }
@@ -1865,19 +1883,15 @@ impl Zustand {
 
     fn layout(&self) {
         let mut rc = RECT::default();
+        // Minimiert (Fläche 0): nichts anordnen, sonst stünde der Bildlauf auf der ganzen Höhe
         // SICHER: Zeiger auf lokale Struktur.
-        if unsafe { GetClientRect(self.hwnd, &mut rc) }.is_err() {
+        if unsafe { GetClientRect(self.hwnd, &mut rc) }.is_err() || rc.bottom <= 0 || rc.right <= 0
+        {
             return;
         }
         let dpi = self.dpi;
         let (b, h) = (layout::dip(rc.right, dpi), layout::dip(rc.bottom, dpi));
         let m = &self.masse;
-        let ber = layout::bereiche(b, h, m.zeile, layout::audio_hoehe(m.zeile));
-        let fa = layout::audio(ber.ausgabe, m, true);
-        let fe = layout::audio(ber.eingabe, m, false);
-        self.aus.setzen(&fa, dpi, m.zeile, self.schrift, self.hwnd);
-        self.ein.setzen(&fe, dpi, m.zeile, self.schrift, self.hwnd);
-        let setzen = |hw: HWND, r: Rechteck| setzen_dip(hw, r, dpi);
         let (haupt, weitere) = self.kamera.anzahl();
         let rm = ReglerMasse {
             anzahl: haupt,
@@ -1885,15 +1899,59 @@ impl Zustand {
             knopf: weitere > 0,
             ..self.regler_masse
         };
+        // Bildlauf (ab 0.4.3, M5-2): Braucht der Inhalt mehr Höhe als das Fenster hat, wird er so
+        // hoch angeordnet, wie er es braucht, und rechts erscheint eine Bildlaufleiste. Ob sie
+        // nötig ist, entscheidet die Breite mit Leiste (die Leiste macht das Fenster schmaler;
+        // so springt sie nicht hin und her).
+        let apps = self.mixer.apps.len().min(MIXER_HOECHSTENS);
+        let noetig = layout::bedarf(b, m.zeile, &rm, apps);
+        // SICHER: Aufruf ohne Zeiger.
+        let leiste_dip = layout::dip(unsafe { GetSystemMetricsForDpi(SM_CXVSCROLL, dpi) }, dpi);
+        let entscheidet = if self.bildlauf_max.get() > 0 {
+            noetig
+        } else {
+            layout::bedarf(b - leiste_dip, m.zeile, &rm, apps)
+        };
+        let hv = if entscheidet > h { noetig.max(h) } else { h };
+        let max = (layout::px(hv, dpi) - rc.bottom).max(0);
+        let stellung = self.bildlauf.get().clamp(0, max);
+        self.bildlauf.set(stellung);
+        self.bildlauf_max.set(max);
+        VERSATZ.store(stellung, Ordering::Relaxed);
+        let si = SCROLLINFO {
+            cbSize: core::mem::size_of::<SCROLLINFO>() as u32,
+            fMask: SIF_RANGE | SIF_PAGE | SIF_POS,
+            nMin: 0,
+            nMax: if max > 0 { layout::px(hv, dpi) - 1 } else { 0 },
+            nPage: rc.bottom.max(0) as u32 + u32::from(max == 0),
+            nPos: stellung,
+            nTrackPos: 0,
+        };
+        // SICHER: eigenes Fenster, Zeiger auf lokale Struktur mit gesetzter Größe. Ändert sich
+        // dadurch die Breite, kommt WM_SIZE (Zustand ausgeliehen: als WM_LAYOUT nachgereicht).
+        unsafe { SetScrollInfo(self.hwnd, SB_VERT, &si, true) };
+        let ber = layout::bereiche_mixer(
+            b,
+            hv,
+            m.zeile,
+            layout::audio_hoehe(m.zeile),
+            layout::mixer_hoehe(m.zeile, apps),
+        );
+        let fa = layout::audio(ber.ausgabe, m, true);
+        let fe = layout::audio(ber.eingabe, m, false);
+        self.aus.setzen(&fa, dpi, m.zeile, self.schrift, self.hwnd);
+        self.ein.setzen(&fe, dpi, m.zeile, self.schrift, self.hwnd);
+        let setzen = |hw: HWND, r: Rechteck| setzen_dip(hw, r, dpi);
+        // Höchstens 55 % der sichtbaren Höhe für die Vorschau, nicht der ganzen Bildlauffläche
         let fk = layout::kamera(ber.kamera, m, self.kamera.seiten.get(), h, &rm);
         self.kamera.anordnen(&self.u(), &fk, m.zeile, dpi);
         // Kamerabereich samt Steuerelementen ganz neu malen: dort ändert sich mit der Höhe alles
         let k = ber.kamera;
         let rk = RECT {
             left: layout::px(k.x, dpi),
-            top: layout::px(k.y, dpi),
+            top: layout::px(k.y, dpi) - stellung,
             right: layout::px(k.rechts(), dpi),
-            bottom: layout::px(k.unten(), dpi),
+            bottom: layout::px(k.unten(), dpi) - stellung,
         };
         // SICHER: eigenes Fenster; Zeiger auf lokale Struktur.
         let _ = unsafe {
@@ -2040,6 +2098,101 @@ impl Zustand {
     }
 
     /// Lage und Maximiert nachführen (bei WM_SIZE, WM_MOVE); minimiert zählt nicht.
+    /// Bildlauf auf `neu` Pixel stellen (begrenzt) und alles neu anordnen und malen.
+    fn blaettern(&self, neu: i32) {
+        let neu = neu.clamp(0, self.bildlauf_max.get());
+        if neu == self.bildlauf.get() {
+            return;
+        }
+        self.bildlauf.set(neu);
+        self.layout();
+        // SICHER: eigenes Fenster.
+        let _ = unsafe {
+            RedrawWindow(
+                Some(self.hwnd),
+                None,
+                None,
+                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN,
+            )
+        };
+    }
+
+    /// Eine Zeile Bildlauf in Pixeln.
+    fn bildlauf_zeile(&self) -> i32 {
+        layout::px(self.masse.zeile + layout::ZEILENABSTAND, self.dpi)
+    }
+
+    /// WM_VSCROLL der Bildlaufleiste des Fensters.
+    fn bildlauf_befehl(&self, befehl: u32) {
+        let zeile = self.bildlauf_zeile();
+        let mut rc = RECT::default();
+        // SICHER: eigenes Fenster, Zeiger auf lokale Struktur.
+        let _ = unsafe { GetClientRect(self.hwnd, &mut rc) };
+        let seite = (rc.bottom - zeile).max(zeile);
+        let jetzt = self.bildlauf.get();
+        let neu = match befehl {
+            0 => jetzt - zeile, // SB_LINEUP
+            1 => jetzt + zeile, // SB_LINEDOWN
+            2 => jetzt - seite, // SB_PAGEUP
+            3 => jetzt + seite, // SB_PAGEDOWN
+            4 | 5 => {
+                // SB_THUMBPOSITION, SB_THUMBTRACK: Stellung des Schiebers
+                let mut si = SCROLLINFO {
+                    cbSize: core::mem::size_of::<SCROLLINFO>() as u32,
+                    fMask: SIF_TRACKPOS,
+                    ..Default::default()
+                };
+                // SICHER: eigenes Fenster, Zeiger auf lokale Struktur mit gesetzter Größe.
+                match unsafe { GetScrollInfo(self.hwnd, SB_VERT, &mut si) } {
+                    Ok(()) => si.nTrackPos,
+                    Err(_) => jetzt,
+                }
+            }
+            6 => 0,                       // SB_TOP
+            7 => self.bildlauf_max.get(), // SB_BOTTOM
+            _ => jetzt,
+        };
+        self.blaettern(neu);
+    }
+
+    /// Das Feld mit dem Tastaturfokus ganz in den sichtbaren Teil blättern.
+    fn fokus_zeigen(&self) {
+        if self.bildlauf_max.get() == 0 {
+            return;
+        }
+        // SICHER: Abfragen ohne Zeiger bzw. mit lokalen Strukturen; eigenes Fenster.
+        let (oben, unten, hoehe) = unsafe {
+            let f = GetFocus();
+            if f.is_invalid() || !IsChild(self.hwnd, f).as_bool() {
+                return;
+            }
+            let mut r = RECT::default();
+            let mut c = RECT::default();
+            if GetWindowRect(f, &mut r).is_err() || GetClientRect(self.hwnd, &mut c).is_err() {
+                return;
+            }
+            let mut p = [
+                POINT {
+                    x: r.left,
+                    y: r.top,
+                },
+                POINT {
+                    x: r.right,
+                    y: r.bottom,
+                },
+            ];
+            MapWindowPoints(None, Some(self.hwnd), &mut p);
+            (p[0].y, p[1].y, c.bottom)
+        };
+        self.blaettern(layout::bildlauf_zeigen(
+            oben,
+            unten,
+            hoehe,
+            self.bildlauf.get(),
+            self.bildlauf_max.get(),
+        ));
+    }
+
     fn lage_nachfuehren(&self) {
         // SICHER: Abfragen zum eigenen Fenster, Zeiger auf lokale Struktur.
         unsafe {
@@ -2807,6 +2960,29 @@ unsafe extern "system" fn fensterfunktion(
             }
             return LRESULT(0);
         }
+        WM_VSCROLL if lparam.0 == 0 => {
+            if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow()) {
+                z.bildlauf_befehl((wparam.0 & 0xFFFF) as u32);
+            }
+            return LRESULT(0);
+        }
+        WM_MOUSEWHEEL => {
+            if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow())
+                && z.bildlauf_max.get() > 0
+            {
+                // drei Zeilen je Raste, wie Windows
+                let delta = ((wparam.0 >> 16) & 0xFFFF) as u16 as i16 as i32;
+                let neu = z.bildlauf.get() - delta * 3 * z.bildlauf_zeile() / WHEEL_DELTA as i32;
+                z.blaettern(neu);
+                return LRESULT(0);
+            }
+        }
+        WM_FOKUS => {
+            if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow()) {
+                z.fokus_zeigen();
+            }
+            return LRESULT(0);
+        }
         WM_HSCROLL => {
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 z.regler(HWND(lparam.0 as *mut core::ffi::c_void));
@@ -3196,7 +3372,7 @@ fn verschieben(h: HWND, x: i32, y: i32, b: i32, hoehe: i32) {
             h,
             None,
             x,
-            y,
+            y - VERSATZ.load(Ordering::Relaxed),
             b,
             hoehe,
             SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS,
@@ -4018,6 +4194,8 @@ pub fn starten(version: &str) -> Result<(), String> {
         }),
         maximiert: Cell::new(false),
         gross: None,
+        bildlauf: Cell::new(0),
+        bildlauf_max: Cell::new(0),
         kamerafenster: einstellungen::Kamerafenster::aus_ini(&ini),
     };
     z.schrift_setzen();
@@ -4122,7 +4300,12 @@ pub fn starten(version: &str) -> Result<(), String> {
                 let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(ID_GROSS as usize), LPARAM(0));
                 continue;
             }
-            if !IsDialogMessageW(hwnd, &msg).as_bool() {
+            if IsDialogMessageW(hwnd, &msg).as_bool() {
+                // Tab, Pfeiltasten, Zugriffstasten: das Feld mit dem Fokus zeigen (Bildlauf)
+                if msg.message == WM_KEYDOWN || msg.message == WM_SYSCHAR {
+                    let _ = PostMessageW(Some(hwnd), WM_FOKUS, WPARAM(0), LPARAM(0));
+                }
+            } else {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }

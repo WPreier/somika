@@ -589,8 +589,8 @@ Begonnen am 21.12.2026 mit einem Wunsch des Herstellers: „Überlege bitte eine
 
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
-| M5-1 | **Großes Kamerafenster**: eigenes Fenster mit Eintrag in der Taskleiste, Vollbild, Spiegeln, Drittel-Raster, Immer im Vordergrund; bis 1920 × 1080, solange es offen und groß ist | 0.4.2 | gebaut, Test W-49 offen |
-| M5-2 | Bildlauf für sehr kleine Fenster (Audit M-7), Größen bei 100/150/200/300 % | – | offen |
+| M5-1 | **Großes Kamerafenster**: eigenes Fenster mit Eintrag in der Taskleiste, Vollbild, Spiegeln, Drittel-Raster, Immer im Vordergrund; bis 1920 × 1080, solange es offen und groß ist | 0.4.2 | **erledigt**, W-49 bestanden |
+| M5-2 | Bildlauf für sehr kleine Fenster (Audit M-7), Größen bei 100/150/200/300 % | 0.4.3 | gebaut, Test W-50 offen |
 | M5-3 | Bedienungshilfen, Hochkontrast, Tastatur, Sprachausgabe | – | offen |
 | M5-4 | Englische Oberfläche | – | offen |
 | M5-5 | Leistung messen (Start, CPU, Speicher; auch das große Fenster bei 4K), ARM64 | – | offen |
@@ -611,6 +611,23 @@ Begonnen am 21.12.2026 mit einem Wunsch des Herstellers: „Überlege bitte eine
 9. Wenn Du magst: Task-Manager › CPU von somika im Vollbild mit 1080p (Zahl genügt).
 
 Rückmeldung: „Test ok“, und die CPU-Zahl aus Schritt 9.
+
+**Ergebnis W-49:** bestanden am 21.12.2026 („Test ok weiter“).
+
+**Stand 0.4.3 (21.12.2026):** **M5-2, Bildlauf (Audit M-7).** Bisher schnitt somika bei niedrigen Fenstern ab, was nicht passte: bei einer Spalte (unter 640 DIP Breite) fehlte der Lautstärkemixer ganz, die Kamera bekam nur den Rest bis zur Fußzeile, und weitere Regler verschwanden. Jetzt rechnet somika aus, wie hoch das Fenster bei dieser Breite sein müsste, damit alles ganz zu sehen ist (`layout::bedarf`: beide Audio-Bereiche, Mixer mit allen Apps, Kamera mit allen gezeigten Reglern und einer Vorschau von mindestens 90 DIP, Fußzeile). Ist das Fenster niedriger, ordnet somika alles in dieser Höhe an und zeigt rechts eine **Bildlaufleiste**; das **Mausrad** blättert drei Zeilen je Raste (über einem Schieberegler oder einer Auswahlliste bewegt das Rad wie bisher dieses Feld), **Tab** und die Pfeiltasten blättern automatisch zum Feld mit dem Fokus. Bei einer Spalte steht der Mixer jetzt unter der Eingabe. Ob die Leiste nötig ist, entscheidet die Breite *mit* Leiste, damit sie an der Grenze nicht hin und her springt. Ist das Fenster groß genug, ändert sich nichts. Getestet: für 9 Breiten von 480 bis 1600 DIP, zwei Zeilenhöhen (100 % und große Schrift) und drei Fälle (keine App, 3 Apps, 12 Apps mit 13 weiteren Reglern) passt in der Bedarfshöhe alles, nichts überdeckt sich, nichts liegt auf der Fußzeile (`bedarf_passt_alles`); Blättern zum Feld (`bildlauf_zum_feld`); 98 Tests. **Test W-50 mit 0.4.3.**
+
+### So testest Du den Bildlauf (ab somika 0.4.3, Test W-50)
+
+1. somika starten, ein paar Apps mit Ton laufen lassen (Browser mit Video, Musik). Das Fenster groß ziehen: Sieht alles aus wie in 0.4.2, ohne Bildlaufleiste?
+2. Das Fenster niedrig ziehen (etwa 500 hoch, breit lassen): Erscheint rechts eine Bildlaufleiste? Mit Mausrad (auf freier Fläche), Ziehen am Schieber und Klick in die Leiste nach unten: Kommen Mixer, alle Kamera-Regler und die Knöpfe ganz zum Vorschein? Bleibt die Fußzeile mit „Zurücksetzen“ und „Über somika“ unten am Inhalt?
+3. Das Fenster ganz schmal ziehen (eine Spalte): Steht der Lautstärkemixer jetzt unter der Eingabe, und darunter die Kamera mit Vorschau? Blättern bis ganz unten: ist alles erreichbar?
+4. „Weitere Regler“ aufklappen: Wird der Bildlauf länger, und sind alle Regler erreichbar? Zuklappen: kürzer?
+5. Mit **Tab** durch alle Felder gehen: Blättert das Fenster mit, sodass das Feld mit dem Fokus immer zu sehen ist?
+6. Während des Blätterns: Bleibt das Kamerabild sauber (keine Streifen oder Reste an falscher Stelle)? Wird der Pegel weiter angezeigt?
+7. Windows-Einstellungen › Anzeige › Skalierung nacheinander auf **100 %, 150 %, 200 %** (und 300 %, wenn der Monitor es anbietet), jeweils somika groß und klein ziehen: Passen Texte in die Felder, nichts abgeschnitten oder übereinander? Fenster auf den anderen Monitor ziehen (andere Skalierung): passt es sich an?
+8. Fenster wieder groß: Verschwindet die Leiste, und steht alles wie vorher?
+
+Rückmeldung: „Test ok“, oder was bei welcher Skalierung und Fenstergröße nicht passt (Bildschirmfoto hilft).
 
 ## M6 Release-Kandidat und Abnahme (1.0.0, 5 PT)
 
