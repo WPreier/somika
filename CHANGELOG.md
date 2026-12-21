@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.8] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-45 bestanden), weiter mit M4-4. Was: Programm, Doku, CRA.
+
+* **Audioverbesserungen ein/aus** (M4-4) im Menü der Geräteauswahl (Rechtsklick), mit Haken; erst als Benutzer, UAC (`somika --admin audio-verbesserungen-an|aus`) nur nach „Zugriff verweigert“. Wirkt, sobald eine App das Gerät neu öffnet.
+* Neuer Befehl `somika audioverbesserungen <id> an|aus`.
+* M4-3 (W-45) bestanden. Gerät umbenennen folgt mit 0.3.9.
+
 ## [0.3.7] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-42c und W-44 bestanden), weiter mit M4-3. Was: Programm, Doku, CRA.
@@ -440,6 +448,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.8]: https://github.com/WPreier/somika/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/WPreier/somika/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/WPreier/somika/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/WPreier/somika/compare/v0.3.4...v0.3.5

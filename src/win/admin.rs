@@ -74,15 +74,19 @@ pub fn starten(a: &Auftrag) -> Result<u32> {
 /// Im Fenster (eigener Thread mit COM im STA): Audiogerät ein- oder ausschalten. Erst als
 /// normaler Benutzer; nur wenn Windows das ablehnt (`E_ACCESSDENIED`), mit UAC-Abfrage als
 /// `somika --admin audio-…` (R-03). Ergebnis: Rückgabewert wie beim erhöhten Prozess.
-pub fn audio(id: &str, an: bool) -> Result<u32> {
-    match super::policy_config::sichtbar_setzen(id, an) {
-        Ok(()) => Ok(admin::OK),
-        Err(e) if e.code() == windows::Win32::Foundation::E_ACCESSDENIED => {
-            starten(&Auftrag::Audio {
-                id: id.to_string(),
-                an,
-            })
+pub fn audio(a: &Auftrag) -> Result<u32> {
+    let direkt = match a {
+        Auftrag::Audio { id, an } => super::policy_config::sichtbar_setzen(id, *an),
+        Auftrag::Verbesserungen { id, an } => super::policy_config::verbesserungen_setzen(id, *an),
+        _ => {
+            return Err(windows::core::Error::from_hresult(
+                windows::Win32::Foundation::E_INVALIDARG,
+            ));
         }
+    };
+    match direkt {
+        Ok(()) => Ok(admin::OK),
+        Err(e) if e.code() == windows::Win32::Foundation::E_ACCESSDENIED => starten(a),
         Err(e) => Err(e),
     }
 }
@@ -108,6 +112,15 @@ pub fn ausfuehren(a: &Auftrag) -> u32 {
                 return admin::GERAET_FEHLT;
             }
             match super::policy_config::sichtbar_setzen(id, *an) {
+                Ok(()) => admin::OK,
+                Err(_) => admin::AUDIO,
+            }
+        }
+        Auftrag::Verbesserungen { id, an } => {
+            if super::audio::zustand(id).ok() != Some(DEVICE_STATE_ACTIVE.0) {
+                return admin::GERAET_FEHLT;
+            }
+            match super::policy_config::verbesserungen_setzen(id, *an) {
                 Ok(()) => admin::OK,
                 Err(_) => admin::AUDIO,
             }

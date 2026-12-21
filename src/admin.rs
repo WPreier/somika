@@ -23,6 +23,10 @@ pub const KAMERA_ENTFERNEN: &str = "kamera-vorgaben-entfernen";
 /// „Zulassen“ in den Windows-Einstellungen).
 pub const AUDIO_AUS: &str = "audio-deaktivieren";
 pub const AUDIO_AN: &str = "audio-aktivieren";
+/// Audioverbesserungen eines Geräts ein- bzw. ausschalten (ab 0.3.8, M4-4; wie der Schalter
+/// „Audioverbesserungen“ in den Windows-Einstellungen).
+pub const FX_AN: &str = "audio-verbesserungen-an";
+pub const FX_AUS: &str = "audio-verbesserungen-aus";
 /// Längste Geräte-ID eines Audio-Endpunkts, die der erhöhte Prozess annimmt.
 pub const ID_LAENGE: usize = 128;
 /// Höchstens so viele Werte in einem Aufruf (somika kennt 18 Regler).
@@ -52,6 +56,8 @@ pub enum Auftrag {
     Entfernen { link: String },
     /// Audiogerät aktivieren (`an`) oder deaktivieren.
     Audio { id: String, an: bool },
+    /// Audioverbesserungen eines aktiven Geräts ein- (`an`) oder ausschalten.
+    Verbesserungen { id: String, an: bool },
 }
 
 /// Ist das eine Geräte-ID eines Audio-Endpunkts, wie Windows sie liefert
@@ -82,6 +88,10 @@ pub fn lesen(a: &[&str]) -> Result<Auftrag, String> {
         [aktion @ (AUDIO_AUS | AUDIO_AN), id] if id_ok(id) => Ok(Auftrag::Audio {
             id: (*id).to_string(),
             an: *aktion == AUDIO_AN,
+        }),
+        [aktion @ (FX_AUS | FX_AN), id] if id_ok(id) => Ok(Auftrag::Verbesserungen {
+            id: (*id).to_string(),
+            an: *aktion == FX_AN,
         }),
         [KAMERA_ENTFERNEN, link] if link_ok(link) => Ok(Auftrag::Entfernen {
             link: (*link).to_string(),
@@ -127,6 +137,9 @@ pub fn argumente(a: &Auftrag) -> Vec<String> {
         Auftrag::Entfernen { link } => vec![KAMERA_ENTFERNEN.into(), link.clone()],
         Auftrag::Audio { id, an } => {
             vec![if *an { AUDIO_AN } else { AUDIO_AUS }.into(), id.clone()]
+        }
+        Auftrag::Verbesserungen { id, an } => {
+            vec![if *an { FX_AN } else { FX_AUS }.into(), id.clone()]
         }
         Auftrag::Vorgaben { link, werte } => {
             let mut v = vec![KAMERA_VORGABEN.into(), link.clone()];
@@ -235,6 +248,30 @@ pub fn audio_text(geraet: &str, an: bool, code: u32) -> String {
             if an { "deaktiviert" } else { "aktiv" }
         ),
         c => format!("{geraet}: nicht {was} (Rückgabewert 0x{c:08X})."),
+    }
+}
+
+/// Meldung zum Umschalten der Audioverbesserungen (`code` wie bei `audio_text`).
+pub fn verbesserungen_text(geraet: &str, an: bool, code: u32) -> String {
+    let was = if an { "eingeschaltet" } else { "ausgeschaltet" };
+    match code {
+        OK => format!(
+            "{geraet}: Audioverbesserungen {was}. Wirkt, sobald eine App das Gerät neu öffnet."
+        ),
+        GERAET_FEHLT => format!("{geraet}: Audioverbesserungen nicht {was} (Gerät nicht aktiv)."),
+        AUDIO => format!("{geraet}: Audioverbesserungen nicht {was} (Windows hat abgelehnt)."),
+        ARGUMENTE => format!("{geraet}: Audioverbesserungen nicht {was} (Angaben abgelehnt)."),
+        ABGEBROCHEN => format!("Abgebrochen: Audioverbesserungen von {geraet} unverändert."),
+        c => format!("{geraet}: Audioverbesserungen nicht {was} (Rückgabewert 0x{c:08X})."),
+    }
+}
+
+/// Meldung zum Ergebnis eines Audio-Auftrags (Gerät oder Audioverbesserungen).
+pub fn auftrag_text(a: &Auftrag, geraet: &str, code: u32) -> String {
+    match a {
+        Auftrag::Verbesserungen { an, .. } => verbesserungen_text(geraet, *an, code),
+        Auftrag::Audio { an, .. } => audio_text(geraet, *an, code),
+        _ => ergebnis_text(geraet, 0, code),
     }
 }
 
@@ -368,5 +405,15 @@ mod tests {
         assert_eq!(audio_text("Mikrofon", true, OK), "Mikrofon: aktiviert.");
         assert!(audio_text("X", false, ABGEBROCHEN).contains("bleibt aktiv"));
         assert!(audio_text("X", true, GERAET_FEHLT).contains("schon aktiviert"));
+        for an in [false, true] {
+            let a = Auftrag::Verbesserungen { id: ID.into(), an };
+            let teile = argumente(&a);
+            let s: Vec<&str> = teile.iter().map(String::as_str).collect();
+            assert_eq!(lesen(&s), Ok(a.clone()));
+            assert!(auftrag_text(&a, "X", OK).contains("Audioverbesserungen"));
+        }
+        assert!(lesen(&[FX_AN, "{0.0.0}.{x}"]).is_err());
+        assert!(verbesserungen_text("X", false, OK).contains("ausgeschaltet"));
+        assert!(verbesserungen_text("X", true, ABGEBROCHEN).starts_with("Abgebrochen"));
     }
 }

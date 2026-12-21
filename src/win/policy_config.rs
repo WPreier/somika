@@ -130,6 +130,43 @@ pub fn sichtbar_setzen(id: &str, an: bool) -> Result<()> {
     }
 }
 
+/// Audioverbesserungen ein- (`an`) oder ausschalten (ab 0.3.8, M4-4): schreibt
+/// `PKEY_AudioEndpoint_Disable_SysFx` (1 = aus) in die Eigenschaften des Endpunkts, wie der
+/// Schalter „Audioverbesserungen“ in den Windows-Einstellungen. Wie `sichtbar_setzen`: braucht
+/// Windows Administratorrechte, kommt `E_ACCESSDENIED`.
+pub fn verbesserungen_setzen(id: &str, an: bool) -> Result<()> {
+    use windows::Win32::Media::Audio::PKEY_AudioEndpoint_Disable_SysFx;
+    use windows::Win32::System::Com::StructuredStorage::{
+        PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
+    };
+    let pc = erzeugen()?;
+    let id = HSTRING::from(id);
+    let wert = PROPVARIANT {
+        Anonymous: PROPVARIANT_0 {
+            Anonymous: core::mem::ManuallyDrop::new(PROPVARIANT_0_0 {
+                vt: windows::Win32::System::Variant::VT_UI4,
+                wReserved1: 0,
+                wReserved2: 0,
+                wReserved3: 0,
+                Anonymous: PROPVARIANT_0_0_0 {
+                    ulVal: u32::from(!an),
+                },
+            }),
+        },
+    };
+    // SICHER: gültige ID, Schlüssel und Wert leben bis nach dem Aufruf; VT_UI4 braucht keine
+    // Freigabe.
+    unsafe {
+        pc.SetPropertyValue(
+            PCWSTR(id.as_ptr()),
+            BOOL::from(false),
+            &PKEY_AudioEndpoint_Disable_SysFx,
+            &wert,
+        )
+        .ok()
+    }
+}
+
 /// Standardgerät setzen (M0-3).
 pub fn standard_setzen(id: &str, rollen: Rollen) -> Result<()> {
     let pc = erzeugen()?;

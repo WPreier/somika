@@ -93,8 +93,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture, IsWi
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, MF_GRAYED, MF_SEPARATOR, MF_STRING, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, TrackPopupMenu, WM_CONTEXTMENU,
+    AppendMenuW, CreatePopupMenu, DestroyMenu, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING,
+    MF_UNCHECKED, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CONTEXTMENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
@@ -165,6 +165,8 @@ const WM_FRAME_SERVER: u32 = WM_APP + 10;
 const WM_AUDIO_SCHALTER: u32 = WM_APP + 11;
 /// Kontextmenü der Geräteauswahl: Gerät deaktivieren bzw. deaktiviertes Gerät i aktivieren
 const MENUE_AUS: usize = 1;
+/// Kontextmenü: Audioverbesserungen umschalten (ab 0.3.8)
+const MENUE_FX: usize = 2;
 const MENUE_AN: usize = 100;
 /// `E_ACCESSDENIED`: der Windows-Datenschutz sperrt die Kamera
 const ZUGRIFF_VERWEIGERT: u32 = 0x8007_0005;
@@ -517,7 +519,7 @@ impl Bereich {
                 u.tipp_setzen(
                     self.f.geraet,
                     &format!(
-                        "{}\nRechtsklick: Gerät deaktivieren oder deaktivierte wieder aktivieren.",
+                        "{}\nRechtsklick: Audioverbesserungen, Gerät deaktivieren oder deaktivierte wieder aktivieren.",
                         g.name
                     ),
                 );
@@ -3183,6 +3185,9 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
         return false;
     };
     let aus = audio::deaktivierte_geraete(ausgabe).unwrap_or_default();
+    let fx = aktuell
+        .as_ref()
+        .and_then(|(id, _)| audio::verbesserungen_an(id));
     // SICHER: Menü wird unten wieder zerstört; Texte leben bis nach dem Aufruf.
     let wahl = unsafe {
         let Ok(menue) = CreatePopupMenu() else {
@@ -3191,6 +3196,15 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
         if let Some((_, name)) = &aktuell {
             let t = hs(&format!("„{name}“ deaktivieren …"));
             let _ = AppendMenuW(menue, MF_STRING, MENUE_AUS, &t);
+        }
+        if let Some(an) = fx {
+            let haken = if an { MF_CHECKED } else { MF_UNCHECKED };
+            let _ = AppendMenuW(
+                menue,
+                MF_STRING | haken,
+                MENUE_FX,
+                w!("Audioverbesserungen"),
+            );
         }
         let _ = AppendMenuW(menue, MF_SEPARATOR, 0, None);
         if aus.is_empty() {
@@ -3228,14 +3242,25 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
         w.0 as usize
     };
     let auftrag = match wahl {
-        MENUE_AUS => aktuell.filter(|(_, name)| audio_aus_fragen(hwnd, name)),
-        n if n >= MENUE_AN => aus
-            .get(n - MENUE_AN)
-            .map(|g| (g.id.clone(), g.name.clone())),
+        MENUE_AUS => aktuell
+            .filter(|(_, name)| audio_aus_fragen(hwnd, name))
+            .map(|(id, name)| (admin::Auftrag::Audio { id, an: false }, name)),
+        MENUE_FX => aktuell
+            .zip(fx)
+            .map(|((id, name), an)| (admin::Auftrag::Verbesserungen { id, an: !an }, name)),
+        n if n >= MENUE_AN => aus.get(n - MENUE_AN).map(|g| {
+            (
+                admin::Auftrag::Audio {
+                    id: g.id.clone(),
+                    an: true,
+                },
+                g.name.clone(),
+            )
+        }),
         _ => None,
     };
-    if let Some((id, name)) = auftrag {
-        audio_schalten(hwnd, id, name, wahl != MENUE_AUS);
+    if let Some((auftrag, name)) = auftrag {
+        audio_schalten(hwnd, auftrag, name);
     }
     true
 }
@@ -3260,20 +3285,16 @@ fn audio_aus_fragen(hwnd: HWND, name: &str) -> bool {
 
 /// Audiogerät im eigenen Thread ein- oder ausschalten (eine UAC-Abfrage darf das Fenster nicht
 /// blockieren); das Ergebnis kommt als WM_AUDIO_SCHALTER in die Hinweiszeile.
-fn audio_schalten(hwnd: HWND, id: String, name: String, an: bool) {
+fn audio_schalten(hwnd: HWND, auftrag: admin::Auftrag, name: String) {
     let ziel = hwnd.0 as isize;
     let _ = std::thread::Builder::new()
         .name("somika-audio-schalter".into())
         .spawn(move || {
             let ergebnis =
-                super::com::Com::starten_sta().and_then(|_com| super::admin::audio(&id, an));
+                super::com::Com::starten_sta().and_then(|_com| super::admin::audio(&auftrag));
             let text = match ergebnis {
-                Ok(code) => admin::audio_text(&name, an, code),
-                Err(e) => format!(
-                    "{name}: nicht {} ({})",
-                    if an { "aktiviert" } else { "deaktiviert" },
-                    fehler(&e)
-                ),
+                Ok(code) => admin::auftrag_text(&auftrag, &name, code),
+                Err(e) => format!("{name}: nicht geändert ({})", fehler(&e)),
             };
             let p = Box::into_raw(Box::new(text));
             let hwnd = HWND(ziel as *mut core::ffi::c_void);

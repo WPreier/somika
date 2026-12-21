@@ -89,6 +89,10 @@ Aufruf:
       Windows-Einstellungen. Die ID steht im Bericht von „probe“. Im Fenster: Rechtsklick
       auf die Geräteauswahl.
 
+  somika audioverbesserungen <geraete-id> an|aus
+      Schaltet die Audioverbesserungen eines Geräts ein bzw. aus (wie der Schalter in den
+      Windows-Einstellungen); wirkt, sobald eine App das Gerät neu öffnet.
+
   somika kamera-standard
       Zeigt alle Kameras mit Nummer und die gespeicherten „Standardwerte für alle Apps“
       (Frame Server, wie in den Windows-Einstellungen). Ändert nichts.
@@ -182,6 +186,10 @@ enum Befehl {
         id: String,
         an: bool,
     },
+    Verbesserungen {
+        id: String,
+        an: bool,
+    },
     KameraStandard {
         nr: usize,
         regler: steuerung::KameraRegler,
@@ -222,6 +230,10 @@ fn befehl_lesen(a: &[String]) -> Result<Befehl, String> {
         }),
         ["kamera-standard"] => Ok(Befehl::KameraListe),
         ["audiogeraet", id, a @ ("an" | "aus")] => Ok(Befehl::Audiogeraet {
+            id: (*id).to_string(),
+            an: *a == "an",
+        }),
+        ["audioverbesserungen", id, a @ ("an" | "aus")] => Ok(Befehl::Verbesserungen {
             id: (*id).to_string(),
             an: *a == "an",
         }),
@@ -278,7 +290,8 @@ fn ausfuehren(a: &[String]) -> Result<(), String> {
         Befehl::Probe { datei } => probe(datei.as_deref()),
         Befehl::Standard { id, rollen } => standard(&id, &rollen),
         Befehl::KameraListe => kamera_liste(),
-        Befehl::Audiogeraet { id, an } => audiogeraet(&id, an),
+        Befehl::Audiogeraet { id, an } => audiogeraet(&id, an, false),
+        Befehl::Verbesserungen { id, an } => audiogeraet(&id, an, true),
         Befehl::KameraStandard { nr, regler, aktion } => kamera_standard(nr, regler, aktion),
         Befehl::Mono { an } => mono(an),
         Befehl::Ducking { wert } => ducking(wert),
@@ -372,14 +385,26 @@ fn standard(id: &str, rollen: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `somika audiogeraet <id> an|aus` (ab 0.3.7): Audiogerät aktivieren bzw. deaktivieren, als der
-/// Benutzer, der es aufruft (keine UAC-Abfrage; dafür ist das Fenster da).
+/// `somika audiogeraet <id> an|aus` (ab 0.3.7): Audiogerät aktivieren bzw. deaktivieren;
+/// `somika audioverbesserungen <id> an|aus` (ab 0.3.8, `fx`): Audioverbesserungen umschalten. Als
+/// der Benutzer, der es aufruft (keine UAC-Abfrage; dafür ist das Fenster da).
 #[cfg(windows)]
-fn audiogeraet(id: &str, an: bool) -> Result<(), String> {
+fn audiogeraet(id: &str, an: bool, fx: bool) -> Result<(), String> {
     let _com = vorbereiten()?;
-    match win::policy_config::sichtbar_setzen(id, an) {
+    let r = if fx {
+        win::policy_config::verbesserungen_setzen(id, an)
+    } else {
+        win::policy_config::sichtbar_setzen(id, an)
+    };
+    match r {
         Ok(()) => {
-            zeile!("{id}: {}", if an { "aktiviert" } else { "deaktiviert" });
+            let was = match (fx, an) {
+                (true, true) => "Audioverbesserungen eingeschaltet",
+                (true, false) => "Audioverbesserungen ausgeschaltet",
+                (false, true) => "aktiviert",
+                (false, false) => "deaktiviert",
+            };
+            zeile!("{id}: {was}");
             Ok(())
         }
         Err(e) if e.code() == windows::Win32::Foundation::E_ACCESSDENIED => Err(format!(
@@ -391,7 +416,7 @@ fn audiogeraet(id: &str, an: bool) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn audiogeraet(_id: &str, _an: bool) -> Result<(), String> {
+fn audiogeraet(_id: &str, _an: bool, _fx: bool) -> Result<(), String> {
     Err("somika läuft nur unter Windows 11.".into())
 }
 
@@ -690,6 +715,13 @@ mod tests {
             })
         );
         assert!(befehl_lesen(&s(&["audiogeraet", "x"])).is_err());
+        assert_eq!(
+            befehl_lesen(&s(&["audioverbesserungen", "{0.0.0}.{x}", "an"])),
+            Ok(Befehl::Verbesserungen {
+                id: "{0.0.0}.{x}".into(),
+                an: true
+            })
+        );
         assert!(befehl_lesen(&s(&["audiogeraet", "x", "weg"])).is_err());
         assert!(befehl_lesen(&s(&["loeschen"])).is_err());
         assert_eq!(

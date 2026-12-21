@@ -131,6 +131,16 @@ fn mischformat(geraet: &IMMDevice) -> Result<Format> {
     f
 }
 
+/// Sind die Audioverbesserungen des Geräts an? (None: nicht lesbar)
+pub fn verbesserungen_an(id: &str) -> Option<bool> {
+    let aufz = geraete_aufzaehler().ok()?;
+    let id = windows::core::HSTRING::from(id);
+    // SICHER: gültige, nullterminierte ID.
+    let g = unsafe { aufz.GetDevice(windows::core::PCWSTR(id.as_ptr())) }.ok()?;
+    // Ohne Eintrag sind sie an (Windows-Vorgabe)
+    Some(!systemeffekte_aus(&g).unwrap_or(false))
+}
+
 fn systemeffekte_aus(geraet: &IMMDevice) -> Result<bool> {
     let pv = eigenschaft(geraet, &PKEY_AudioEndpoint_Disable_SysFx)?;
     // SICHER: pv ist gültig.

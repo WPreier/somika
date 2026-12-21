@@ -419,8 +419,8 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 |---|---|---|---|
 | M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | **fertig**, W-42c bestanden |
 | M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | **fertig**, W-44 bestanden (Studio Effects ohne Testgerät, F-11) |
-| M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | gebaut, Test W-45 offen |
-| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.8 | offen |
+| M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | **fertig**, W-45 bestanden |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.9); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8, 0.3.9 | Audioverbesserungen gebaut, Test W-46 offen; Umbenennen offen |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
@@ -521,6 +521,18 @@ Rückmeldung: „Test ok“ oder was abweicht.
 3. Ein Gerät deaktivieren: Rückfrage „Ja“; kommt eine UAC-Abfrage oder nicht? Was steht in der Hinweiszeile? Verschwindet das Gerät aus der Liste (und in Windows › Ton)?
 4. Wieder Rechtsklick: Steht das Gerät unter „… aktivieren“? Aktivieren: ist es wieder in der Liste?
 5. Dasselbe in der Eingabe mit einem Mikrofon.
+
+Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
+
+**Ergebnis W-45 (21.12.2026):** bestanden („Test ok weiter“).
+
+**Stand 0.3.8 (21.12.2026):** **M4-4, Audioverbesserungen.** Im Menü der Geräteauswahl (Rechtsklick oder Umschalt+F10) steht unter „… deaktivieren …“ der Eintrag **„Audioverbesserungen“** mit Haken, wenn sie an sind. Ein Klick schaltet um, wie der Schalter „Audioverbesserungen“ in den Windows-Einstellungen (Ton › Geräteeigenschaften): somika schreibt `PKEY_AudioEndpoint_Disable_SysFx` (1 = aus) über `IPolicyConfig::SetPropertyValue`. Wie beim Deaktivieren erst als Benutzer, mit UAC-Abfrage (`somika --admin audio-verbesserungen-an|aus "<Geräte-ID>"`) nur nach „Zugriff verweigert“; der erhöhte Prozess schaltet nur aktive Geräte (R-03). Die Änderung wirkt, sobald eine App das Gerät neu öffnet (laufende Wiedergabe behält den alten Zustand); das sagt auch die Hinweiszeile. Neu auf der Kommandozeile: `somika audioverbesserungen <id> an|aus`. Getestet: Lesen und Bauen der neuen Aktionen, Texte, Kommandozeile (Tests erweitert); 88 Tests. **Test W-46 mit 0.3.8.**
+
+### So testest Du die Audioverbesserungen (ab somika 0.3.8, Test W-46)
+
+1. Rechtsklick auf die Geräteauswahl der Ausgabe: Steht „Audioverbesserungen“ mit dem gleichen Zustand wie in Windows › Ton › <Gerät> › Audioverbesserungen?
+2. Anklicken: Kommt eine UAC-Abfrage? Was steht in der Hinweiszeile? Zeigt Windows (Einstellungsseite neu öffnen) den neuen Zustand? Ist der Haken beim nächsten Rechtsklick umgesprungen?
+3. Zurückschalten. Dasselbe in der Eingabe mit dem Mikrofon.
 
 Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 
