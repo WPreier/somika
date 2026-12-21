@@ -2,6 +2,13 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.3] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Bildschirmfoto „Frame Server: nicht gespeichert (Zugriff verweigert (0x80070005))“ (W-42a). Was: Programm, Doku.
+
+* **Für alle Apps speichern** und **↺** halten die Vorschau kurz an, damit die Kamera frei ist (der Frame Server lehnte bei offener Kamera mit „Zugriff verweigert“ ab), und starten sie danach wieder. Ergebnis in der Hinweiszeile.
+* Versionen der weiteren M4-Aufgaben um eins verschoben (M4-2 jetzt 0.3.4).
+
 ## [0.3.2] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Fehler: Frame Server nicht gespeichert 0x8007000D Sonst ist alles ok“. Was: Programm, Doku.
@@ -398,6 +405,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.3]: https://github.com/WPreier/somika/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/WPreier/somika/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/WPreier/somika/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/WPreier/somika/compare/v0.2.8...v0.3.0

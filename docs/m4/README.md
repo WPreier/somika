@@ -5,4 +5,5 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M4 (Ve
 | Datum | Rechner | Version | Was | Bericht |
 |---|---|---|---|---|
 | 21.12.2026 | **WOLFI-W1126** | 0.3.1 | Kamera-Standardwerte „Für alle Apps speichern“ und „↺“ (W-42): **Fehler beim Speichern**, sonst in Ordnung (Rückmeldung „Fehler: Frame Server nicht gespeichert 0x8007000D Sonst ist alles ok“) → W-42a | – |
-| – | **WOLFI-W1126** | 0.3.2 | Speichern Wert für Wert, abgelehnte Regler in der Statuszeile (W-42a): **offen** | – |
+| 21.12.2026 | **WOLFI-W1126** | 0.3.2 | Speichern Wert für Wert (W-42a): **Fehler** „Frame Server: nicht gespeichert (Zugriff verweigert (0x80070005))“ (Bildschirmfoto) → W-42b | – |
+| – | **WOLFI-W1126** | 0.3.3 | Speichern mit kurz angehaltener Vorschau (W-42b): **offen** | – |

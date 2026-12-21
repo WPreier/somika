@@ -1469,7 +1469,9 @@ impl KameraAnzeige {
             // wieder sichtbar: gescheiterte Kamera noch einmal versuchen
             self.gescheitert = None;
         }
+        // Während eines Auftrags an den Frame Server ist die Kamera frei (W-42a, ab 0.3.3)
         let soll = !minimiert
+            && !self.speichert
             && !self.angehalten
             && self.gewaehlt.is_some()
             && self.gescheitert != self.gewaehlt;
@@ -1585,15 +1587,18 @@ impl KameraAnzeige {
         self.status(
             u,
             if speichern {
-                "Speichere für alle Apps …"
+                "Vorschau kurz angehalten: speichere für alle Apps …"
             } else {
-                "Entferne gespeicherte Werte …"
+                "Vorschau kurz angehalten: entferne gespeicherte Werte …"
             },
         );
         let ziel = hwnd.0 as isize;
         let gestartet = std::thread::Builder::new()
             .name("somika-frame-server".into())
             .spawn(move || {
+                // Bei offener Kamera lehnt der Frame Server mit „Zugriff verweigert“ ab (W-42a):
+                // erst warten, bis die angehaltene Vorschau sie freigegeben hat (Wache: 200 ms)
+                std::thread::sleep(std::time::Duration::from_millis(1000));
                 let ergebnis = (|| -> windows::core::Result<String> {
                     let _com = super::com::Com::starten()?;
                     let _mf = MediaFoundation::starten()?;
@@ -1632,11 +1637,11 @@ impl KameraAnzeige {
         }
     }
 
-    /// `WM_FRAME_SERVER`: Auftrag fertig.
+    /// `WM_FRAME_SERVER`: Auftrag fertig. Das Ergebnis steht in der Hinweiszeile (die Statuszeile
+    /// zeigt gleich wieder die Vorschau); danach startet der Aufrufer die Vorschau neu.
     fn frame_server_fertig(&mut self, u: &Umgebung, text: &str) {
         self.speichert = false;
-        self.status(u, text);
-        self.knopf();
+        u.hinweis(text);
     }
 
     /// Kamera-Einstellungen von Windows; nach „Zugriff verweigert“ den Datenschutz.
@@ -2128,12 +2133,10 @@ impl Zustand {
                 self.kamera.windows_oeffnen(self.hwnd);
                 return;
             }
-            ID_STANDARD => {
-                self.kamera.frame_server(&u, self.hwnd, true);
-                return;
-            }
-            ID_STANDARD_WEG => {
-                self.kamera.frame_server(&u, self.hwnd, false);
+            ID_STANDARD | ID_STANDARD_WEG => {
+                // Vorschau anhalten (gibt die Kamera frei), dann der Auftrag
+                self.kamera.frame_server(&u, self.hwnd, id == ID_STANDARD);
+                self.kamera_nachfuehren();
                 return;
             }
             ID_WEITERE => {
@@ -2834,6 +2837,7 @@ unsafe extern "system" fn fensterfunktion(
                 Some(Ok(mut z)) => {
                     let u = z.u();
                     z.kamera.frame_server_fertig(&u, &text);
+                    z.kamera_nachfuehren();
                 }
                 Some(Err(_)) => {
                     // Zustand ausgeliehen: später noch einmal (Zeiger wieder abgeben)

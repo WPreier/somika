@@ -417,10 +417,10 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
-| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1, 0.3.2 | gebaut, Test W-42a offen |
-| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.3 | offen |
-| M4-3 | Administrator-Aufruf `somika --admin <aktion> <gerät>` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03); erste Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4 | offen |
-| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.5 | offen |
+| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.3 | gebaut, Test W-42b offen |
+| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.4 | offen |
+| M4-3 | Administrator-Aufruf `somika --admin <aktion> <gerät>` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03); erste Aktion: Audiogerät deaktivieren/aktivieren | 0.3.5 | offen |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.6 | offen |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
@@ -446,6 +446,19 @@ Rückmeldung: „Test ok“ oder was anders war.
 2. Bitte den **ganzen Text der Statuszeile** nach dem Speichern zurückmelden (Maus darauf zeigt ihn als Tooltip, falls er abgeschnitten ist), je Kamera.
 
 Rückmeldung: „Test ok“ und die zwei Statuszeilen.
+
+**W-42a am 21.12.2026 mit 0.3.2:** Statuszeile „Frame Server: nicht gespeichert (Zugriff verweigert (0x80070005))“: Schon der erste Wert wurde abgelehnt. Unterschied zu M0-4, wo der Weg funktionierte (W-21): Damals war die Kamera zu, jetzt hielt die Vorschau von somika sie offen. Annahme: Der Frame Server nimmt Standardwerte nicht an, solange eine App die Kamera benutzt.
+
+**Stand 0.3.3 (21.12.2026):** „Für alle Apps speichern“ und „↺“ **halten die Vorschau kurz an** (die Kamera wird frei, Statuszeile „Vorschau kurz angehalten: speichere für alle Apps …“), warten 1 s, bis sie freigegeben ist, speichern bzw. entfernen und starten die Vorschau wieder. Das Ergebnis steht danach in der **Hinweiszeile** unten im Fenster (die Statuszeile zeigt wieder die Vorschau). Benutzt eine andere App die Kamera gerade (Teams …), kann es weiter „Zugriff verweigert“ geben. **Test W-42b mit 0.3.3.**
+
+### So testest Du „Für alle Apps speichern“ mit angehaltener Vorschau (ab somika 0.3.3, Test W-42b)
+
+1. Keine andere App mit Kamera offen. somika, C920: Helligkeit höher, „Für alle Apps speichern“: Geht die Vorschau kurz aus und wieder an? Was steht in der **Hinweiszeile** unten?
+2. somika schließen, Windows-Kamera-App: Ist das Bild heller? „↺“ in somika, Kamera-App neu: wieder normal?
+3. Dasselbe mit der OBSBOT Tiny 2.
+4. **Nur falls es wieder „Zugriff verweigert“ meldet:** somika schließen, in einer normalen Eingabeaufforderung (nicht „als Administrator“) im Ordner der exe `somika-0.3.3-x64.exe kamera-standard` und dann `somika-0.3.3-x64.exe kamera-standard 1 helligkeit 150` ausführen und die Ausgabe schicken (danach `… kamera-standard 1 helligkeit entfernen`). Das ist der Weg, der in M0-4 funktionierte.
+
+Rückmeldung: „Test ok“ und der Text der Hinweiszeile je Kamera, oder die Ausgabe aus Schritt 4.
 
 ## M5 Feinschliff (0.5.0, 5 PT)
 
