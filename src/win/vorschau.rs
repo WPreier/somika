@@ -68,7 +68,7 @@ pub struct Bild {
 impl Bild {
     /// Passen Größe und Daten zusammen (sonst nicht malen)?
     pub fn gueltig(&self) -> bool {
-        self.b > 0 && self.h > 0 && self.pixel.len() == self.b as usize * self.h as usize * 4
+        vorschau::groesse_ok(self.b, self.h, self.pixel.len())
     }
 }
 

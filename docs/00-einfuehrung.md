@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.2.8 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.3.0 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -69,8 +69,9 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | 0.2.5 | wie 0.2.4, Bau mit Rust 1.100 korrigiert | fertig (21.12.2026), W-40: Regler bestanden, Darstellung beim Höhe-Ändern zerstört (W-40a) |
 | 0.2.6 | Kamerabereich: Darstellung beim Ändern der Fensterhöhe korrigiert | fertig (21.12.2026), auf WOLFI-W1126 bestanden (W-40a) |
 | 0.2.7 | M3-4: Drehung gedrehter Kameras, Zeitlimit für Kameras ohne Bilder | fertig (21.12.2026), W-41 mit OBSBOT Tiny 2: Schwenken/Neigen ohne Zoom gesperrt, Drehen ohne Wirkung (W-41a) |
-| 0.2.8 | Schwenken und Neigen immer bedienbar, Hinweise im Tooltip | fertig (21.12.2026), Test W-41a offen |
-| 0.3.0 bis 0.5.0 | Programm mit Oberfläche, Schritt für Schritt (Ausgabe, Eingabe, Kamera, Studio-Effekte, Feinschliff) | geplant |
+| 0.2.8 | Schwenken und Neigen immer bedienbar, Hinweise im Tooltip | fertig (21.12.2026), auf WOLFI-W1126 bestanden (W-41a) |
+| **0.3.0** | **M3 abgeschlossen:** Kamera mit Vorschau, Drehung, Zeitlimit, Reglern und weiteren Reglern; Sicherheitsaudit | fertig (21.12.2026), ohne Code-Signatur |
+| 0.4.0 bis 0.5.0 | Kamera erweitert und Administrator-Aktionen (M4), Feinschliff (M5) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 
 ## Leseplan

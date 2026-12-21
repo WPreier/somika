@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.0] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-41a mit 0.2.8 bestanden). Was: Programm, Doku, CRA.
+
+* **M3 abgeschlossen:** Bereich Kamera mit Auswahl, Hot-Plug, Live-Vorschau, Drehung, Zeitlimit, Reglern mit „Auto“ und „Weitere Regler“; geprüft auf WOLFI-W1126 mit C920 und OBSBOT Tiny 2 (W-38 bis W-41a).
+* **Sicherheitsaudit M3** ([sicherheit/audits/2026-12-21.md](sicherheit/audits/2026-12-21.md)): keine bekannte ausnutzbare Schwachstelle; exe von v0.2.8 geprüft (Hashes, keine Netzwerk-Bibliothek).
+* **Gehärtet (M3-B1):** Bilder über 16 384 Bildpunkte je Seite gelten als ungültig (`vorschau::groesse_ok`); 79 Tests.
+
 ## [0.2.8] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Ich habe mit Obsbot Tine 2 getestet. Wenn ich den Zoomregler nach links ziehe kann ich Schwenken und Drehen nicht mehr bedienen. Nur einen Millimeter nach rechts und es funktioniert wieder. Drehen hat gar keine Funktion“. Was: Programm, Doku.
@@ -373,6 +381,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.0]: https://github.com/WPreier/somika/compare/v0.2.8...v0.3.0
 [0.2.8]: https://github.com/WPreier/somika/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/WPreier/somika/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/WPreier/somika/compare/v0.2.5...v0.2.6

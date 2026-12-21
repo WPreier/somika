@@ -144,6 +144,16 @@ pub fn zeilen_kopieren(quelle: &[u8], b: u32, h: u32, schritt: i32, ziel: &mut V
     true
 }
 
+/// Größte Seite eines Bildes, das die Vorschau annimmt (Befund M3-B1, Audit 0.3.0): Größe und
+/// Daten kommen vom Treiber; darüber zählt ein Bild als ungültig und wird nicht gemalt (GDI rechnet
+/// mit `i32`).
+pub const MAX_SEITE: u32 = 16_384;
+
+/// Passen Größe und Daten eines Bildes (32 Bit je Bildpunkt) zusammen?
+pub fn groesse_ok(b: u32, h: u32, laenge: usize) -> bool {
+    b > 0 && h > 0 && b <= MAX_SEITE && h <= MAX_SEITE && laenge == b as usize * h as usize * 4
+}
+
 /// Bildgröße nach dem Drehen um `grad` (0, 90, 180, 270; bei 90 und 270 sind Breite und Höhe
 /// vertauscht). Andere Werte zählen als 0.
 pub fn gedreht(b: u32, h: u32, grad: u32) -> (u32, u32) {
@@ -269,6 +279,15 @@ mod tests {
             (b, h) = drehen(&a.clone(), b, h, 90, &mut a);
         }
         assert_eq!((b, h, werte(&a)), (3, 2, vec![1, 2, 3, 4, 5, 6]));
+    }
+
+    #[test]
+    fn groesse_begrenzt() {
+        assert!(groesse_ok(1280, 720, 1280 * 720 * 4));
+        assert!(!groesse_ok(1280, 720, 1280 * 720 * 4 - 1));
+        assert!(!groesse_ok(0, 720, 0));
+        assert!(!groesse_ok(MAX_SEITE + 1, 1, (MAX_SEITE as usize + 1) * 4));
+        assert!(groesse_ok(MAX_SEITE, 1, MAX_SEITE as usize * 4));
     }
 
     #[test]
