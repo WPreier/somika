@@ -436,17 +436,25 @@ pub fn kamera(
     let feld_x = s.x + besch;
     let bild_y = s.y + 2 * schritt;
     // Aufgeklappt: weitere Regler nur, solange die Vorschau mindestens `MIN_BILD` hoch bleibt
-    let k = i32::from(rm.knopf);
+    let mut k = i32::from(rm.knopf);
     let mut w = rm.weitere as i32;
     while w > 0 && s.h - (4 + rm.anzahl as i32 + k + w) * schritt < MIN_BILD {
         w -= 1;
     }
-    let n = rm.anzahl as i32 + w;
+    // Reicht der Platz nicht einmal ohne Vorschau (große Schrift, niedriges Fenster), fallen
+    // erst der Knopf, dann die letzten Hauptregler weg, statt unten hinauszuragen (ab 0.2.6)
+    let mut haupt = rm.anzahl as i32;
+    if s.h < (4 + haupt + k + w) * schritt {
+        k = 0;
+    }
+    while haupt > 0 && s.h < (4 + haupt + w) * schritt {
+        haupt -= 1;
+    }
+    let n = haupt + w;
     let platz = (s.h - (4 + n + k) * schritt).max(0);
     let bild_h = crate::vorschau::hoehe(s.b, seiten, fenster, platz);
     let bild = Rechteck::neu(s.x, bild_y, s.b, bild_h);
     let status_y = bild.unten() + ZEILENABSTAND;
-    let haupt = rm.anzahl as i32;
     let regler = (0..n)
         .map(|i| {
             // nach den Hauptreglern kommt die Zeile mit dem Knopf
@@ -462,7 +470,7 @@ pub fn kamera(
             }
         })
         .collect();
-    let weitere_knopf = if rm.knopf {
+    let weitere_knopf = if k > 0 {
         Rechteck::neu(
             s.x,
             status_y + (haupt + 1) * schritt,
@@ -834,6 +842,68 @@ mod tests {
         let f = kamera(s, &M, (16, 9), 720, &ReglerMasse { weitere: 0, ..rm });
         assert_eq!((f.regler.len(), f.weitere_gezeigt), (5, 0));
         assert!(f.weitere_knopf.b > 0 && f.weitere_knopf.unten() < f.anhalten.y);
+    }
+
+    #[test]
+    fn kamera_ueberlappt_nie() {
+        fn schneidet(a: &Rechteck, b: &Rechteck) -> bool {
+            a.b > 0
+                && a.h > 0
+                && b.b > 0
+                && b.h > 0
+                && a.x < b.rechts()
+                && b.x < a.rechts()
+                && a.y < b.unten()
+                && b.y < a.unten()
+        }
+        // Zeilenhöhe 28 (Standard) und 40 (große Schrift)
+        for m in [M, Masse { zeile: 40, ..M }] {
+            for breite in [480, 640, 800, 959, 960, 1180, 1600] {
+                for hoehe in (400..=1400).step_by(7) {
+                    for (weitere, knopf) in [(0, false), (0, true), (13, true)] {
+                        let rm = ReglerMasse {
+                            anzahl: 5,
+                            weitere,
+                            knopf,
+                            beschriftung: 96,
+                            zahl: 64,
+                            auto: 56,
+                        };
+                        let ber = bereiche(breite, hoehe, m.zeile, audio_hoehe(m.zeile));
+                        if ber.anordnung == Anordnung::EineSpalte {
+                            continue;
+                        }
+                        let f = kamera(ber.kamera, &m, (16, 9), hoehe, &rm);
+                        let fuss = fuss(ber.hinweis, m.knopf);
+                        let mut alle = vec![
+                            f.titel,
+                            f.geraet,
+                            f.bild,
+                            f.status,
+                            f.weitere_knopf,
+                            f.anhalten,
+                            f.windows,
+                        ];
+                        for z in &f.regler {
+                            alle.extend([z.name, z.regler, z.zahl, z.stumm]);
+                        }
+                        let ort =
+                            format!("{breite} × {hoehe}, Zeile {}, {weitere}/{knopf}", m.zeile);
+                        // Regler-Zeilen sind ein Anfang der Liste: erst Haupt-, dann weitere Regler
+                        assert!(f.regler.len() <= 5 || f.regler.len() == 5 + f.weitere_gezeigt);
+                        for (i, a) in alle.iter().enumerate() {
+                            assert!(a.unten() <= ber.kamera.unten(), "{ort}: {a:?} unten raus");
+                            for b in [fuss.zuruecksetzen, fuss.info, fuss.hinweis] {
+                                assert!(!schneidet(a, &b), "{ort}: {a:?} auf Fußzeile {b:?}");
+                            }
+                            for b in &alle[i + 1..] {
+                                assert!(!schneidet(a, b), "{ort}: {a:?} auf {b:?}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

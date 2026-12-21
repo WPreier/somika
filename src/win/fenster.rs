@@ -96,14 +96,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
     GetMessageW, GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IDYES, IsDialogMessageW,
     IsIconic, IsZoomed, KillTimer, LoadCursorW, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONWARNING, MB_OK,
-    MB_YESNO, MINMAXINFO, MSG, MessageBoxW, MoveWindow, NONCLIENTMETRICSW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_SHOW,
-    SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetTimer,
+    MB_YESNO, MINMAXINFO, MSG, MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage,
+    RegisterClassExW, SIZE_MINIMIZED, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED,
+    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOZORDER, SendMessageW, SetTimer,
     SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
     WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC,
     WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE,
     WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER,
-    WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_EX_TOPMOST,
+    WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_CONTROLPARENT, WS_EX_TOPMOST,
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DBT_DEVNODES_CHANGED, WM_DEVICECHANGE};
@@ -356,7 +356,9 @@ fn kind(
             WINDOW_EX_STYLE(0),
             klasse,
             &hs(text),
-            WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | stil),
+            // WS_CLIPSIBLINGS: kein Steuerelement malt in ein Nachbar-Steuerelement hinein, auch
+            // nicht kurz während des Verschiebens (das Kamerabild malt bis zu 30-mal je Sekunde)
+            WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | WS_CLIPSIBLINGS.0 | stil),
             0,
             0,
             0,
@@ -852,16 +854,13 @@ impl Bereich {
     fn setzen(&self, f: &AudioFelder, dpi: u32, zeile: i32, schrift: HFONT, hwnd: HWND) {
         let setzen = |hw: HWND, r: Rechteck, extra_h: i32| {
             // SICHER: eigenes Steuerelement.
-            let _ = unsafe {
-                MoveWindow(
-                    hw,
-                    layout::px(r.x, dpi),
-                    layout::px(r.y, dpi),
-                    layout::px(r.b, dpi),
-                    layout::px(r.h + extra_h, dpi),
-                    true,
-                )
-            };
+            verschieben(
+                hw,
+                layout::px(r.x, dpi),
+                layout::px(r.y, dpi),
+                layout::px(r.b, dpi),
+                layout::px(r.h + extra_h, dpi),
+            );
         };
         let s = &self.f;
         setzen(s.titel, f.titel, 0);
@@ -1704,19 +1703,7 @@ impl Zustand {
         let fe = layout::audio(ber.eingabe, m, false);
         self.aus.setzen(&fa, dpi, m.zeile, self.schrift, self.hwnd);
         self.ein.setzen(&fe, dpi, m.zeile, self.schrift, self.hwnd);
-        let setzen = |hw: HWND, r: Rechteck| {
-            // SICHER: eigenes Steuerelement.
-            let _ = unsafe {
-                MoveWindow(
-                    hw,
-                    layout::px(r.x, dpi),
-                    layout::px(r.y, dpi),
-                    layout::px(r.b, dpi),
-                    layout::px(r.h, dpi),
-                    true,
-                )
-            };
-        };
+        let setzen = |hw: HWND, r: Rechteck| setzen_dip(hw, r, dpi);
         let (haupt, weitere) = self.kamera.anzahl();
         let rm = ReglerMasse {
             anzahl: haupt,
@@ -1726,6 +1713,23 @@ impl Zustand {
         };
         let fk = layout::kamera(ber.kamera, m, self.kamera.seiten.get(), h, &rm);
         self.kamera.anordnen(&self.u(), &fk, m.zeile, dpi);
+        // Kamerabereich samt Steuerelementen ganz neu malen: dort ändert sich mit der Höhe alles
+        let k = ber.kamera;
+        let rk = RECT {
+            left: layout::px(k.x, dpi),
+            top: layout::px(k.y, dpi),
+            right: layout::px(k.rechts(), dpi),
+            bottom: layout::px(k.unten(), dpi),
+        };
+        // SICHER: eigenes Fenster; Zeiger auf lokale Struktur.
+        let _ = unsafe {
+            RedrawWindow(
+                Some(self.hwnd),
+                Some(&rk),
+                None,
+                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN,
+            )
+        };
         let fuss = layout::fuss(ber.hinweis, m.knopf);
         setzen(self.hinweis, fuss.hinweis);
         setzen(self.fuss[0], fuss.zuruecksetzen);
@@ -2834,15 +2838,29 @@ fn zeigen(h: HWND, an: bool) {
 
 /// Steuerelement an ein Rechteck in DIP setzen.
 fn setzen_dip(h: HWND, r: Rechteck, dpi: u32) {
-    // SICHER: eigenes Steuerelement.
+    verschieben(
+        h,
+        layout::px(r.x, dpi),
+        layout::px(r.y, dpi),
+        layout::px(r.b, dpi),
+        layout::px(r.h, dpi),
+    );
+}
+
+/// Steuerelement an eine Stelle in Pixeln setzen. `SWP_NOCOPYBITS`: Windows kopiert den alten
+/// Bildinhalt nicht an die neue Stelle, das Steuerelement malt sich ganz neu. Sonst wandern beim
+/// Höhe-Ändern Reste (z. B. Teile des laufenden Kamerabilds) mit den Reglern mit (W-40a, 0.2.6).
+fn verschieben(h: HWND, x: i32, y: i32, b: i32, hoehe: i32) {
+    // SICHER: eigenes Steuerelement; keine Zeiger.
     let _ = unsafe {
-        MoveWindow(
+        SetWindowPos(
             h,
-            layout::px(r.x, dpi),
-            layout::px(r.y, dpi),
-            layout::px(r.b, dpi),
-            layout::px(r.h, dpi),
-            true,
+            None,
+            x,
+            y,
+            b,
+            hoehe,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS,
         )
     };
 }

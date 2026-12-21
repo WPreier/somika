@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.6] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Die Regler funktionieren alle, aber wenn ich die Höhe des Fensters ändere überschreiben sich regler und Buttons im Kamerateil gegenseitig und zerstören das ganze bild. … Bitte prüf das noch einmal.“ Was: Programm, Doku.
+
+* **Darstellung im Kamerabereich** beim Ändern der Fensterhöhe korrigiert (W-40a): Steuerelemente werden mit `SWP_NOCOPYBITS` verschoben (kein Mitkopieren alter Bildreste), haben `WS_CLIPSIBLINGS` (die laufende Vorschau malt nicht in Nachbarn), und der Kamerabereich wird nach jeder Anordnung ganz neu gemalt.
+* Anordnung: Bei sehr niedrigem Fenster und großer Schrift fallen erst „Weitere Regler“, dann die letzten Hauptregler weg, statt in die Fußzeile zu ragen.
+* Neuer Test `layout::kamera_ueberlappt_nie` (keine Überdeckung bei vielen Fenstergrößen, zwei Schriftgrößen); 76 Tests.
+* W-40 (weitere Regler) auf WOLFI-W1126: Regler bestanden.
+
 ## [0.2.5] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 20.12.2026: „Test ok weiter“ (Fortsetzung von 0.2.4). Was: Programm, Doku.
@@ -347,6 +356,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.6]: https://github.com/WPreier/somika/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/WPreier/somika/compare/v0.2.3...v0.2.5
 [0.2.4]: https://github.com/WPreier/somika/commit/2b4c813
 [0.2.3]: https://github.com/WPreier/somika/compare/v0.2.2...v0.2.3

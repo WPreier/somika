@@ -7,4 +7,5 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M3 (Ve
 | 20.12.2026 | **WOLFI-W1126** | 0.2.1 | Kamera-Vorschau, Minimieren, Anhalten, belegt, abziehen, Datenschutz (W-38): **bestanden bis auf die Bildlage** (Rückmeldung „Das Kamerabild ist upside down. Alles andere passt.“) | – |
 | 20.12.2026 | **WOLFI-W1126** | 0.2.2 | Bild richtig herum (W-38a): **bestanden** (Rückmeldung „Test ok weiter“) | – |
 | 20.12.2026 | **WOLFI-W1126** | 0.2.3 | Kamera-Regler mit Auto und Doppelklick (W-39): **bestanden** (Rückmeldung „Test ok weiter“) | – |
-| – | **WOLFI-W1126** | 0.2.5 | Weitere Regler, Gegenlicht, Netzfrequenz, Zoom mit Schwenken/Neigen (W-40): **offen** | – |
+| 21.12.2026 | **WOLFI-W1126** | 0.2.5 | Weitere Regler, Gegenlicht, Netzfrequenz, Zoom mit Schwenken/Neigen (W-40): **Regler bestanden, Darstellung beim Höhe-Ändern fehlerhaft** (Rückmeldung „Die Regler funktionieren alle, aber wenn ich die Höhe des Fensters ändere überschreiben sich regler und Buttons im Kamerateil gegenseitig …“) → W-40a | – |
+| – | **WOLFI-W1126** | 0.2.6 | Darstellung im Kamerabereich beim Ändern der Fensterhöhe (W-40a): **offen** | – |
