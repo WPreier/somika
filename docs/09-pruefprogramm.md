@@ -79,7 +79,8 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `.github/workflows/release.yml`, `ci/sicherheitsbericht.sh` | Release mit Tag, exe, `SHA256SUMS`, Sicherheitsbericht (ab 0.0.19) |
 | `.github/workflows/rustsec.yml` | `cargo deny` wöchentlich gegen die aktuelle RustSec-Datenbank (ab 0.1.0) |
 | `sicherheit/audits/` | Sicherheitsaudit je Meilenstein (ab 0.1.0) |
-| `build.rs`, `res/somika.exe.manifest` | Manifest und Versionsressource in die exe einbetten |
+| `build.rs`, `res/somika.exe.manifest` | Manifest und Versionsressource in die exe einbetten; Nicht-System-DLLs verzögert laden (`/DELAYLOAD`, `/DEPENDENTLOADFLAG`, ab 0.3.11) |
+| `ci/importe.py` | prüft die Import-Tabelle der exe (DLL-Planting, Audit M4-B1) |
 | `src/versionsressource.rs` | Versionsressource (`VS_VERSIONINFO`, `.res`-Datei) erzeugen; unter Linux getestet |
 | `src/steuerung.rs` | Namen und Werte der Schreibversuche (Kamera-Regler, Ducking-Stufen); ohne Windows-Code, unter Linux getestet |
 | `src/bericht.rs` | Daten des Berichts und Ausgabe als Markdown; ohne Windows-Code, daher auch unter Linux getestet (Prozent, Balance, Formattext, Absichern von Gerätenamen für Tabellen) |

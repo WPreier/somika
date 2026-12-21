@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.11] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-47 bestanden), weiter mit M4-5 (Sicherheitsaudit). Was: Programm, Build, CI, Doku, CRA.
+
+* **Sicherheit (Befund M4-B1):** DLLs, die nicht zu den KnownDLLs von Windows gehören (Media Foundation, `propsys`, `dwmapi`, `uxtheme`, `bcryptprimitives`), werden erst bei Bedarf und nur aus System32 geladen (`/DELAYLOAD`, `/DEPENDENTLOADFLAG:0x800`); vorher konnte eine gleichnamige DLL neben somika.exe geladen werden, auch im erhöhten Prozess.
+* DLL-Suche auf System32 beschränken ist jetzt der erste Schritt in `main`, auf jedem Weg.
+* Neues Prüfskript `ci/importe.py` in CI und Release.
+* M4-4 Umbenennen bestanden (W-47).
+
 ## [0.3.10] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-46a bestanden), weiter mit M4-4. Was: Programm, Doku, CRA.
@@ -463,6 +472,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.11]: https://github.com/WPreier/somika/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/WPreier/somika/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/WPreier/somika/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/WPreier/somika/compare/v0.3.7...v0.3.8

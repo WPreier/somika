@@ -80,6 +80,9 @@ jobs:
         run: |
           $v = "${{ needs.pruefen.outputs.version }}"
           $quelle = "target/${{ matrix.ziel }}/release/somika.exe"
+          # Import-Tabelle (ab 0.4.0, Audit M4-B1)
+          python ci/importe.py $quelle
+          if ($LASTEXITCODE -ne 0) { throw 'Import-Tabelle von somika.exe verletzt die DLL-Regeln' }
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $quelle)))
           if ($text -notmatch 'PerMonitorV2') { throw 'Manifest fehlt in somika.exe' }
           if ($text -match '(?i)ws2_32\.dll|winhttp\.dll|wininet\.dll|webio\.dll') { throw 'somika.exe bindet eine Netzwerk-Bibliothek ein' }

@@ -420,8 +420,8 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 | M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | **fertig**, W-42c bestanden |
 | M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | **fertig**, W-44 bestanden (Studio Effects ohne Testgerät, F-11) |
 | M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | **fertig**, W-45 bestanden |
-| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.10); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8 bis 0.3.10 | Audioverbesserungen **fertig** (W-46a bestanden); Umbenennen gebaut, Test W-47 offen |
-| M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus (0.3.8), Gerät umbenennen (0.3.10); UAC jeweils nur, wenn Windows als Benutzer ablehnt | 0.3.8 bis 0.3.10 | **fertig**, W-46a und W-47 bestanden |
+| M4-5 | Sicherheitsaudit M4 und **0.4.0**; Befund M4-B1 (DLL-Planting) behoben in 0.3.11 | 0.3.11, 0.4.0 | läuft, Test W-48 offen |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
 
@@ -562,6 +562,20 @@ Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
 5. Dasselbe in der Eingabe mit dem Mikrofon.
 
 Rückmeldung: „Test ok“, und ob eine UAC-Abfrage kam.
+
+**Ergebnis W-47 (21.12.2026):** bestanden („Test ok weiter“).
+
+**Stand 0.3.11 (21.12.2026):** **M4-5, Befund M4-B1 aus dem Sicherheitsaudit.** somika.exe lud beim Start Media Foundation (`mf.dll`, `mfplat.dll`, `mfreadwrite.dll`), `propsys.dll`, `dwmapi.dll`, `uxtheme.dll` und `bcryptprimitives.dll` über die Import-Tabelle. Diese DLLs stehen nicht in der festen Systemliste von Windows (KnownDLLs); Windows sucht sie deshalb **zuerst im Ordner der exe**, noch bevor somika die DLL-Suche auf System32 beschränken kann. Wer eine gleichnamige DLL neben somika.exe legt (Downloads, USB-Stick), hätte damit Code in somika ausgeführt, auch im erhöhten Prozess `somika --admin` (R-02, R-03). Der in R-02 genannte Linker-Schalter `/DEPENDENTLOADFLAG:0x800` war nie gesetzt. Behoben: Diese DLLs werden jetzt **bei Bedarf** geladen (`/DELAYLOAD`, `build.rs`), also erst nach `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)`, das jetzt der **allererste Schritt** in `main` ist; dazu `/DEPENDENTLOADFLAG:0x800`. Neues Prüfskript `ci/importe.py` (nur Python-Standardbibliothek) liest die Import-Tabelle jeder exe in CI und Release und bricht ab, wenn beim Start etwas anderes als KnownDLLs geladen würde, eine der genannten DLLs nicht verzögert ist oder `DependentLoadFlags` fehlt; an der exe von 0.3.10 meldet es die Lücke. **Test W-48 mit 0.3.11.**
+
+### So testest Du den Schutz vor fremden DLLs (ab somika 0.3.11, Test W-48)
+
+1. somika 0.3.11 in einen eigenen Ordner legen, z. B. `C:\somika-test`. Starten: Läuft alles wie bisher (Ausgabe, Eingabe, Kamera mit Vorschau, Rechtsklick-Menü)? Das zeigt, dass das spätere Laden klappt.
+2. Eine harmlose Windows-DLL unter falschem Namen danebenlegen (PowerShell): `Copy-Item C:\Windows\System32\version.dll C:\somika-test\dwmapi.dll`
+3. somika 0.3.11 aus `C:\somika-test` starten: Startet es normal? (Es muss die echte `dwmapi.dll` aus System32 nehmen.)
+4. Zum Vergleich somika 0.3.10 in denselben Ordner legen und starten: Vermutlich meldet Windows „Der Prozedureinsprungpunkt … wurde nicht gefunden“ oder somika startet nicht. Das war die Lücke.
+5. Die Datei `C:\somika-test\dwmapi.dll` wieder löschen.
+
+Rückmeldung: „Test ok“, und was 0.3.10 in Schritt 4 tat.
 
 ## M5 Feinschliff (0.5.0, 5 PT)
 

@@ -58,6 +58,10 @@ jobs:
           components: clippy
       - run: cargo clippy --locked --target ${{ matrix.ziel }} --all-targets -- -D warnings
       - run: cargo build --locked --release --target ${{ matrix.ziel }}
+      # Import-Tabelle (ab 0.4.0, Audit M4-B1): beim Start nur KnownDLLs, Rest verzögert,
+      # DependentLoadFlags 0x800; Schutz vor untergeschobenen DLLs neben der exe
+      - name: Import-Tabelle prüfen
+        run: python ci/importe.py target/${{ matrix.ziel }}/release/somika.exe
       - name: Probelauf (nur x64; der Server hat keine Audiogeräte und Kameras)
         if: matrix.ziel == 'x86_64-pc-windows-msvc'
         shell: pwsh

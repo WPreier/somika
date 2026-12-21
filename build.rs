@@ -26,6 +26,26 @@ fn main() {
         // Der Linker soll keinen eigenen UAC-Abschnitt ergänzen: unser Manifest enthält ihn schon.
         println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
 
+        // DLL-Planting (cra/02 R-02, Audit M4-B1): Bibliotheken, die nicht in den KnownDLLs von
+        // Windows stehen, würde Windows beim Start zuerst im Ordner der exe suchen (Downloads,
+        // USB-Stick). Sie werden deshalb erst bei Bedarf geladen, nach
+        // `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)` am Anfang von `main`, also nur
+        // aus System32. Die übrigen Importe sucht Windows ebenfalls nur in System32
+        // (`/DEPENDENTLOADFLAG`). Geprüft von `ci/importe.py` in CI und Release.
+        for dll in [
+            "mf.dll",
+            "mfplat.dll",
+            "mfreadwrite.dll",
+            "propsys.dll",
+            "dwmapi.dll",
+            "uxtheme.dll",
+            "bcryptprimitives.dll",
+        ] {
+            println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}");
+        }
+        println!("cargo:rustc-link-arg-bins=delayimp.lib");
+        println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+
         // Versionsressource (Eigenschaften › Details)
         let version = std::env::var("CARGO_PKG_VERSION").unwrap();
         let zahlen = versionsressource::zahlen(&version).expect("Version MAJOR.MINOR.PATCH");

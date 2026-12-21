@@ -133,6 +133,11 @@ Hersteller: Wolfgang Preier, Penguin Power Communication (PPC), https://www.ppc.
 Lizenz: Apache-2.0. Mitautor: Claude (Anthropic).";
 
 fn main() -> ExitCode {
+    // Allererster Schritt auf jedem Weg (Audit M4-B1): Ab hier lädt Windows nachgeladene DLLs
+    // (`/DELAYLOAD` in build.rs) nur noch aus System32, nie aus dem Ordner der exe. Ein Fehler
+    // wird auf den einzelnen Wegen unten noch einmal geprüft und gemeldet.
+    #[cfg(windows)]
+    let _ = win::system::dll_suchpfad_haerten();
     let argumente: Vec<String> = std::env::args().skip(1).collect();
     if argumente.is_empty() {
         return match fenster() {
