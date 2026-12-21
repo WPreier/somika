@@ -417,10 +417,10 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
-| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 | gebaut, Test W-42 offen |
-| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.2 | offen |
-| M4-3 | Administrator-Aufruf `somika --admin <aktion> <gerät>` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03); erste Aktion: Audiogerät deaktivieren/aktivieren | 0.3.3 | offen |
-| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.4 | offen |
+| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1, 0.3.2 | gebaut, Test W-42a offen |
+| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.3 | offen |
+| M4-3 | Administrator-Aufruf `somika --admin <aktion> <gerät>` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03); erste Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4 | offen |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.5 | offen |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
@@ -435,6 +435,17 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 6. Dunkelmodus: Sind die zwei neuen Knöpfe dunkel? Tooltips vorhanden?
 
 Rückmeldung: „Test ok“ oder was anders war.
+
+**W-42 am 21.12.2026 mit 0.3.1:** „Fehler: Frame Server nicht gespeichert 0x8007000D. Sonst ist alles ok.“ `0x8007000D` heißt „Daten ungültig“ (`ERROR_INVALID_DATA`): Der Frame Server nahm mindestens einen der Werte nicht an, und weil somika alle auf einmal speicherte, scheiterte alles. In M0-4 war nur ein einzelner Wert gespeichert worden.
+
+**Stand 0.3.2 (21.12.2026):** somika speichert jetzt **jeden Wert einzeln** (Eintrag schreiben, `SaveDefaults`); lehnt der Frame Server einen ab, nimmt somika ihn wieder heraus und macht mit dem nächsten weiter. Die Statuszeile nennt, was nicht angenommen wurde, mit Fehlercode und „(Auto)“ bei Automatik, z. B. „HD Pro Webcam C920: 12 Werte als Standard für alle Apps gespeichert. Nicht angenommen: Zoom 0x8007000D.“ (`regler::speicher_text`, 1 neuer Test; 81 Tests). So zeigt der nächste Test, welche Regler Windows nicht als Standard annimmt; danach entscheiden wir, ob somika diese gar nicht erst anbietet. **Test W-42a mit 0.3.2.**
+
+### So testest Du „Für alle Apps speichern“ noch einmal (ab somika 0.3.2, Test W-42a)
+
+1. Wie W-42, Schritte 2 bis 5, mit der C920 und mit der OBSBOT Tiny 2.
+2. Bitte den **ganzen Text der Statuszeile** nach dem Speichern zurückmelden (Maus darauf zeigt ihn als Tooltip, falls er abgeschnitten ist), je Kamera.
+
+Rückmeldung: „Test ok“ und die zwei Statuszeilen.
 
 ## M5 Feinschliff (0.5.0, 5 PT)
 

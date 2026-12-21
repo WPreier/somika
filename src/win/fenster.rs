@@ -1598,10 +1598,8 @@ impl KameraAnzeige {
                     let _com = super::com::Com::starten()?;
                     let _mf = MediaFoundation::starten()?;
                     if speichern {
-                        let n = kamera::vorgaben_speichern(&link, &vorgaben)?;
-                        Ok(format!(
-                            "{name}: {n} Werte als Standard für alle Apps gespeichert."
-                        ))
+                        let (gut, schlecht) = kamera::vorgaben_speichern(&link, &vorgaben)?;
+                        Ok(regler::speicher_text(&name, gut.len(), &schlecht))
                     } else {
                         kamera::vorgaben_entfernen(&link)?;
                         Ok(format!(

@@ -10,7 +10,7 @@
 use super::com::text_uebernehmen;
 use super::{fehler, wert};
 use crate::bericht::{Erweitert, Kamera, Regler, Wert};
-use crate::regler::Vorgabe;
+use crate::regler::{Gespeichert, Vorgabe};
 use crate::steuerung::{self, Gruppe, KameraRegler, StandardAktion};
 use windows::Win32::Media::DirectShow::{
     CameraControl_Exposure, CameraControl_Flags_Auto, CameraControl_Focus, CameraControl_Iris,
@@ -525,16 +525,43 @@ fn sammlung_aendern(
     ergebnis
 }
 
-/// Alle Werte als Standard für alle Apps speichern (wie die Windows-Einstellungen). Ergebnis:
-/// Anzahl gespeicherter Werte. Die Werte sind schon in den Bereich des Treibers gezwungen.
-pub fn vorgaben_speichern(link: &str, vorgaben: &[Vorgabe]) -> Result<usize> {
-    sammlung_aendern(link, |sammlung| {
+/// Alle Werte als Standard für alle Apps speichern (wie die Windows-Einstellungen). Die Werte sind
+/// schon in den Bereich des Treibers gezwungen. Jeder Wert wird einzeln gespeichert: Lehnt der
+/// Frame Server einen ab (W-42: `0x8007000D` „Daten ungültig“), fällt nur dieser weg. Ergebnis:
+/// die gespeicherten und die abgelehnten Vorgaben (mit Fehlercode). Fehler nur, wenn der Frame
+/// Server selbst nicht geht oder kein einziger Wert gespeichert wurde.
+pub fn vorgaben_speichern(link: &str, vorgaben: &[Vorgabe]) -> Result<Gespeichert> {
+    let a = aktivierung_zu(link)?;
+    let k = konfiguration()?;
+    let ergebnis = (|| {
+        // SICHER: Aufruf ohne Zeiger; das IMFActivate dient als Attributspeicher.
+        let sammlung = unsafe { k.LoadDefaults(&a)? };
+        let (mut gut, mut schlecht) = (Vec::new(), Vec::new());
+        let mut erster = None;
         for v in vorgaben {
-            eintrag_schreiben(sammlung, satz(v.regler.gruppe), v.regler.id, v.wert, v.auto)?;
+            let set = satz(v.regler.gruppe);
+            let r = eintrag_schreiben(&sammlung, set, v.regler.id, v.wert, v.auto)
+                // SICHER: Aufruf ohne Zeiger.
+                .and_then(|()| unsafe { k.SaveDefaults(&sammlung) });
+            match r {
+                Ok(()) => gut.push(*v),
+                Err(e) => {
+                    // Eintrag wieder heraus, damit die Sammlung dem Gespeicherten entspricht
+                    // SICHER: Zeiger auf lokale GUID.
+                    let _ = unsafe { sammlung.RemoveControl(&set, v.regler.id) };
+                    schlecht.push((*v, e.code().0 as u32));
+                    erster.get_or_insert(e);
+                }
+            }
         }
-        Ok(())
-    })?;
-    Ok(vorgaben.len())
+        match erster {
+            Some(e) if gut.is_empty() => Err(e),
+            _ => Ok((gut, schlecht)),
+        }
+    })();
+    // SICHER: Objekt wird danach nicht mehr benutzt.
+    unsafe { k.Shutdown() };
+    ergebnis
 }
 
 /// Alle gespeicherten Standardwerte dieser Kamera entfernen (auch die der Windows-Einstellungen);

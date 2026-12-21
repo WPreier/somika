@@ -245,6 +245,26 @@ pub fn vorgaben(liste: &[Info]) -> Vec<Vorgabe> {
         .collect()
 }
 
+/// Ergebnis von „Für alle Apps speichern“: gespeicherte Vorgaben und abgelehnte mit Fehlercode.
+pub type Gespeichert = (Vec<Vorgabe>, Vec<(Vorgabe, u32)>);
+
+/// Meldung nach „Für alle Apps speichern“: wie viele gespeichert, welche abgelehnt (mit
+/// Fehlercode, „Auto“ dazugeschrieben, weil der Frame Server manche Automatik nicht annimmt).
+pub fn speicher_text(kamera: &str, gut: usize, abgelehnt: &[(Vorgabe, u32)]) -> String {
+    let mut t = format!("{kamera}: {gut} Werte als Standard für alle Apps gespeichert.");
+    if !abgelehnt.is_empty() {
+        let namen: Vec<String> = abgelehnt
+            .iter()
+            .map(|(v, code)| {
+                let auto = if v.auto { " (Auto)" } else { "" };
+                format!("{}{auto} 0x{code:08X}", v.regler.name)
+            })
+            .collect();
+        t.push_str(&format!(" Nicht angenommen: {}.", namen.join(", ")));
+    }
+    t
+}
+
 /// Zeigen zwei Listen dieselben Regler (dann nur Werte nachführen, kein neues Layout)?
 pub fn gleiche_regler(a: &[Info], b: &[Info]) -> bool {
     a.len() == b.len()
@@ -374,6 +394,25 @@ mod tests {
         l[0].auto = true;
         assert!(!vorgaben(&l)[0].auto);
         assert!(vorgaben(&[]).is_empty());
+    }
+
+    #[test]
+    fn text_nach_dem_speichern() {
+        let l = [
+            info("helligkeit", (0, 255, 1, 128), false),
+            info("weissabgleich", (2000, 6500, 1, 4000), true),
+        ];
+        let mut v = vorgaben(&l);
+        v[1].auto = true;
+        assert_eq!(
+            speicher_text("C920", 9, &[]),
+            "C920: 9 Werte als Standard für alle Apps gespeichert."
+        );
+        assert_eq!(
+            speicher_text("C920", 8, &[(v[1], 0x8007_000D)]),
+            "C920: 8 Werte als Standard für alle Apps gespeichert. Nicht angenommen: \
+             Weißabgleich (Auto) 0x8007000D."
+        );
     }
 
     #[test]
