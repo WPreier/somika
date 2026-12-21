@@ -5,7 +5,8 @@
 //! Foundation, lässt sie von Windows in RGB32 umwandeln und legt jeweils das neueste Bild ab; das
 //! Fenster malt es mit GDI (`super::fenster`). Nichts wird gespeichert oder weitergegeben.
 //!
-//! Format: das größte bis 1280 × 720 mit mindestens 15 Bildern/s (`crate::vorschau`). Der
+//! Format: das größte bis 1280 × 720 (bei großem Kamerafenster bis 1920 × 1080, ab 0.4.2) mit
+//! mindestens 15 Bildern/s (`crate::vorschau`). Der
 //! Thread endet, sobald `Vorschau` fallen gelassen wird (er wird nicht abgewartet, damit das
 //! Fenster nie hängt; er gibt die Kamera nach dem nächsten Bild frei).
 //!
@@ -94,13 +95,18 @@ static NUMMER: AtomicUsize = AtomicUsize::new(1);
 pub struct Vorschau {
     nummer: usize,
     link: String,
+    /// Größte Bildfläche (`vorschau::HOECHSTENS` oder `HOECHSTENS_GROSS`)
+    hoechstens: u64,
     stopp: Arc<AtomicBool>,
     geteilt: Arc<Geteilt>,
 }
 
 impl Vorschau {
-    /// Vorschau der Kamera mit diesem symbolischen Link starten; Nachrichten an `hwnd`.
-    pub fn starten(link: &str, hwnd: HWND) -> Self {
+    /// Vorschau der Kamera mit diesem symbolischen Link starten; Nachrichten an `hwnd`. Das
+    /// Format ist das größte bis zur Fläche `hoechstens` (`vorschau::typ_waehlen`). `warten`: so
+    /// lange vor dem Öffnen warten (Formatwechsel derselben Kamera: die alte Vorschau gibt sie
+    /// erst frei, ab 0.4.2).
+    pub fn starten(link: &str, hwnd: HWND, hoechstens: u64, warten: Duration) -> Self {
         let nummer = NUMMER.fetch_add(1, Ordering::Relaxed);
         let stopp = Arc::new(AtomicBool::new(false));
         let geteilt = Arc::new(Geteilt::default());
@@ -110,7 +116,14 @@ impl Vorschau {
             .name("somika-vorschau".into())
             .spawn(move || {
                 let hwnd = HWND(ziel as *mut core::ffi::c_void);
-                let ergebnis = laufen(&l, &g, &s, hwnd, nummer);
+                let bis = Instant::now() + warten;
+                while Instant::now() < bis {
+                    if s.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                let ergebnis = laufen(&l, &g, &s, hwnd, nummer, hoechstens);
                 if let Err(e) = &ergebnis
                     && let Ok(mut f) = g.fehler.lock()
                 {
@@ -136,6 +149,7 @@ impl Vorschau {
         Self {
             nummer,
             link: link.to_string(),
+            hoechstens,
             stopp,
             geteilt,
         }
@@ -147,6 +161,10 @@ impl Vorschau {
 
     pub fn link(&self) -> &str {
         &self.link
+    }
+
+    pub fn hoechstens(&self) -> u64 {
+        self.hoechstens
     }
 
     /// Format der laufenden Vorschau (None, solange die Kamera startet).
@@ -371,6 +389,7 @@ fn laufen(
     stopp: &Arc<AtomicBool>,
     hwnd: HWND,
     nummer: usize,
+    hoechstens: u64,
 ) -> Result<()> {
     let _com = Com::starten()?;
     let _mf = MediaFoundation::starten()?;
@@ -389,7 +408,15 @@ fn laufen(
         MFCreateDeviceSource(&a)?
     };
     let wache = wache_starten(&quelle, stopp.clone());
-    let ergebnis = lesen(&quelle, g, stopp, hwnd, nummer, wache.as_deref());
+    let ergebnis = lesen(
+        &quelle,
+        g,
+        stopp,
+        hwnd,
+        nummer,
+        wache.as_deref(),
+        hoechstens,
+    );
     if let Some(w) = &wache {
         w.fertig.store(true, Ordering::Relaxed);
     }
@@ -413,6 +440,7 @@ fn lesen(
     hwnd: HWND,
     nummer: usize,
     wache: Option<&Wache>,
+    hoechstens: u64,
 ) -> Result<()> {
     let strom = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
     let ra = attribute(1)?;
@@ -432,7 +460,7 @@ fn lesen(
             typen.push(typ_von(&t));
             nativ.push(t);
         }
-        let i = vorschau::typ_waehlen(&typen)
+        let i = vorschau::typ_waehlen(&typen, hoechstens)
             .ok_or_else(|| windows::core::Error::from_hresult(MF_E_INVALIDMEDIATYPE))?;
         leser.SetCurrentMediaType(strom, None, &nativ[i])?;
         let rotation = nativ[i].GetUINT32(&MF_MT_VIDEO_ROTATION).unwrap_or(0);

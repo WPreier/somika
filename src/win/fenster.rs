@@ -73,6 +73,7 @@ use windows::Win32::Graphics::Gdi::{
     HGDIOBJ, InvalidateRect, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow,
     ReleaseDC, SelectObject, SetBkColor, SetTextColor,
 };
+use windows::Win32::Graphics::Gdi::{CreatePen, LineTo, MoveToEx, PS_SOLID};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::BCM_SETSHIELD;
 use windows::Win32::UI::Controls::{
@@ -92,6 +93,7 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_F11;
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetCapture, IsWindowEnabled};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
@@ -120,12 +122,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DLGTEMPLATE, DialogBoxIndirectParamW, EndDialog, GetDlgItem, GetDlgItemTextW, SetDlgItemTextW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageTime, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN};
+use windows::Win32::UI::WindowsAndMessaging::{IsChild, WM_KEYDOWN};
 use windows::Win32::UI::WindowsAndMessaging::{
     MB_ICONINFORMATION, MB_ICONQUESTION, SW_RESTORE, WM_HELP,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 // Kennungen der Steuerelemente: Basis je Bereich plus Versatz
+mod grossbild;
+
 const BASIS_AUSGABE: i32 = 100;
 const BASIS_EINGABE: i32 = 200;
 /// Mixer: Kennung des Stumm-Kästchens der Zeile i ist `BASIS_MIXER + i`
@@ -165,6 +170,16 @@ const WM_REGLER_STANDARD: u32 = WM_APP + 9;
 /// Knöpfe „Für alle Apps speichern“ und „↺“ (ab 0.3.1, M4-1)
 const ID_STANDARD: i32 = 405;
 const ID_STANDARD_WEG: i32 = 406;
+/// Knopf „⤢ Groß“ und die Vorschau selbst (Doppelklick): großes Kamerafenster (ab 0.4.2)
+const ID_GROSS: i32 = 407;
+const ID_BILD: i32 = 408;
+/// Doppelklick auf ein Static mit `SS_NOTIFY`
+const STN_DBLCLK: u32 = 1;
+/// Großes Kamerafenster → Hauptfenster: wparam 0 Vorschau nachführen, 1 geschlossen (lparam:
+/// `Box<Kamerafenster>`)
+const WM_GROSS: u32 = WM_APP + 12;
+/// Farbe des Drittel-Rasters (hellgrau, auf hellem und dunklem Bild sichtbar).
+const RASTER_FARBE: u32 = 0x00C0_C0C0;
 /// Frame Server fertig (`lparam` = `Box<String>` mit der Meldung, aus `Box::into_raw`)
 const WM_FRAME_SERVER: u32 = WM_APP + 10;
 /// Audiogerät ein- oder ausgeschaltet (`lparam` = `Box<String>` mit der Meldung, ab 0.3.7)
@@ -1088,6 +1103,8 @@ struct KameraAnzeige {
     /// „Für alle Apps speichern“ und „↺“ (Frame Server, ab 0.3.1)
     standard: HWND,
     entfernen: HWND,
+    /// „⤢ Groß“ (ab 0.4.2)
+    gross: HWND,
     /// Ein Auftrag an den Frame Server läuft (Knöpfe gesperrt)
     speichert: bool,
     /// Name und symbolischer Link je Kamera (Reihenfolge von Windows)
@@ -1348,6 +1365,7 @@ impl KameraAnzeige {
         setzen_dip(self.windows, f.windows, dpi);
         setzen_dip(self.standard, f.standard, dpi);
         setzen_dip(self.entfernen, f.entfernen, dpi);
+        setzen_dip(self.gross, f.gross, dpi);
         // Knopf „Weitere Regler“
         let (_, weitere) = self.anzahl();
         let knopf = f.weitere_knopf.b > 0;
@@ -1482,6 +1500,7 @@ impl KameraAnzeige {
             !self.speichert && self.vorschau.is_some() && !self.stand.is_empty(),
         );
         aktiv_setzen(self.entfernen, !self.speichert && self.gewaehlt.is_some());
+        aktiv_setzen(self.gross, self.gewaehlt.is_some());
         self.regler_anzeigen();
     }
 
@@ -1491,15 +1510,17 @@ impl KameraAnzeige {
     }
 
     /// Vorschau starten oder beenden, je nach Fenster, Knopf und Auswahl (R-04: nur solange das
-    /// Fenster nicht minimiert ist).
+    /// Hauptfenster oder das große Kamerafenster sichtbar und nicht minimiert ist). `hoechstens`:
+    /// größte Bildfläche (`vorschau::HOECHSTENS` oder, mit großem Fenster, `HOECHSTENS_GROSS`);
+    /// ändert sie sich, startet die Vorschau mit dem neuen Format neu.
     /// Ergebnis: die Regler-Zeilen haben sich geändert (Layout neu).
-    fn nachfuehren(&mut self, u: &Umgebung, minimiert: bool) -> bool {
-        if minimiert {
+    fn nachfuehren(&mut self, u: &Umgebung, sichtbar: bool, hoechstens: u64) -> bool {
+        if !sichtbar {
             // wieder sichtbar: gescheiterte Kamera noch einmal versuchen
             self.gescheitert = None;
         }
         // Während eines Auftrags an den Frame Server ist die Kamera frei (W-42a, ab 0.3.3)
-        let soll = !minimiert
+        let soll = sichtbar
             && !self.speichert
             && !self.angehalten
             && self.gewaehlt.is_some()
@@ -1508,10 +1529,19 @@ impl KameraAnzeige {
             if self.vorschau.take().is_some() && self.angehalten {
                 self.status(u, "Vorschau angehalten – die Kamera ist frei.");
             }
-        } else if self.vorschau.as_ref().map(Vorschau::link) != self.gewaehlt.as_deref()
+        } else if self.vorschau.as_ref().map(|v| (v.link(), v.hoechstens()))
+            != self.gewaehlt.as_deref().map(|l| (l, hoechstens))
             && let Some(link) = &self.gewaehlt
         {
-            self.vorschau = Some(Vorschau::starten(link, u.hwnd));
+            // Dieselbe Kamera mit anderem Format: erst die alte Vorschau beenden und die neue kurz
+            // warten lassen, bis die Kamera frei ist (die Wache gibt sie binnen 200 ms frei)
+            let warten = if self.vorschau.as_ref().map(Vorschau::link) == Some(link.as_str()) {
+                std::time::Duration::from_millis(500)
+            } else {
+                std::time::Duration::ZERO
+            };
+            self.vorschau = None;
+            self.vorschau = Some(Vorschau::starten(link, u.hwnd, hoechstens, warten));
             self.status_gezeigt = false;
             self.status(u, "Kamera wird gestartet …");
         }
@@ -1722,6 +1752,10 @@ struct Zustand {
     /// Lage im Normalzustand (nicht maximiert, nicht minimiert), Bildschirm-Pixel
     normal: Cell<RECT>,
     maximiert: Cell<bool>,
+    /// Großes Kamerafenster, wenn offen (ab 0.4.2)
+    gross: Option<HWND>,
+    /// Seine Einstellungen (aus `somika.ini`, beim Schließen aktualisiert)
+    kamerafenster: einstellungen::Kamerafenster,
 }
 
 impl Zustand {
@@ -1743,6 +1777,7 @@ impl Zustand {
             self.kamera.weitere_knopf,
             self.kamera.standard,
             self.kamera.entfernen,
+            self.kamera.gross,
         ]);
         v
     }
@@ -2137,9 +2172,29 @@ impl Zustand {
 
     fn kamera_nachfuehren(&mut self) {
         let u = self.u();
-        if self.kamera.nachfuehren(&u, self.minimiert) {
+        let (gross_sichtbar, gross_format) = self.gross.map_or((false, false), grossbild::stand);
+        let hoechstens = if gross_format {
+            vorschau::HOECHSTENS_GROSS
+        } else {
+            vorschau::HOECHSTENS
+        };
+        if self
+            .kamera
+            .nachfuehren(&u, !self.minimiert || gross_sichtbar, hoechstens)
+        {
             self.layout();
         }
+        if let Some(g) = self.gross {
+            grossbild::titel(g, self.kamera.name().as_deref());
+            grossbild::neu_malen(g);
+        }
+    }
+
+    /// Das große Kamerafenster wurde geschlossen.
+    fn gross_zu(&mut self, einst: einstellungen::Kamerafenster) {
+        self.gross = None;
+        self.kamerafenster = einst;
+        self.kamera_nachfuehren();
     }
 
     fn befehl(&mut self, id: i32, code: u32) {
@@ -2506,8 +2561,21 @@ unsafe extern "system" fn regler_unterklasse(
 /// Vorschau malen: neuestes Bild eingepasst (Seitenverhältnis bleibt), Ränder schwarz; ohne
 /// Bild ein kurzer Text in der Mitte.
 fn vorschau_malen(d: &DRAWITEMSTRUCT, v: Option<&Vorschau>, leer: &str, schrift: HFONT) {
-    let hdc = d.hDC;
-    let r = d.rcItem;
+    bild_malen(d.hDC, d.rcItem, v, leer, schrift, false, false);
+}
+
+/// Neuestes Bild in das Rechteck `r` malen (auch für das große Kamerafenster, ab 0.4.2):
+/// eingepasst, Ränder schwarz; `spiegeln`: seitenverkehrt (nur die Anzeige); `raster`:
+/// Drittel-Linien über dem Bild.
+fn bild_malen(
+    hdc: HDC,
+    r: RECT,
+    v: Option<&Vorschau>,
+    leer: &str,
+    schrift: HFONT,
+    spiegeln: bool,
+    raster: bool,
+) {
     let flaeche = (r.right - r.left, r.bottom - r.top);
     // SICHER: Gerätekontext und Rechteck kommen von Windows für WM_DRAWITEM; der Zustand des
     // Gerätekontexts wird mit SaveDC/RestoreDC wiederhergestellt; die Bilddaten passen zu Breite
@@ -2533,11 +2601,17 @@ fn vorschau_malen(d: &DRAWITEMSTRUCT, v: Option<&Vorschau>, leer: &str, schrift:
                     };
                     SetStretchBltMode(hdc, HALFTONE);
                     let _ = SetBrushOrgEx(hdc, 0, 0, None);
+                    // Gespiegelt: negative Zielbreite, Ursprung am rechten Rand
+                    let (zx, zb) = if spiegeln {
+                        (r.left + x + w - 1, -w)
+                    } else {
+                        (r.left + x, w)
+                    };
                     StretchDIBits(
                         hdc,
-                        r.left + x,
+                        zx,
                         r.top + y,
-                        w,
+                        zb,
                         h,
                         0,
                         0,
@@ -2548,6 +2622,16 @@ fn vorschau_malen(d: &DRAWITEMSTRUCT, v: Option<&Vorschau>, leer: &str, schrift:
                         DIB_RGB_COLORS,
                         SRCCOPY,
                     );
+                    if raster {
+                        let stift = CreatePen(PS_SOLID, 1, COLORREF(RASTER_FARBE));
+                        let alt = SelectObject(hdc, HGDIOBJ(stift.0));
+                        for (x1, y1, x2, y2) in vorschau::raster(r.left + x, r.top + y, w, h) {
+                            let _ = MoveToEx(hdc, x1, y1, None);
+                            let _ = LineTo(hdc, x2, y2);
+                        }
+                        SelectObject(hdc, alt);
+                        let _ = DeleteObject(HGDIOBJ(stift.0));
+                    }
                     ExcludeClipRect(hdc, r.left + x, r.top + y, r.left + x + w, r.top + y + h);
                 })
             })
@@ -2669,6 +2753,16 @@ unsafe extern "system" fn fensterfunktion(
             }
             if id == ID_ZURUECKSETZEN {
                 zuruecksetzen(hwnd);
+                return LRESULT(0);
+            }
+            // Großes Kamerafenster: Anlegen schickt Nachrichten, daher ohne ausgeliehenen Zustand
+            if id == ID_GROSS || (id == ID_BILD && ((wparam.0 >> 16) & 0xFFFF) as u32 == STN_DBLCLK)
+            {
+                let kamera = zustand(hwnd)
+                    .and_then(|z| z.try_borrow().ok().map(|z| z.kamera.gewaehlt.is_some()));
+                if kamera == Some(true) {
+                    grossbild::oeffnen(hwnd);
+                }
                 return LRESULT(0);
             }
             if id == ID_STANDARD_WEG {
@@ -2807,6 +2901,9 @@ unsafe extern "system" fn fensterfunktion(
                     z.tipp,
                 );
                 z.ein.pegel_malen();
+                if let Some(g) = z.gross {
+                    grossbild::farben(g, z.modus == Modus::Dunkel);
+                }
             }
         }
         WM_ANHOEREN_ENDE => {
@@ -2834,11 +2931,39 @@ unsafe extern "system" fn fensterfunktion(
                     } else {
                         z.kamera.ende(&u, nummer, wparam.0 != 0);
                     }
+                    if let Some(g) = z.gross {
+                        grossbild::neu_malen(g);
+                    }
                 }
                 Some(Err(_)) => {
                     // gerade beschäftigt: später noch einmal (sonst bliebe WM_BILD aus)
                     // SICHER: eigene Nachricht an das eigene Fenster.
                     let _ = unsafe { PostMessageW(Some(hwnd), msg, wparam, lparam) };
+                }
+                None => {}
+            }
+            return LRESULT(0);
+        }
+        WM_GROSS => {
+            let einst = (wparam.0 == 1).then(|| {
+                // SICHER: `lparam` stammt aus `Box::into_raw` in `grossbild` (WM_DESTROY); nur
+                // dort wird WM_GROSS mit wparam 1 geschickt, jede Nachricht genau einmal.
+                unsafe { Box::from_raw(lparam.0 as *mut einstellungen::Kamerafenster) }
+            });
+            match zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                Some(Ok(mut z)) => match einst {
+                    Some(e) => z.gross_zu(*e),
+                    None => z.kamera_nachfuehren(),
+                },
+                Some(Err(_)) => {
+                    let l = einst.map_or(0, |e| Box::into_raw(e) as isize);
+                    // SICHER: eigene Nachricht an das eigene Fenster; siehe oben.
+                    if unsafe { PostMessageW(Some(hwnd), msg, wparam, LPARAM(l)) }.is_err()
+                        && l != 0
+                    {
+                        // SICHER: der Zeiger ging nicht hinaus.
+                        drop(unsafe { Box::from_raw(l as *mut einstellungen::Kamerafenster) });
+                    }
                 }
                 None => {}
             }
@@ -2954,7 +3079,19 @@ unsafe extern "system" fn fensterfunktion(
             return LRESULT(0);
         }
         WM_DESTROY => {
-            // Kamera sofort freigeben
+            // Großes Kamerafenster zuerst schließen (Einstellungen merken), dann die Kamera
+            // sofort freigeben
+            let gross = zustand(hwnd).and_then(|z| z.try_borrow().ok().and_then(|z| z.gross));
+            if let Some(g) = gross {
+                let einst = grossbild::einstellungen(g);
+                grossbild::still_schliessen(g);
+                if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+                    z.gross = None;
+                    if let Some(e) = einst {
+                        z.kamerafenster = e;
+                    }
+                }
+            }
             if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
                 z.kamera.vorschau = None;
             }
@@ -3690,6 +3827,7 @@ pub fn starten(version: &str) -> Result<(), String> {
     if unsafe { RegisterClassExW(&klasse) } == 0 {
         return Err(e(windows::core::Error::from_thread()));
     }
+    grossbild::registrieren(instanz.into()).map_err(e)?;
     let titel = format!("somika {version}");
     let stil = FENSTER_STIL;
 
@@ -3751,7 +3889,7 @@ pub fn starten(version: &str) -> Result<(), String> {
             ID_KAMERA,
         )
         .map_err(e)?,
-        bild: kind(hwnd, statik, "", SS_OWNERDRAW, 0).map_err(e)?,
+        bild: kind(hwnd, statik, "", SS_OWNERDRAW | SS_NOTIFY, ID_BILD).map_err(e)?,
         status: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_NOTIFY, 0).map_err(e)?,
         zeilen: kamera_zeilen(hwnd).map_err(e)?,
         weitere_knopf: kind(
@@ -3790,6 +3928,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         )
         .map_err(e)?,
         entfernen: kind(hwnd, w!("BUTTON"), "↺", knopf_k, ID_STANDARD_WEG).map_err(e)?,
+        gross: kind(hwnd, w!("BUTTON"), "⤢ Groß", knopf_k, ID_GROSS).map_err(e)?,
         speichert: false,
         liste: Vec::new(),
         geladen: false,
@@ -3835,6 +3974,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         kamera.windows,
         kamera.standard,
         kamera.entfernen,
+        kamera.gross,
     ]);
     tipp_ziele.extend(kamera.zeilen.iter().flat_map(|z| [z.regler, z.auswahl]));
     tipp_ziele.push(kamera.weitere_knopf);
@@ -3877,6 +4017,8 @@ pub fn starten(version: &str) -> Result<(), String> {
             bottom: py + ph,
         }),
         maximiert: Cell::new(false),
+        gross: None,
+        kamerafenster: einstellungen::Kamerafenster::aus_ini(&ini),
     };
     z.schrift_setzen();
     let kn = z.knoepfe();
@@ -3935,6 +4077,11 @@ pub fn starten(version: &str) -> Result<(), String> {
          Administratorrechte)",
     );
     z.u().tipp_setzen(
+        z.kamera.gross,
+        "Kamerabild groß in einem eigenen Fenster (F11 oder Doppelklick auf die Vorschau). \
+         Dort: F11 oder Doppelklick für Vollbild, Rechtsklick für Spiegeln, Raster und mehr.",
+    );
+    z.u().tipp_setzen(
         z.kamera.windows,
         "Öffnet Einstellungen › Bluetooth und Geräte › Kameras (nach „gesperrt“: Datenschutz › \
          Kamera).",
@@ -3967,6 +4114,14 @@ pub fn starten(version: &str) -> Result<(), String> {
     // SICHER: Standard-Nachrichtenschleife; IsDialogMessageW für Tab-Taste und Zugriffstasten.
     unsafe {
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            // F11 im Hauptfenster (auch in einem Steuerelement): großes Kamerafenster
+            if msg.message == WM_KEYDOWN
+                && msg.wParam.0 == VK_F11.0 as usize
+                && (msg.hwnd == hwnd || IsChild(hwnd, msg.hwnd).as_bool())
+            {
+                let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(ID_GROSS as usize), LPARAM(0));
+                continue;
+            }
             if !IsDialogMessageW(hwnd, &msg).as_bool() {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
@@ -3977,6 +4132,8 @@ pub fn starten(version: &str) -> Result<(), String> {
     // SICHER: Zeiger aus Box::into_raw oben, das Fenster gibt es nicht mehr.
     let z = unsafe { Box::from_raw(zeiger) }.into_inner();
     if !z.nicht_speichern {
+        let mut ini = ini;
+        z.kamerafenster.in_ini(&mut ini);
         lage_speichern(z.normal.get(), z.maximiert.get(), ini);
     }
     Ok(())

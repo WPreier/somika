@@ -585,6 +585,33 @@ Rückmeldung: „Test ok“, und was 0.3.10 in Schritt 4 tat.
 
 Bedienungshilfen (UI Automation prüfen mit Accessibility Insights, Sprachausgabe), Hochkontrast, Tastatur, Englisch, Größen bei 100/150/200/300 %, Leistung (Start, CPU, Speicher), ARM64-Build, Authenticode-Signatur, Benutzerhandbuch.
 
+Begonnen am 21.12.2026 mit einem Wunsch des Herstellers: „Überlege bitte einen guten Weg die Kamera in einem 2. Fenster und größer darzustellen“, Vorschlag angenommen („Ja bitte mach das so“).
+
+| Aufgabe | Inhalt | Version | Stand |
+|---|---|---|---|
+| M5-1 | **Großes Kamerafenster**: eigenes Fenster mit Eintrag in der Taskleiste, Vollbild, Spiegeln, Drittel-Raster, Immer im Vordergrund; bis 1920 × 1080, solange es offen und groß ist | 0.4.2 | gebaut, Test W-49 offen |
+| M5-2 | Bildlauf für sehr kleine Fenster (Audit M-7), Größen bei 100/150/200/300 % | – | offen |
+| M5-3 | Bedienungshilfen, Hochkontrast, Tastatur, Sprachausgabe | – | offen |
+| M5-4 | Englische Oberfläche | – | offen |
+| M5-5 | Leistung messen (Start, CPU, Speicher; auch das große Fenster bei 4K), ARM64 | – | offen |
+| M5-6 | Benutzerhandbuch (A-13), Signatur (F-09), Sicherheitsaudit M5 und **0.5.0** | 0.5.0 | offen |
+
+**Stand 0.4.2 (21.12.2026):** **M5-1, großes Kamerafenster.** Neben „↺“ steht der Knopf **„⤢ Groß“**; dasselbe tun **F11** im Hauptfenster und ein **Doppelklick auf die Vorschau**. Es öffnet sich ein eigenes Fenster „somika – <Kamera>“ mit eigenem Eintrag in der Taskleiste: nur das Bild, eingepasst, schwarze Ränder, frei in Größe und Lage, auch auf einem zweiten Monitor. Im Fenster: **F11** oder **Doppelklick** schaltet Vollbild auf diesem Monitor, **Esc** beendet erst das Vollbild, dann das Fenster; **Rechtsklick**: Spiegeln (nur die Anzeige, wie die Selbstansicht in Teams; Vorgabe aus), Immer im Vordergrund, Drittel-Raster, Vollbild, Schließen. Lage, Größe, Monitor und die drei Schalter stehen in `somika.ini` (Abschnitt `[kamerafenster]`), Vollbild nicht. Technik: Die Kamera ist **nur einmal offen**; das große Fenster malt dasselbe neueste Bild wie die kleine Vorschau (gemeinsame Malroutine `bild_malen`, GDI). Die Vorschau läuft, solange **eines** der beiden Fenster sichtbar und nicht minimiert ist (R-04, F-14, F-15): Das Hauptfenster darf also minimiert sein. Ist das große Fenster offen und größer als 1280 × 720 Bildpunkte, holt somika das beste Format bis **1920 × 1080** mit mindestens 15 Bildern/s, sonst wie bisher bis 1280 × 720; entschieden wird erst, wenn das Ziehen der Größe vorbei ist. Beim Wechsel startet die Vorschau neu (etwa eine halbe Sekunde ohne Bild). Neues Modul `src/win/fenster/grossbild.rs`. Getestet: Formatwahl mit 1080p (`vorschau::typ_waehlen`, `gross_noetig`), Drittel-Raster, `[kamerafenster]` in `somika.ini`, Layout mit dem neuen Knopf (Überdeckungstest); 96 Tests. **Test W-49 mit 0.4.2.**
+
+### So testest Du das große Kamerafenster (ab somika 0.4.2, Test W-49)
+
+1. somika starten, C920 läuft. „⤢ Groß“ drücken: Öffnet sich ein zweites Fenster mit dem Bild, eigenem Eintrag in der Taskleiste und dem Kameranamen im Titel? Läuft das Bild flüssig? Was steht in der Hinweiszeile unter der kleinen Vorschau (Format, z. B. 1920 × 1080)?
+2. Das große Fenster kleiner und größer ziehen, auch auf den zweiten Monitor: Bleibt das Bild unverzerrt? Wird es nach dem Loslassen bei einem kleinen Fenster (unter 1280 × 720) kurz schwarz und dann wieder da (Wechsel auf 720p)?
+3. F11 oder Doppelklick ins Bild: Vollbild auf diesem Monitor? Esc: zurück. Noch einmal Esc: Fenster zu.
+4. Rechtsklick: Spiegeln (Hand heben: rechts ist dann rechts), Drittel-Raster, Immer im Vordergrund. Wirkt alles? Bleibt der Haken beim nächsten Öffnen?
+5. Hauptfenster minimieren: Läuft das große Bild weiter? Beide minimieren: Geht die Kamera-LED aus? Wiederherstellen: Bild kommt wieder?
+6. Im Hauptfenster die Kamera wechseln (OBSBOT Tiny 2), einen Regler bewegen: Folgt das große Bild? „Vorschau anhalten“: zeigt es „Vorschau angehalten“?
+7. F11 im Hauptfenster und Doppelklick auf die kleine Vorschau: Öffnen beide das große Fenster bzw. holen es nach vorne?
+8. somika schließen und neu starten, „⤢ Groß“: Erscheint das Fenster wieder an derselben Stelle und in derselben Größe?
+9. Wenn Du magst: Task-Manager › CPU von somika im Vollbild mit 1080p (Zahl genügt).
+
+Rückmeldung: „Test ok“, und die CPU-Zahl aus Schritt 9.
+
 ## M6 Release-Kandidat und Abnahme (1.0.0, 5 PT)
 
 Sicherheitsaudit nach [cra/03-grundlegende-anforderungen.md](../cra/03-grundlegende-anforderungen.md) mit Selbstangriff (bösartige Gerätenamen, fehlerhafte Treiberwerte, `--admin` mit manipulierten Argumenten, DLL-Suchpfad), Risikobewertung aktualisieren, technische Dokumentation (Anhang VII, freiwillig) vervollständigen, Einstufung „keine Geschäftstätigkeit“ bestätigen (sonst Konformitätserklärung und CE), Support-Zeitraum (5 Jahre) beginnt, Release mit SBOM und Prüfsummen, alles versiegelt.

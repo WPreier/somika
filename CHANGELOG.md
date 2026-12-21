@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.4.2] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Überlege bitte einen guten Weg die Kamera in einem 2. Fenster und größer darzustellen“, Vorschlag angenommen („Ja bitte mach das so“). Was: Programm, Doku, CRA.
+
+* **Großes Kamerafenster** (M5-1): Knopf „⤢ Groß“, F11 oder Doppelklick auf die Vorschau; eigenes Fenster mit Eintrag in der Taskleiste, Vollbild (F11, Doppelklick, Esc), Rechtsklick: Spiegeln, Immer im Vordergrund, Drittel-Raster; Lage und Schalter in `somika.ini` (`[kamerafenster]`).
+* Die Kamera bleibt einmal offen; die Vorschau läuft, solange eines der beiden Fenster sichtbar ist; mit großem Fenster bis 1920 × 1080.
+* Neues Modul `src/win/fenster/grossbild.rs`; 96 Tests.
+
 ## [0.4.1] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Jetzt ist das advisory online und private vulnerability reporting eingeschaltet“. Was: Doku, CRA (Programm unverändert).
@@ -487,6 +495,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.4.2]: https://github.com/WPreier/somika/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/WPreier/somika/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/WPreier/somika/compare/v0.3.11...v0.4.0
 [0.3.11]: https://github.com/WPreier/somika/compare/v0.3.10...v0.3.11

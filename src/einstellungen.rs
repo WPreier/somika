@@ -5,7 +5,8 @@
 //!
 //! * Ort: neben der exe, wenn der Ordner beschreibbar ist (USB-Stick, portabel),
 //!   sonst `%APPDATA%\somika\somika.ini`.
-//! * Inhalt: nur Darstellungswerte (ab 0.0.14 Lage, Größe und Monitor des Fensters).
+//! * Inhalt: nur Darstellungswerte (ab 0.0.14 Lage, Größe und Monitor des Fensters, ab 0.4.2
+//!   auch des großen Kamerafensters).
 //!   Kein Pfad, kein Befehl, keine personenbezogenen Daten.
 //! * Strenge Prüfung: Datei höchstens 64 KiB, Zahlen in festen Bereichen, unbekannte
 //!   Schlüssel werden ignoriert (beim Schreiben aber erhalten), fehlerhafte Werte ebenso.
@@ -144,31 +145,47 @@ pub struct Fensterlage {
 }
 
 const F: &str = "fenster";
+/// Abschnitt des großen Kamerafensters (ab 0.4.2).
+pub const KAMERAFENSTER: &str = "kamerafenster";
 
 impl Fensterlage {
     pub fn aus_ini(ini: &Ini) -> Option<Self> {
-        let z = |k, von, bis| ini.zahl(F, k, von, bis).map(|v| v as i32);
+        Self::aus_abschnitt(ini, F)
+    }
+
+    pub fn in_ini(&self, ini: &mut Ini) {
+        self.in_abschnitt(ini, F);
+    }
+
+    /// Lage aus einem beliebigen Abschnitt (Hauptfenster: `fenster`, Kamerafenster:
+    /// `kamerafenster`).
+    pub fn aus_abschnitt(ini: &Ini, abschnitt: &str) -> Option<Self> {
+        let z = |k, von, bis| ini.zahl(abschnitt, k, von, bis).map(|v| v as i32);
         Some(Self {
-            kennung: ini.wert(F, "monitor").unwrap_or("").to_string(),
-            anzeige: ini.wert(F, "anzeige").unwrap_or("").to_string(),
+            kennung: ini.wert(abschnitt, "monitor").unwrap_or("").to_string(),
+            anzeige: ini.wert(abschnitt, "anzeige").unwrap_or("").to_string(),
             x: z("x", -100_000, 100_000)?,
             y: z("y", -100_000, 100_000)?,
             b: z("breite", 100, 100_000)?,
             h: z("hoehe", 100, 100_000)?,
-            dpi: ini.zahl(F, "dpi", 48, 960)? as u32,
-            maximiert: ini.zahl(F, "maximiert", 0, 1).unwrap_or(0) == 1,
+            dpi: ini.zahl(abschnitt, "dpi", 48, 960)? as u32,
+            maximiert: ini.zahl(abschnitt, "maximiert", 0, 1).unwrap_or(0) == 1,
         })
     }
 
-    pub fn in_ini(&self, ini: &mut Ini) {
-        ini.setzen(F, "monitor", &self.kennung);
-        ini.setzen(F, "anzeige", &self.anzeige);
-        ini.setzen(F, "x", &self.x.to_string());
-        ini.setzen(F, "y", &self.y.to_string());
-        ini.setzen(F, "breite", &self.b.to_string());
-        ini.setzen(F, "hoehe", &self.h.to_string());
-        ini.setzen(F, "dpi", &self.dpi.to_string());
-        ini.setzen(F, "maximiert", if self.maximiert { "1" } else { "0" });
+    pub fn in_abschnitt(&self, ini: &mut Ini, abschnitt: &str) {
+        ini.setzen(abschnitt, "monitor", &self.kennung);
+        ini.setzen(abschnitt, "anzeige", &self.anzeige);
+        ini.setzen(abschnitt, "x", &self.x.to_string());
+        ini.setzen(abschnitt, "y", &self.y.to_string());
+        ini.setzen(abschnitt, "breite", &self.b.to_string());
+        ini.setzen(abschnitt, "hoehe", &self.h.to_string());
+        ini.setzen(abschnitt, "dpi", &self.dpi.to_string());
+        ini.setzen(
+            abschnitt,
+            "maximiert",
+            if self.maximiert { "1" } else { "0" },
+        );
     }
 
     /// Lage merken: Fensterrechteck (Bildschirm-Pixel) auf Monitor `m`.
@@ -183,6 +200,40 @@ impl Fensterlage {
             dpi: m.dpi,
             maximiert,
         }
+    }
+}
+
+/// Gemerkte Einstellungen des großen Kamerafensters (ab 0.4.2), Abschnitt `[kamerafenster]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Kamerafenster {
+    pub lage: Option<Fensterlage>,
+    /// Bild seitenverkehrt zeigen (nur die Anzeige, nicht die Kamera)
+    pub spiegeln: bool,
+    /// Immer im Vordergrund
+    pub oben: bool,
+    /// Drittel-Raster
+    pub raster: bool,
+}
+
+impl Kamerafenster {
+    pub fn aus_ini(ini: &Ini) -> Self {
+        let an = |k| ini.zahl(KAMERAFENSTER, k, 0, 1).unwrap_or(0) == 1;
+        Self {
+            lage: Fensterlage::aus_abschnitt(ini, KAMERAFENSTER),
+            spiegeln: an("spiegeln"),
+            oben: an("vordergrund"),
+            raster: an("raster"),
+        }
+    }
+
+    pub fn in_ini(&self, ini: &mut Ini) {
+        if let Some(l) = &self.lage {
+            l.in_abschnitt(ini, KAMERAFENSTER);
+        }
+        let z = |b: bool| if b { "1" } else { "0" };
+        ini.setzen(KAMERAFENSTER, "spiegeln", z(self.spiegeln));
+        ini.setzen(KAMERAFENSTER, "vordergrund", z(self.oben));
+        ini.setzen(KAMERAFENSTER, "raster", z(self.raster));
     }
 }
 
@@ -212,6 +263,16 @@ pub fn platzieren(
     monitore: &[Monitor],
     standard: impl Fn(u32) -> (i32, i32),
 ) -> Option<Platz> {
+    platzieren_mit(gemerkt, monitore, standard, layout::MIN_FENSTER)
+}
+
+/// Wie `platzieren`, mit eigener Mindestgröße in DIP (Kamerafenster: `layout::MIN_KAMERAFENSTER`).
+pub fn platzieren_mit(
+    gemerkt: Option<&Fensterlage>,
+    monitore: &[Monitor],
+    standard: impl Fn(u32) -> (i32, i32),
+    min: (i32, i32),
+) -> Option<Platz> {
     let primaer = monitore.iter().position(|m| m.primaer).unwrap_or(0);
     let mon = monitore.get(primaer)?;
     if let Some(g) = gemerkt {
@@ -226,8 +287,8 @@ pub fn platzieren(
         if let Some(i) = treffer {
             let m = &monitore[i];
             let a = m.arbeit;
-            let min_b = layout::px(layout::MIN_FENSTER.0, m.dpi);
-            let min_h = layout::px(layout::MIN_FENSTER.1, m.dpi);
+            let min_b = layout::px(min.0, m.dpi);
+            let min_h = layout::px(min.1, m.dpi);
             let b = skalieren(g.b, g.dpi, m.dpi).clamp(min_b.min(a.b), a.b.max(1));
             let h = skalieren(g.h, g.dpi, m.dpi).clamp(min_h.min(a.h), a.h.max(1));
             let x = a.x + skalieren(g.x, g.dpi, m.dpi).clamp(0, a.b - b);
@@ -391,8 +452,28 @@ mod tests {
         };
         l.in_ini(&mut ini);
         let wieder = Ini::lesen(&ini.text());
-        assert_eq!(Fensterlage::aus_ini(&wieder), Some(l));
+        assert_eq!(Fensterlage::aus_ini(&wieder), Some(l.clone()));
         assert_eq!(wieder.wert("zukunft", "kamera"), Some("x"));
+        // Kamerafenster in eigenem Abschnitt, Hauptfenster bleibt unberührt
+        let k = Kamerafenster {
+            lage: Some(Fensterlage {
+                maximiert: false,
+                x: 40,
+                ..l.clone()
+            }),
+            spiegeln: true,
+            oben: false,
+            raster: true,
+        };
+        let mut ini2 = wieder.clone();
+        k.in_ini(&mut ini2);
+        let wieder2 = Ini::lesen(&ini2.text());
+        assert_eq!(Kamerafenster::aus_ini(&wieder2), k);
+        assert_eq!(Fensterlage::aus_ini(&wieder2), Some(l.clone()));
+        assert_eq!(
+            Kamerafenster::aus_ini(&Ini::default()),
+            Kamerafenster::default()
+        );
         // Steuerzeichen werden nicht geschrieben
         ini.setzen("fenster", "monitor", "a\r\n[boese]");
         assert!(!Ini::lesen(&ini.text()).text().contains("[boese]"));

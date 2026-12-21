@@ -30,6 +30,8 @@ pub const RAND: i32 = 12;
 pub const ZEILENABSTAND: i32 = 6;
 pub const SPALTENABSTAND: i32 = 16;
 pub const MIN_FENSTER: (i32, i32) = (480, 400);
+/// Kleinste Größe des großen Kamerafensters (DIP, ab 0.4.2).
+pub const MIN_KAMERAFENSTER: (i32, i32) = (320, 200);
 pub const AUDIO_MIN: i32 = 280;
 pub const AUDIO_MAX: i32 = 420;
 pub const KAMERA_MIN: i32 = 320;
@@ -404,6 +406,8 @@ pub struct KameraFelder {
     pub standard: Rechteck,
     /// Knopf „↺“: gespeicherte Standardwerte entfernen
     pub entfernen: Rechteck,
+    /// Knopf „⤢ Groß“: großes Kamerafenster (ab 0.4.2)
+    pub gross: Rechteck,
 }
 
 /// Kamera-Bereich: die Vorschau ist so breit wie der Bereich, ihre Höhe folgt dem Seitenverhältnis
@@ -493,14 +497,17 @@ pub fn kamera(
     let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
     // zweite Knopfzeile: „Für alle Apps speichern“ und „↺“
     let zweite_y = knopf_y + schritt;
-    // „↺“ mit Schild-Symbol (UAC)
+    // „↺“ mit Schild-Symbol (UAC), dann „⤢ Groß“ (ab 0.4.2) rechts daneben
     let ent_b = 52.min(s.b);
-    let std_b = m.knopf.max(190).min(s.b - ent_b - 8).max(0);
+    let gross_b = 84.min(s.b);
+    let std_b = m.knopf.max(190).min(s.b - ent_b - gross_b - 16).max(0);
     let standard = Rechteck::neu(s.x, zweite_y, std_b, z);
     let entfernen = Rechteck::neu(standard.rechts() + 8, zweite_y, ent_b, z);
+    let gross = Rechteck::neu(entfernen.rechts() + 8, zweite_y, gross_b, z);
     KameraFelder {
         standard,
         entfernen,
+        gross,
         regler,
         weitere_knopf,
         weitere_gezeigt: w as usize,
@@ -901,6 +908,7 @@ mod tests {
                             f.windows,
                             f.standard,
                             f.entfernen,
+                            f.gross,
                         ];
                         for z in &f.regler {
                             alle.extend([z.name, z.regler, z.zahl, z.stumm]);

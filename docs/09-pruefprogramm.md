@@ -71,6 +71,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/info.rs` | Texte und erlaubte Links des Dialogs „Über somika“; unter Linux getestet (ab 0.1.11) |
 | `src/vorschau.rs` | Kamera-Vorschau: Format wählen, einpassen, Höhe, Zeilen kopieren, Fehlertexte, Statuszeile; unter Linux getestet (ab 0.2.1) |
 | `src/win/vorschau.rs` | Kamera-Vorschau: eigener Thread mit Source Reader von Media Foundation (RGB32), neuestes Bild für das Fenster (ab 0.2.1) |
+| `src/win/fenster/grossbild.rs` | großes Kamerafenster (ab 0.4.2): malt das Bild der Vorschau groß, Vollbild, Spiegeln, Raster, Vordergrund |
 | `src/regler.rs` | Kamera-Regler im Fenster: welche (Haupt- und weitere Regler), Art (Regler, Schalter, Auswahl), Prüfung der Treiberwerte, Schieberegler ↔ Wert, Anzeige mit Einheit, Sperre Schwenken/Neigen; unter Linux getestet (ab 0.2.3, erweitert 0.2.4) |
 | `src/admin.rs` | Administrator-Aufruf `somika --admin` (ab 0.3.4, R-03): feste Aktionsliste, Angaben lesen und prüfen, Kommandozeile bauen, Ergebnis deuten (reine Rechnung, getestet) |
 | `src/eingabe.rs` | Eingabefenster „Umbenennen“ (ab 0.3.10): Vorlage für `DialogBoxIndirectParamW` und Prüfung des Namens (reine Rechnung, getestet) |

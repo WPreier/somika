@@ -26,17 +26,37 @@ impl Typ {
 
 /// Größte Fläche der Vorschau (docs/03: höchstens 1280 × 720).
 pub const HOECHSTENS: u64 = 1280 * 720;
+/// Größte Fläche, solange das große Kamerafenster offen und größer als 1280 × 720 ist (ab 0.4.2).
+pub const HOECHSTENS_GROSS: u64 = 1920 * 1080;
+
+/// Braucht ein Fenster mit dieser Bildfläche (Pixel) mehr als 1280 × 720?
+pub fn gross_noetig(b: i32, h: i32) -> bool {
+    b > 1280 || h > 720
+}
+
+/// Drittel-Raster über dem Bild `(x, y, b, h)`: zwei senkrechte und zwei waagrechte Linien als
+/// `(x1, y1, x2, y2)`.
+pub fn raster(x: i32, y: i32, b: i32, h: i32) -> [(i32, i32, i32, i32); 4] {
+    let (b3, h3) = (b / 3, h / 3);
+    [
+        (x + b3, y, x + b3, y + h),
+        (x + b - b3, y, x + b - b3, y + h),
+        (x, y + h3, x + b, y + h3),
+        (x, y + h - h3, x + b, y + h - h3),
+    ]
+}
 /// Mindestens so viele Bilder je Sekunde, sonst ruckelt die Vorschau.
 pub const MINDEST_RATE: f64 = 14.5;
 
-/// Welches Format die Vorschau nimmt: das größte bis 1280 × 720 mit mindestens 15 Bildern/s
-/// (bei gleicher Größe das schnellere); gibt es keines, das kleinste. None bei leerer Liste.
-pub fn typ_waehlen(typen: &[Typ]) -> Option<usize> {
+/// Welches Format die Vorschau nimmt: das größte bis zur Fläche `hoechstens` (`HOECHSTENS` oder
+/// `HOECHSTENS_GROSS`) mit mindestens 15 Bildern/s (bei gleicher Größe das schnellere); gibt es
+/// keines, das kleinste. None bei leerer Liste.
+pub fn typ_waehlen(typen: &[Typ], hoechstens: u64) -> Option<usize> {
     let flaeche = |t: &Typ| t.b as u64 * t.h as u64;
     let passend = typen
         .iter()
         .enumerate()
-        .filter(|(_, t)| flaeche(t) > 0 && flaeche(t) <= HOECHSTENS)
+        .filter(|(_, t)| flaeche(t) > 0 && flaeche(t) <= hoechstens)
         .filter(|(_, t)| t.bilder_je_s() >= MINDEST_RATE);
     let mut best: Option<(usize, &Typ)> = None;
     for (i, t) in passend {
@@ -392,19 +412,19 @@ mod tests {
             t(1280, 720, 30),
             t(640, 480, 30),
         ];
-        assert_eq!(typ_waehlen(&l), Some(2));
+        assert_eq!(typ_waehlen(&l, HOECHSTENS), Some(2));
         // nur zu große oder zu langsame: kleinstes
         let l = [t(1920, 1080, 30), t(2560, 1440, 30), t(640, 480, 5)];
-        assert_eq!(typ_waehlen(&l), Some(2));
-        assert_eq!(typ_waehlen(&[]), None);
-        assert_eq!(typ_waehlen(&[t(0, 0, 30)]), None);
+        assert_eq!(typ_waehlen(&l, HOECHSTENS), Some(2));
+        assert_eq!(typ_waehlen(&[], HOECHSTENS), None);
+        assert_eq!(typ_waehlen(&[t(0, 0, 30)], HOECHSTENS), None);
         // 29,97 zählt wie 30, 15 reicht
         let ntsc = Typ {
             b: 640,
             h: 360,
             rate: (30000, 1001),
         };
-        assert_eq!(typ_waehlen(&[t(320, 240, 15), ntsc]), Some(1));
+        assert_eq!(typ_waehlen(&[t(320, 240, 15), ntsc], HOECHSTENS), Some(1));
         assert_eq!(
             Typ {
                 rate: (30, 0),
@@ -412,6 +432,38 @@ mod tests {
             }
             .bilder_je_s(),
             0.0
+        );
+    }
+
+    #[test]
+    fn format_gross() {
+        // großes Fenster: 1080p mit 30 Bildern/s; 4K bleibt draußen
+        let l = [
+            t(3840, 2160, 30),
+            t(1920, 1080, 30),
+            t(1280, 720, 30),
+            t(640, 480, 30),
+        ];
+        assert_eq!(typ_waehlen(&l, HOECHSTENS_GROSS), Some(1));
+        assert_eq!(typ_waehlen(&l, HOECHSTENS), Some(2));
+        // 1080p nur mit 5 Bildern/s (YUY2 über USB 2): dann 720p
+        let l = [t(1920, 1080, 5), t(1280, 720, 30)];
+        assert_eq!(typ_waehlen(&l, HOECHSTENS_GROSS), Some(1));
+        assert!(!gross_noetig(1280, 720));
+        assert!(gross_noetig(1281, 600));
+        assert!(gross_noetig(800, 721));
+    }
+
+    #[test]
+    fn raster_drittel() {
+        assert_eq!(
+            raster(10, 20, 300, 90),
+            [
+                (110, 20, 110, 110),
+                (210, 20, 210, 110),
+                (10, 50, 310, 50),
+                (10, 80, 310, 80)
+            ]
         );
     }
 
