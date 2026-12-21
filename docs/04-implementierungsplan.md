@@ -418,9 +418,9 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
 | M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | gebaut, Test W-42c offen |
-| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.4 | offen |
-| M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.5 | Aufruf gebaut, Audiogerät offen |
-| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.6 | offen |
+| M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.6 | gebaut, Test W-44 offen |
+| M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.7 | Aufruf gebaut, Audiogerät offen |
+| M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.8 | offen |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
 **Stand 0.3.1 (21.12.2026):** **M4-1.** Unter „Vorschau anhalten“ und „In Windows öffnen“ steht eine zweite Knopfzeile: **„Für alle A&pps speichern“** (Alt+P) speichert die jetzigen Werte aller Regler der Kamera beim **Frame Server** von Windows als Standard für alle Apps, so wie es die Windows-Einstellungen (Bluetooth und Geräte › Kameras) für Helligkeit und Kontrast tun. Regler mit „Auto“ werden als Automatik gespeichert, die anderen mit ihrem Wert, in den Bereich des Treibers gezwungen (R-05). Die Werte gelten, sobald eine App die Kamera öffnet (Teams, Zoom, Windows-Kamera …). Bisher galten Werte aus somika nur, solange die Kamera offen war. Der Knopf **„↺“** entfernt nach einer Rückfrage (Vorgabe „Nein“) **alle** für diese Kamera gespeicherten Standardwerte, auch die aus den Windows-Einstellungen; danach nimmt die Kamera wieder ihre eigenen. Beides läuft in einem eigenen kurzen Thread (die Oberfläche hängt nicht); das Ergebnis steht in der Statuszeile. Gleicher Schreibweg wie der Befehl `somika kamera-standard` (in M0-4 auf WOLFI-W1126 bestanden, Befunde W-21 bis W-23). Schwenken, Neigen und Zoom werden mitgespeichert (bei der OBSBOT Tiny 2 heißt das: jede App startet mit dieser Kopfstellung). Getestet: `regler::vorgaben` (1 neuer Test), `layout::kamera` mit zweiter Knopfzeile (Tests angepasst, Überdeckungstest mit den neuen Knöpfen); 80 Tests. **Test W-42 mit 0.3.1.**
@@ -484,6 +484,27 @@ Rückmeldung: „Test ok“ und der Text der Hinweiszeile je Kamera.
 1. Auf dem zweiten PC somika 0.3.5 von der UNC-Freigabe starten: Steht unter der Vorschau „Vom Netz gestartet: keine Kamera. somika auf diesen PC kopieren.“? Zeigt der Tooltip den ganzen Text?
 2. Dasselbe über das verbundene Laufwerk (z. B. `Z:`).
 3. Die exe auf den PC kopieren und von dort starten: Vorschau wie gewohnt?
+
+Rückmeldung: „Test ok“ oder was abweicht.
+
+**Ergebnis W-43a (21.12.2026):** bestanden („Test ok weiter“).
+
+**Stand 0.3.6 (21.12.2026):** **M4-2.** Unter „Weitere Regler“ stehen nach den bisherigen Reglern bis zu vier **erweiterte Steuerungen**, jede als Auswahl, und nur, wenn die Kamera sie über `IMFExtendedCameraController` meldet:
+
+| Zeile | Steuerung (`KSPROPERTY_CAMERACONTROL_EXTENDED_…`) | Einstellungen (`KSCAMERA_EXTENDEDPROP_…`) |
+|---|---|---|
+| Video-HDR | `VIDEOHDR` (30) | Aus, Ein, Automatisch |
+| Auto-Rahmen | `DIGITALWINDOW` (43) | Aus, Ein (`AUTOFACEFRAMING`) |
+| Hintergrund | `BACKGROUNDSEGMENTATION` (41) | Aus, Weichzeichnen (`BLUR`), Porträt-Unschärfe (`BLUR` + `SHALLOWFOCUS`) |
+| Blickkontakt | `EYEGAZECORRECTION` (40) | Aus, Ein, Verstärkt (`ON` + `STARE`) |
+
+Angeboten wird nur, was die Kamera in `GetCapabilities` meldet; Bits, die somika nicht kennt (z. B. `MASK`, nur Daten für Apps), fallen weg (R-05, R-11). Setzen: `SetFlags` und `CommitSettings` im Thread der Vorschau, danach wird der Stand neu gelesen und angezeigt. Die Steuerungen gelten wie die anderen Regler nur, solange die Kamera offen ist; „Für alle Apps speichern“ lässt sie weg (der Frame Server speichert sie anders). Die Kommandozeile kennt sie nicht. Auf WOLFI-W1126 meldet keine Kamera diese Steuerungen (M0, W-19); die Zeilen bleiben dort also verborgen. Studio Effects sind **nicht auf echter Hardware geprüft** (F-11, R-11). Getestet: `regler::erweitert_info`, `optionen`, `auswahl` (1 neuer Test); 87 Tests. **Test W-44 mit 0.3.6.**
+
+### So testest Du die erweiterten Steuerungen (ab somika 0.3.6, Test W-44)
+
+1. C920 und OBSBOT Tiny 2 (Lite): „Weitere Regler“ aufklappen. Sind die Zeilen wie bisher, ohne Video-HDR, Auto-Rahmen, Hintergrund, Blickkontakt (die Kameras melden sie nicht)? Überdeckt sich nichts, auch nicht beim Ändern der Fensterhöhe?
+2. Falls eine Kamera eine der vier Zeilen zeigt: Einstellung wechseln. Ändert sich das Bild? Bleibt die Auswahl stehen (oder springt sie zurück, dann hat die Kamera abgelehnt)?
+3. Hast Du Zugang zu einem Copilot+ PC mit Studio Effects (NPU): dort dasselbe; sonst bleibt das offen (F-11).
 
 Rückmeldung: „Test ok“ oder was abweicht.
 

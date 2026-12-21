@@ -12,7 +12,7 @@
 //! unsinnige Bereiche fallen weg, Schritte unter 1 gelten als 1, Werte werden in den Bereich
 //! gezwungen.
 
-use crate::steuerung::{self, KameraRegler};
+use crate::steuerung::{self, Gruppe, KameraRegler};
 
 /// Die Regler im Kamera-Bereich, in dieser Reihenfolge (wie die Kamera-Seite der
 /// Windows-Einstellungen, ergänzt um Weißabgleich, Belichtung und Fokus).
@@ -49,6 +49,77 @@ pub const WEITERE: [&str; 13] = [
     "drehen",
     "blende",
 ];
+
+/// Erweiterte Steuerungen (M4-2, ab 0.3.6): Video-HDR und Windows Studio Effects. Erscheinen nur,
+/// wenn die Kamera sie meldet, als Auswahl unter „Weitere Regler“. Kennungen:
+/// `KSPROPERTY_CAMERACONTROL_EXTENDED_VIDEOHDR` (30), `…_DIGITALWINDOW` (43),
+/// `…_BACKGROUNDSEGMENTATION` (41), `…_EYEGAZECORRECTION` (40).
+pub const ERWEITERT: [KameraRegler; 4] = [
+    KameraRegler {
+        schluessel: "videohdr",
+        gruppe: Gruppe::Erweitert,
+        id: 30,
+        name: "Video-HDR",
+    },
+    KameraRegler {
+        schluessel: "autorahmen",
+        gruppe: Gruppe::Erweitert,
+        id: 43,
+        name: "Auto-Rahmen",
+    },
+    KameraRegler {
+        schluessel: "hintergrund",
+        gruppe: Gruppe::Erweitert,
+        id: 41,
+        name: "Hintergrund",
+    },
+    KameraRegler {
+        schluessel: "blickkontakt",
+        gruppe: Gruppe::Erweitert,
+        id: 40,
+        name: "Blickkontakt",
+    },
+];
+
+/// Einstellungen einer erweiterten Steuerung: Schalter-Bits (`KSCAMERA_EXTENDEDPROP_*`) und Text.
+/// „Aus“ (0) gibt es immer. Porträt = Weichzeichnen mit geringer Schärfentiefe (BLUR |
+/// SHALLOWFOCUS), Anstarren = Blickkontakt verstärkt (ON | STARE). MASK (nur Daten für Apps,
+/// kein sichtbarer Effekt) bietet somika nicht an.
+pub fn optionen(schluessel: &str) -> &'static [(i32, &'static str)] {
+    match schluessel {
+        "videohdr" => &[(0, "Aus"), (1, "Ein"), (2, "Automatisch")],
+        "autorahmen" => &[(0, "Aus"), (1, "Ein")],
+        "hintergrund" => &[(0, "Aus"), (1, "Weichzeichnen"), (5, "Porträt-Unschärfe")],
+        "blickkontakt" => &[(0, "Aus"), (1, "Ein"), (3, "Verstärkt (Anstarren)")],
+        _ => &[],
+    }
+}
+
+/// Alle Bits, die somika bei einer erweiterten Steuerung kennt.
+pub fn maske(schluessel: &str) -> u64 {
+    optionen(schluessel)
+        .iter()
+        .fold(0, |m, (w, _)| m | *w as u64)
+}
+
+/// Bereich einer erweiterten Steuerung aus ihren Fähigkeiten (`GetCapabilities`) und Schaltern
+/// (`GetFlags`), wie `Info::neu` ihn braucht: (0, bekannte Bits, 1, 0) und der Stand. None, wenn
+/// die Kamera keine bekannte Einstellung kann (R-05: fremde Bits fallen weg).
+pub fn erweitert_info(r: KameraRegler, faehig: u64, flags: u64) -> Option<Info> {
+    let m = faehig & maske(r.schluessel);
+    if m == 0 || m > i32::MAX as u64 {
+        return None;
+    }
+    let w = (flags & m) as i32;
+    Info::neu(r, (0, m as i32, 1, 0), false, (w, false))
+}
+
+/// Alle Zeilen des Kamera-Bereichs: Haupt-, weitere und erweiterte Regler.
+pub fn zeilen() -> Vec<KameraRegler> {
+    let mut v = alle();
+    v.extend(ERWEITERT);
+    v
+}
 
 /// Alle Regler des Kamera-Bereichs: erst die Hauptregler, dann die weiteren.
 pub fn alle() -> Vec<KameraRegler> {
@@ -96,7 +167,7 @@ pub enum Befehl {
 
 impl Info {
     pub fn art(&self) -> Art {
-        if self.regler.schluessel == "netzfrequenz" {
+        if self.regler.schluessel == "netzfrequenz" || self.regler.gruppe == Gruppe::Erweitert {
             Art::Auswahl
         } else if (self.min, self.max) == (0, 1) {
             Art::Schalter
@@ -113,6 +184,14 @@ impl Info {
     /// Einträge der Auswahl (Wert, Text) im Bereich des Treibers. Netzfrequenz nach UVC:
     /// 0 = aus, 1 = 50 Hz, 2 = 60 Hz, 3 = automatisch; höchstens 8 Einträge.
     pub fn auswahl(&self) -> Vec<(i32, String)> {
+        if self.regler.gruppe == Gruppe::Erweitert {
+            // `max` hält die Bits, die die Kamera kann
+            return optionen(self.regler.schluessel)
+                .iter()
+                .filter(|(w, _)| w & !self.max == 0)
+                .map(|(w, t)| (*w, t.to_string()))
+                .collect();
+        }
         (self.min..=self.max)
             .step_by(self.schritt.max(1) as usize)
             .take(8)
@@ -218,6 +297,16 @@ pub fn hinweis(schluessel: &str) -> &'static str {
         "drehen" => {
             " Manche Kameras melden diesen Regler, ohne das Bild zu drehen (z. B. Kameras mit Schwenk-Neige-Motor ohne Drehachse)."
         }
+        "videohdr" => {
+            " Hoher Kontrastumfang: hellt dunkle Bereiche auf, ohne helle zu überstrahlen."
+        }
+        "autorahmen" => {
+            " Windows Studio Effects: hält Dein Gesicht in der Bildmitte (Bildausschnitt folgt Dir)."
+        }
+        "hintergrund" => " Windows Studio Effects: macht den Hintergrund unscharf.",
+        "blickkontakt" => {
+            " Windows Studio Effects: lässt Dich in die Kamera blicken, auch wenn Du auf den Bildschirm schaust."
+        }
         _ => "",
     }
 }
@@ -237,6 +326,8 @@ pub struct Vorgabe {
 pub fn vorgaben(liste: &[Info]) -> Vec<Vorgabe> {
     liste
         .iter()
+        // erweiterte Steuerungen speichert der Frame Server anders; nicht in M4-1 (0.3.6)
+        .filter(|i| i.regler.gruppe != Gruppe::Erweitert)
         .map(|i| Vorgabe {
             regler: i.regler,
             wert: i.begrenzen(i.wert),
@@ -396,5 +487,40 @@ mod tests {
         b[0].max = 255;
         assert!(!gleiche_regler(&a, &b));
         assert!(!gleiche_regler(&a, &[]));
+    }
+
+    #[test]
+    fn erweiterte_steuerungen() {
+        let hdr = ERWEITERT[0];
+        // Kamera ohne die Steuerung: keine Zeile
+        assert_eq!(erweitert_info(hdr, 0, 0), None);
+        // nur unbekannte Bits (z. B. MASK beim Hintergrund): keine Zeile
+        assert_eq!(erweitert_info(ERWEITERT[2], 2, 2), None);
+        // HDR mit Ein und Auto, gerade Auto
+        let i = erweitert_info(hdr, 3, 2).unwrap();
+        assert_eq!(i.art(), Art::Auswahl);
+        assert_eq!(i.wert, 2);
+        let t: Vec<_> = i.auswahl().into_iter().map(|(w, _)| w).collect();
+        assert_eq!(t, vec![0, 1, 2]);
+        // Hintergrund nur Weichzeichnen: Porträt nicht angeboten, fremde Bits im Stand fallen weg
+        let i = erweitert_info(ERWEITERT[2], 1 | 2 | 0x100, 2).unwrap();
+        assert_eq!(i.wert, 0);
+        assert_eq!(i.auswahl().len(), 2);
+        // Blickkontakt mit Anstarren
+        let i = erweitert_info(ERWEITERT[3], 3, 3).unwrap();
+        assert_eq!(i.auswahl().last().unwrap().0, 3);
+        // Auto-Rahmen: nur Ein, trotzdem Auswahl, nicht Schalter
+        assert_eq!(
+            erweitert_info(ERWEITERT[1], 1, 0).unwrap().art(),
+            Art::Auswahl
+        );
+        // nicht in „Für alle Apps speichern“, aber in den Zeilen
+        assert!(vorgaben(&[i]).is_empty());
+        assert_eq!(zeilen().len(), alle().len() + ERWEITERT.len());
+        for r in ERWEITERT {
+            assert!(steuerung::regler_finden(r.schluessel).is_none());
+            assert!(!hinweis(r.schluessel).is_empty());
+            assert_eq!(optionen(r.schluessel)[0], (0, "Aus"));
+        }
     }
 }

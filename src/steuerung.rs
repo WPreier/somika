@@ -11,6 +11,10 @@ pub enum Gruppe {
     Bild,
     /// `PROPSETID_VIDCAP_CAMERACONTROL` / `IAMCameraControl`
     Kamera,
+    /// Erweiterte Steuerung (`KSPROPERTYSETID_ExtendedCameraControl` /
+    /// `IMFExtendedCameraController`, ab 0.3.6): Kennung = `KSPROPERTY_CAMERACONTROL_EXTENDED_*`,
+    /// Wert = Schalter-Bits. Nur im Fenster, nicht auf der Kommandozeile und nicht beim Frame Server.
+    Erweitert,
 }
 
 /// Kamera-Regler: Name auf der Kommandozeile, Gruppe, Kennung (`KSPROPERTY_VIDEOPROCAMP_*`

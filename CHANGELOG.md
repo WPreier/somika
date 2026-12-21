@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.6] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-43a bestanden), weiter mit M4-2. Was: Programm, Doku, CRA.
+
+* **M4-2: Erweiterte Steuerungen** unter „Weitere Regler“: Video-HDR (Aus, Ein, Automatisch) und die Windows Studio Effects Auto-Rahmen, Hintergrund (Weichzeichnen, Porträt-Unschärfe) und Blickkontakt (Ein, Verstärkt). Nur, wenn die Kamera sie meldet; nur Einstellungen, die sie kann. Studio Effects sind nicht auf echter Hardware geprüft (F-11, R-11).
+* Erweiterte Steuerungen werden nicht für alle Apps gespeichert und sind nicht auf der Kommandozeile.
+* `regler::ERWEITERT`, `erweitert_info`, `optionen`, `zeilen` (1 Test); `steuerung::Gruppe::Erweitert`; 87 Tests.
+* Versionen von M4-3 (Audiogerät) und M4-4 auf 0.3.7 und 0.3.8 verschoben.
+
 ## [0.3.5] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Bildschirmfoto „Vorschau nicht möglich: Element nicht gefunden. (0x80070490)“ beim Start über eine UNC-Freigabe, Antworten auf vier Rückfragen (W-43). Was: Programm, Doku.
@@ -422,6 +431,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.6]: https://github.com/WPreier/somika/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/WPreier/somika/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/WPreier/somika/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/WPreier/somika/compare/v0.3.2...v0.3.3

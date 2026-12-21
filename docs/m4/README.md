@@ -9,4 +9,5 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M4 (Ve
 | 21.12.2026 | **WOLFI-W1126** | 0.3.3 | Speichern mit kurz angehaltener Vorschau (W-42b): **Zugriff verweigert**; `kamera-standard` als Benutzer: Zugriff verweigert, **als Administrator: gespeichert und entfernt** („Ja das funktioniert“) → Speichern braucht Administratorrechte | – |
 | – | **WOLFI-W1126** | 0.3.4 | Speichern und „↺“ mit UAC-Abfrage (W-42c): **offen** | – |
 | 21.12.2026 | zweiter PC (OBSBOT Tiny 2 Lite) | 0.3.4 | Start von einer UNC-Freigabe (W-43): **keine Vorschau** „Element nicht gefunden. (0x80070490)“; auch über ein Netzlaufwerk; nicht unter „Letzte Aktivität“; Windows-Kamera-App geht; lokal gestartet geht → Windows sperrt die Kamera für Programme vom Netz | – |
-| – | zweiter PC | 0.3.5 | Hinweis beim Start vom Netz (W-43a): **offen** | – |
+| 21.12.2026 | zweiter PC | 0.3.5 | Hinweis beim Start vom Netz (W-43a): **bestanden** („Test ok weiter“) | – |
+| – | **WOLFI-W1126** | 0.3.6 | Erweiterte Steuerungen Video-HDR und Studio Effects (W-44): **offen** | – |

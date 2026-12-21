@@ -1084,7 +1084,7 @@ struct KameraAnzeige {
     seiten: Cell<(u32, u32)>,
     /// Statuszeile zeigt schon Format und Bildrate der laufenden Vorschau
     status_gezeigt: bool,
-    /// Zeilen der Regler (so viele wie `regler::alle`, angelegt beim Start)
+    /// Zeilen der Regler (so viele wie `regler::zeilen`, angelegt beim Start)
     zeilen: Vec<KameraZeile>,
     /// Knopf „Weitere Regler“ / „Weniger Regler“ (ab 0.2.4)
     weitere_knopf: HWND,
@@ -1169,6 +1169,9 @@ impl KameraAnzeige {
                             "Frequenz des Stromnetzes. In Europa 50 Hz, sonst flimmert das Bild \
                              unter Lampen.",
                         );
+                    } else {
+                        let extra = regler::hinweis(i.regler.schluessel);
+                        u.tipp_setzen(z.auswahl, &format!("{}:{extra}", i.regler.name));
                     }
                 }
             }
@@ -2407,7 +2410,7 @@ fn kamera_zeilen(hwnd: HWND) -> windows::core::Result<Vec<KameraZeile>> {
     let statik = w!("STATIC");
     let knopf = w!("BUTTON");
     let kaestchen = WS_TABSTOP.0 | BS_AUTOCHECKBOX as u32;
-    (0..regler::alle().len() as i32)
+    (0..regler::zeilen().len() as i32)
         .map(|i| {
             let z = KameraZeile {
                 name: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0)?,

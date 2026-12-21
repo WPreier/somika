@@ -30,9 +30,10 @@ use windows::Win32::Media::KernelStreaming::{
 };
 use windows::Win32::Media::MediaFoundation::{
     CLSID_CameraConfigurationManager, IMFActivate, IMFAttributes, IMFCameraConfigurationManager,
-    IMFCameraControlDefaultsCollection, IMFExtendedCameraController, IMFGetService, IMFMediaSource,
-    MF_CAMERA_CONTROL_CONFIGURATION_TYPE_POSTSTART, MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME,
-    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+    IMFCameraControlDefaultsCollection, IMFExtendedCameraControl, IMFExtendedCameraController,
+    IMFGetService, IMFMediaSource, MF_CAMERA_CONTROL_CONFIGURATION_TYPE_POSTSTART,
+    MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MFCreateAttributes,
     MFEnumDeviceSources,
 };
@@ -321,6 +322,10 @@ fn satz(g: Gruppe) -> GUID {
     match g {
         Gruppe::Bild => PROPSETID_VIDCAP_VIDEOPROCAMP,
         Gruppe::Kamera => PROPSETID_VIDCAP_CAMERACONTROL,
+        // kommt hier nicht an (`regler::vorgaben` lässt sie weg); nur der Vollständigkeit halber
+        Gruppe::Erweitert => {
+            windows::Win32::Media::KernelStreaming::KSPROPERTYSETID_ExtendedCameraControl
+        }
     }
 }
 
@@ -411,6 +416,11 @@ fn bereich(a: &IMFActivate, r: KameraRegler) -> Result<(i32, i32)> {
                         &mut flags,
                     )?
                 }
+            }
+            Gruppe::Erweitert => {
+                return Err(windows::core::Error::from_hresult(
+                    windows::Win32::Foundation::E_NOTIMPL,
+                ));
             }
             Gruppe::Kamera => {
                 let p: IAMCameraControl = quelle.cast()?;
@@ -661,6 +671,8 @@ pub fn standardwert_aendern(
 pub struct Steuer {
     bild: Option<IAMVideoProcAmp>,
     kamera: Option<IAMCameraControl>,
+    /// erweiterte Steuerungen (Video-HDR, Studio Effects; ab 0.3.6)
+    erweitert: Option<IMFExtendedCameraController>,
 }
 
 /// `VideoProcAmp_Flags_Manual` bzw. `CameraControl_Flags_Manual` (beide 2)
@@ -668,10 +680,34 @@ const MANUELL: i32 = 2;
 
 impl Steuer {
     pub fn neu(quelle: &IMFMediaSource) -> Self {
+        let erweitert = quelle.cast::<IMFGetService>().ok().and_then(|d| {
+            // SICHER: GUID_NULL ist laut Dokumentation der Dienst für IMFExtendedCameraController.
+            unsafe { d.GetService(&GUID::zeroed()) }.ok()
+        });
         Self {
             bild: quelle.cast().ok(),
             kamera: quelle.cast().ok(),
+            erweitert,
         }
+    }
+
+    /// Eine erweiterte Steuerung der ganzen Kamera (nicht eines Stroms).
+    fn erweiterte(&self, r: KameraRegler) -> Option<IMFExtendedCameraControl> {
+        // SICHER: Aufruf mit Zahlen.
+        unsafe {
+            self.erweitert
+                .as_ref()?
+                .GetExtendedCameraControl(FILTER_SCOPE, r.id)
+                .ok()
+        }
+    }
+
+    /// Fähigkeiten und Schalter einer erweiterten Steuerung.
+    fn erweitert_lesen(&self, r: KameraRegler) -> Option<crate::regler::Info> {
+        let c = self.erweiterte(r)?;
+        // SICHER: Aufrufe ohne Zeiger, nur lesen.
+        let (faehig, flags) = unsafe { (c.GetCapabilities(), c.GetFlags()) };
+        crate::regler::erweitert_info(r, faehig, flags)
     }
 
     /// Bereich (min, max, Schritt, Standard) und ob Auto geht.
@@ -681,6 +717,7 @@ impl Steuer {
         // SICHER: Zeiger auf lokale Variablen.
         let ok = unsafe {
             match r.gruppe {
+                Gruppe::Erweitert => return None,
                 Gruppe::Bild => self.bild.as_ref()?.GetRange(
                     id,
                     &mut min,
@@ -714,6 +751,7 @@ impl Steuer {
         // SICHER: Zeiger auf lokale Variablen.
         let ok = unsafe {
             match r.gruppe {
+                Gruppe::Erweitert => return None,
                 Gruppe::Bild => self.bild.as_ref()?.Get(id, &mut w, &mut f),
                 Gruppe::Kamera => self.kamera.as_ref()?.Get(id, &mut w, &mut f),
             }
@@ -722,11 +760,14 @@ impl Steuer {
         ok.then_some((w, f & VideoProcAmp_Flags_Auto.0 != 0))
     }
 
-    /// Alle Regler des Kamera-Bereichs, die diese Kamera hat (`crate::regler::alle`).
+    /// Alle Regler des Kamera-Bereichs, die diese Kamera hat (`crate::regler::zeilen`).
     pub fn lesen(&self) -> Vec<crate::regler::Info> {
-        crate::regler::alle()
+        crate::regler::zeilen()
             .into_iter()
             .filter_map(|r| {
+                if r.gruppe == Gruppe::Erweitert {
+                    return self.erweitert_lesen(r);
+                }
                 let (b, auto) = self.bereich(r)?;
                 let stand = self.stand(r).unwrap_or((b.3, false));
                 crate::regler::Info::neu(r, b, auto, stand)
@@ -737,6 +778,12 @@ impl Steuer {
     /// Nur Wert und Auto neu lesen (Bereiche bleiben).
     pub fn nachlesen(&self, liste: &mut [crate::regler::Info]) {
         for i in liste {
+            if i.regler.gruppe == Gruppe::Erweitert {
+                if let Some(n) = self.erweitert_lesen(i.regler) {
+                    i.wert = i.begrenzen(n.wert);
+                }
+                continue;
+            }
             if let Some((w, a)) = self.stand(i.regler) {
                 i.wert = i.begrenzen(w);
                 i.auto = a && i.auto_moeglich;
@@ -752,12 +799,30 @@ impl Steuer {
             MANUELL
         };
         let w = i.begrenzen(wert);
+        if i.regler.gruppe == Gruppe::Erweitert {
+            // nur angebotene Einstellungen (R-05), dann übernehmen
+            if !i.auswahl().iter().any(|(x, _)| *x == w) {
+                return Err(windows::core::Error::from_hresult(
+                    windows::Win32::Foundation::E_INVALIDARG,
+                ));
+            }
+            let c = self.erweiterte(i.regler).ok_or_else(|| {
+                windows::core::Error::from_hresult(windows::Win32::Foundation::E_NOINTERFACE)
+            })?;
+            // SICHER: Aufrufe mit Zahlen; die Nutzdaten der Steuerung bleiben, wie die Kamera
+            // sie hat (beim Auto-Rahmen der zuletzt gesetzte Bildausschnitt).
+            return unsafe {
+                c.SetFlags(w as u64)?;
+                c.CommitSettings()
+            };
+        }
         let id = i.regler.id as i32;
         let fehlt =
             || windows::core::Error::from_hresult(windows::Win32::Foundation::E_NOINTERFACE);
         // SICHER: Aufruf mit Zahlen; Wert liegt im Bereich, den der Treiber gemeldet hat.
         unsafe {
             match i.regler.gruppe {
+                Gruppe::Erweitert => unreachable!("oben behandelt"),
                 Gruppe::Bild => self.bild.as_ref().ok_or_else(fehlt)?.Set(id, w, flags),
                 Gruppe::Kamera => self.kamera.as_ref().ok_or_else(fehlt)?.Set(id, w, flags),
             }
