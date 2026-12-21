@@ -210,6 +210,47 @@ pub fn drehen(quelle: &[u8], b: u32, h: u32, grad: u32, ziel: &mut Vec<u8>) -> (
 /// HRESULT, wenn die Kamera innerhalb des Zeitlimits kein Bild liefert (`ERROR_TIMEOUT`).
 pub const KEINE_BILDER: u32 = 0x8007_05B4;
 
+/// `ERROR_NOT_FOUND`: so scheitert das Öffnen der Kamera, wenn somika vom Netz gestartet
+/// wurde (W-43, 21.12.2026: UNC-Pfad und verbundenes Laufwerk).
+pub const NICHT_GEFUNDEN: u32 = 0x8007_0490;
+
+/// Hinweis, wenn die Kamera bei einem Start vom Netz nicht aufgeht.
+pub const VOM_NETZ: &str = "Windows öffnet die Kamera nicht für Programme, die von einer Netzwerkfreigabe \
+oder einem Netzlaufwerk gestartet werden. Bitte somika auf diesen PC kopieren und von dort starten.";
+
+/// Kurzform für die Statuszeile; der ganze Hinweis steht im Tooltip.
+pub const VOM_NETZ_KURZ: &str = "Vom Netz gestartet: keine Kamera. somika auf diesen PC kopieren.";
+
+/// Woher die exe gestartet wurde, nach ihrem Pfad.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ort {
+    /// `\\server\freigabe\…` oder `\\?\UNC\…`.
+    Freigabe,
+    /// Laufwerksbuchstabe; ob er ein Netzlaufwerk ist, fragt der Windows-Teil.
+    Laufwerk(char),
+    /// Alles andere (z. B. `\\?\Volume{…}`).
+    Anders,
+}
+
+/// Pfad der exe einordnen (reine Funktion).
+pub fn ort(pfad: &str) -> Ort {
+    let ohne = pfad.strip_prefix(r"\\?\").unwrap_or(pfad);
+    let ist_lang = ohne.len() != pfad.len();
+    if ist_lang
+        && ohne
+            .get(..4)
+            .is_some_and(|k| k.eq_ignore_ascii_case(r"UNC\"))
+    {
+        return Ort::Freigabe;
+    }
+    let mut z = ohne.chars();
+    match (z.next(), z.next()) {
+        (Some(b), Some(':')) if b.is_ascii_alphabetic() => Ort::Laufwerk(b.to_ascii_uppercase()),
+        _ if !ist_lang && pfad.starts_with(r"\\") && !pfad.starts_with(r"\\.\") => Ort::Freigabe,
+        _ => Ort::Anders,
+    }
+}
+
 /// Verständlicher Text zu bekannten Fehlern beim Öffnen oder Lesen der Kamera.
 pub fn fehlertext(hresult: u32) -> Option<&'static str> {
     match hresult {
@@ -426,6 +467,20 @@ mod tests {
         assert!(fehlertext(0x8007_0005).unwrap().contains("Datenschutz"));
         assert!(fehlertext(0xC00D_3EA3).unwrap().contains("andere"));
         assert_eq!(fehlertext(0x8000_4005), None);
+    }
+
+    #[test]
+    fn ort_der_exe() {
+        assert_eq!(ort(r"\\pc2\tools\somika.exe"), Ort::Freigabe);
+        assert_eq!(ort(r"\\?\UNC\pc2\tools\somika.exe"), Ort::Freigabe);
+        assert_eq!(ort(r"\\?\unc\pc2\t\somika.exe"), Ort::Freigabe);
+        assert_eq!(ort(r"z:\somika.exe"), Ort::Laufwerk('Z'));
+        assert_eq!(ort(r"\\?\C:\Tools\somika.exe"), Ort::Laufwerk('C'));
+        assert_eq!(ort(r"\\.\pipe\x"), Ort::Anders);
+        assert_eq!(ort(r"\\?\Volume{1}\somika.exe"), Ort::Anders);
+        assert_eq!(ort(""), Ort::Anders);
+        assert!(VOM_NETZ.contains("kopieren") && VOM_NETZ_KURZ.contains("kopieren"));
+        assert!(VOM_NETZ_KURZ.chars().count() <= 70);
         assert_eq!(
             status_text(&t(1280, 720, 30), 0),
             "Vorschau 1280 × 720, 30 Bilder/s"

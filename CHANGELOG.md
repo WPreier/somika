@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.5] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Bildschirmfoto „Vorschau nicht möglich: Element nicht gefunden. (0x80070490)“ beim Start über eine UNC-Freigabe, Antworten auf vier Rückfragen (W-43). Was: Programm, Doku.
+
+* Befund W-43: Von einer Netzwerkfreigabe oder einem Netzlaufwerk gestartet, öffnet Windows für somika keine Kamera. somika muss lokal liegen (Festplatte oder USB-Stick); docs/02 2.4 ergänzt.
+* Bei diesem Fehler steht jetzt „Vom Netz gestartet: keine Kamera. somika auf diesen PC kopieren.“ in der Hinweiszeile (ganzer Text im Tooltip).
+* `vorschau::ort` (1 Test), `system::vom_netz`; windows-Funktion `Win32_Storage_FileSystem` für `GetDriveTypeW` (dieselbe Bibliothek); 86 Tests.
+
 ## [0.3.4] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Ausgabe von `kamera-standard` als Benutzer („Zugriff verweigert“) und als Administrator („Ja das funktioniert“), W-42b. Was: Programm, Doku, CRA.
@@ -414,6 +422,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.5]: https://github.com/WPreier/somika/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/WPreier/somika/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/WPreier/somika/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/WPreier/somika/compare/v0.3.1...v0.3.2

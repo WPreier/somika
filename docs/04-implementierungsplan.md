@@ -475,6 +475,18 @@ Rückmeldung: „Test ok“ und der Text der Hinweiszeile je Kamera, oder die Au
 
 Rückmeldung: „Test ok“ und der Text der Hinweiszeile je Kamera.
 
+**Befund W-43 (21.12.2026, zweiter PC mit OBSBOT Tiny 2 Lite):** Von einer UNC-Freigabe gestartet, zeigt somika die Kamera in der Liste, die Vorschau scheitert aber mit „Element nicht gefunden. (0x80070490)“; lokal gestartet funktioniert sie. Antworten auf die Rückfragen: 0.3.3 vom Netz nicht anders; verbundenes Laufwerk ebenso; unter „Letzte Aktivität“ steht nichts; die Windows-Kamera-App funktioniert. Folgerung: Windows gibt die Kamera an Programme vom Netz nicht frei; das lässt sich in somika nicht beheben (docs/02, 2.4).
+
+**Stand 0.3.5 (21.12.2026):** somika erkennt den Start vom Netz (UNC-Pfad, `\\?\UNC\…` oder Laufwerk vom Typ „Netzlaufwerk“) und schreibt bei `0x80070490` statt „Element nicht gefunden“: „Vom Netz gestartet: keine Kamera. somika auf diesen PC kopieren.“ (ganzer Hinweis im Tooltip). Getestet: `vorschau::ort` (1 neuer Test); 86 Tests.
+
+### So testest Du den Hinweis beim Start vom Netz (ab somika 0.3.5, Test W-43a)
+
+1. Auf dem zweiten PC somika 0.3.5 von der UNC-Freigabe starten: Steht unter der Vorschau „Vom Netz gestartet: keine Kamera. somika auf diesen PC kopieren.“? Zeigt der Tooltip den ganzen Text?
+2. Dasselbe über das verbundene Laufwerk (z. B. `Z:`).
+3. Die exe auf den PC kopieren und von dort starten: Vorschau wie gewohnt?
+
+Rückmeldung: „Test ok“ oder was abweicht.
+
 ## M5 Feinschliff (0.5.0, 5 PT)
 
 Bedienungshilfen (UI Automation prüfen mit Accessibility Insights, Sprachausgabe), Hochkontrast, Tastatur, Englisch, Größen bei 100/150/200/300 %, Leistung (Start, CPU, Speicher), ARM64-Build, Authenticode-Signatur, Benutzerhandbuch.

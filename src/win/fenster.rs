@@ -1539,10 +1539,16 @@ impl KameraAnzeige {
         if mit_fehler {
             let (text, code) = v.fehler();
             self.fehler_code = code;
-            let t = vorschau::fehlertext(code)
-                .map(str::to_string)
-                .unwrap_or_else(|| format!("Vorschau nicht möglich: {text}"));
-            self.status(u, &t);
+            if code == vorschau::NICHT_GEFUNDEN && super::system::vom_netz() {
+                // kurze Zeile, ganzer Hinweis im Tooltip (W-43)
+                self.status(u, vorschau::VOM_NETZ_KURZ);
+                u.tipp_setzen(self.status, vorschau::VOM_NETZ);
+            } else {
+                let t = vorschau::fehlertext(code)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("Vorschau nicht möglich: {text}"));
+                self.status(u, &t);
+            }
         } else {
             self.status(u, "Vorschau beendet.");
         }

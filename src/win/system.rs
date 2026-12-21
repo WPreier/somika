@@ -143,6 +143,25 @@ pub fn dll_suchpfad_haerten() -> windows::core::Result<()> {
     unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) }
 }
 
+/// Wurde somika von einer Netzwerkfreigabe oder einem Netzlaufwerk gestartet? (W-43)
+pub fn vom_netz() -> bool {
+    use crate::vorschau::{Ort, ort};
+    use windows::Win32::Storage::FileSystem::GetDriveTypeW;
+    const DRIVE_REMOTE: u32 = 4;
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    match ort(&exe.to_string_lossy()) {
+        Ort::Freigabe => true,
+        Ort::Laufwerk(b) => {
+            let wurzel = HSTRING::from(format!("{b}:\\"));
+            // SICHER: nullterminierte Zeichenkette, die den Aufruf überlebt.
+            unsafe { GetDriveTypeW(PCWSTR(wurzel.as_ptr())) == DRIVE_REMOTE }
+        }
+        Ort::Anders => false,
+    }
+}
+
 fn reg_text(wurzel: HKEY, pfad: &str, name: &str) -> Wert<String> {
     let mut puffer = [0u16; 512];
     let mut groesse = (puffer.len() * 2) as u32;
