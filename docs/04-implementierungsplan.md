@@ -311,7 +311,7 @@ Begonnen am 20.12.2026 (Auftrag „M3 starten“). Aufteilung:
 | M3-1 | Bereich **Kamera**: Auswahl, Hot-Plug, Live-Vorschau, Statuszeile, Freigabe beim Minimieren, verständliche Fehler, „In Windows öffnen“ | 0.2.1, 0.2.2 | **fertig**, auf WOLFI-W1126 bestanden (W-38, W-38a) |
 | M3-2 | Regler Helligkeit, Kontrast, Weißabgleich (ProcAmp) und Belichtung, Fokus (CameraControl) mit „Auto“; Standardwert per Doppelklick | 0.2.3 | **fertig**, auf WOLFI-W1126 bestanden (W-39) |
 | M3-3 | „Weitere Regler“ (aufklappbar), Netzfrequenz als Auswahl 50/60 Hz, Gegenlicht als Schalter, Belichtung als Zeit (schon 0.2.3) | 0.2.4 bis 0.2.6 | auf WOLFI-W1126 bestanden (W-40, W-40a) |
-| M3-4 | Drehung (`MF_MT_VIDEO_ROTATION`), Zeitlimit für Kameras ohne Bilder | 0.2.7 | gebaut, Test W-41 offen |
+| M3-4 | Drehung (`MF_MT_VIDEO_ROTATION`), Zeitlimit für Kameras ohne Bilder; Schwenken/Neigen ohne Sperre | 0.2.7, 0.2.8 | gebaut, Test W-41a offen |
 | M3-5 | Sicherheitsaudit M3 und **0.3.0** | 0.3.0 | offen |
 
 **Stand 0.2.1 (20.12.2026):** **M3-1.** Die rechte Spalte zeigt jetzt den Bereich **KAMERA** (Alt+K springt zur Auswahl): Gerät, darunter die **Live-Vorschau**, eine Statuszeile und die Knöpfe **Vorschau anhalten** (Alt+C) und **In Windows öffnen** (Alt+Ö). Die Vorschau startet von selbst, sobald das Fenster sichtbar ist (wie die Pegelanzeige, F-14; Rückfrage F-15), und endet beim Minimieren (R-04): Dann ist die Kamera für andere Programme frei, die Kamera-LED geht aus. somika wählt das größte Format bis 1280 × 720 mit mindestens 15 Bildern/s, lässt es von Windows in RGB32 umwandeln und malt es mit GDI, Seitenverhältnis wie die Kamera, höchstens 55 % der Fensterhöhe (`src/vorschau.rs`, `src/win/vorschau.rs`, `layout::kamera`, alles außer dem Windows-Teil unter Linux getestet). Die Statuszeile zeigt Format und Bildrate („Vorschau 1280 × 720, 30 Bilder/s“) oder einen verständlichen Fehler: Kamera von einer anderen App belegt, getrennt, vom Windows-Datenschutz gesperrt (dann öffnet „In Windows öffnen“ Datenschutz › Kamera). Neue oder abgezogene Kameras erkennt somika ohne Neustart (`WM_DEVICECHANGE`, nach 500 ms nachlesen). Kein Bild wird gespeichert, nichts verlässt den Rechner. **Nächster Schritt:** Test W-38 auf WOLFI-W1126, dann M3-2 (Regler).
@@ -354,6 +354,19 @@ Rückmeldung: „Test ok“ oder was anders war.
 3. Vorschau 2 Minuten laufen lassen, auch bei wenig Licht (Hand vor die Linse): Läuft sie weiter, ohne dass „liefert keine Bilder“ erscheint?
 4. Kamera abziehen: Steht wie bisher „Die Kamera wurde getrennt.“?
 5. Falls Du ein Tablet oder einen 2-in-1-Rechner mit eingebauter Kamera hast (freiwillig): Steht das Bild dort aufrecht, auch hochkant gehalten?
+
+Rückmeldung: „Test ok“ oder was anders war.
+
+**W-41 am 21.12.2026 mit 0.2.7, getestet mit der OBSBOT Tiny 2:** „Wenn ich den Zoomregler nach links ziehe kann ich Schwenken und Drehen nicht mehr bedienen. Nur einen Millimeter nach rechts und es funktioniert wieder. Drehen hat gar keine Funktion.“ Befund: (1) Die Sperre von Schwenken und Neigen bei Zoom ganz draußen (seit 0.2.4) stammt von der C920, die nur digital schwenkt (Befund W-12). Die Tiny 2 hat einen Motor (Gimbal) und schwenkt und neigt bei jedem Zoom; somika kann über die Windows-Schnittstelle nicht erkennen, ob eine Kamera einen Motor hat. (2) „Drehen“ (`CameraControl_Roll`) meldet die Tiny 2 mit Bereich, sie hat aber nur zwei Motorachsen (Schwenken, Neigen) und dreht das Bild nicht. Auch das kann somika nicht erkennen: Der Treiber nimmt den Wert an.
+
+**Stand 0.2.8 (21.12.2026):** Schwenken und Neigen sind **nie mehr gesperrt**. Der Tooltip sagt: „Bei Kameras ohne Motor wirkt es nur, wenn hineingezoomt ist.“ „Drehen“ bleibt sichtbar, weil andere Kameras es wirklich können; der Tooltip sagt: „Manche Kameras melden diesen Regler, ohne das Bild zu drehen.“ `regler::gesperrt` entfällt, neu `regler::hinweis` (sein Test ersetzt den alten); 78 Tests. **Test W-41a mit 0.2.8** (dazu die Schritte von W-41 mit der C920, falls noch nicht gemacht).
+
+### So testest Du Schwenken und Neigen ohne Zoom (ab somika 0.2.8, Test W-41a)
+
+1. OBSBOT Tiny 2 wählen, „▸ Weitere Regler“ aufklappen, Zoom ganz nach links (Doppelklick).
+2. Schwenken und Neigen ziehen: Bewegt sich der Kopf der Kamera?
+3. Maus auf Schwenken und auf Drehen halten: Stehen die Hinweise im Tooltip?
+4. Mit der C920: Lassen sich Schwenken und Neigen bei Zoom ganz links ziehen, ohne dass etwas passiert, und wirken sie hineingezoomt?
 
 Rückmeldung: „Test ok“ oder was anders war.
 

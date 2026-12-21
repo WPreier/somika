@@ -9,4 +9,5 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M3 (Ve
 | 20.12.2026 | **WOLFI-W1126** | 0.2.3 | Kamera-Regler mit Auto und Doppelklick (W-39): **bestanden** (Rückmeldung „Test ok weiter“) | – |
 | 21.12.2026 | **WOLFI-W1126** | 0.2.5 | Weitere Regler, Gegenlicht, Netzfrequenz, Zoom mit Schwenken/Neigen (W-40): **Regler bestanden, Darstellung beim Höhe-Ändern fehlerhaft** (Rückmeldung „Die Regler funktionieren alle, aber wenn ich die Höhe des Fensters ändere überschreiben sich regler und Buttons im Kamerateil gegenseitig …“) → W-40a | – |
 | 21.12.2026 | **WOLFI-W1126** | 0.2.6 | Darstellung im Kamerabereich beim Ändern der Fensterhöhe (W-40a): **bestanden** (Rückmeldung „Test ok weiter“) | – |
-| – | **WOLFI-W1126** | 0.2.7 | Drehung, Zeitlimit, Anhalten während des Wartens (W-41): **offen** | – |
+| 21.12.2026 | **WOLFI-W1126** | 0.2.7 | Mit OBSBOT Tiny 2 (W-41): **Fehler** – Schwenken/Neigen bei Zoom ganz links gesperrt, obwohl die Kamera einen Motor hat; „Drehen“ ohne Wirkung (Rückmeldung „Wenn ich den Zoomregler nach links ziehe kann ich Schwenken und Drehen nicht mehr bedienen … Drehen hat gar keine Funktion“) → W-41a | – |
+| – | **WOLFI-W1126** | 0.2.8 | Schwenken und Neigen ohne Zoom, Hinweise im Tooltip (W-41a); Drehung und Zeitlimit mit der C920 (Schritte W-41) | – |

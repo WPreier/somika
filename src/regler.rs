@@ -5,8 +5,8 @@
 //! Anzeige mit Einheit. Ohne Windows-Code, daher auch unter Linux getestet.
 //!
 //! Ab 0.2.4 (M3-3) auch die **weiteren Regler** (aufklappbar), Schalter für Regler mit dem
-//! Bereich 0–1 (Gegenlicht, Farbe ein), die Auswahl für die Netzfrequenz und die Sperre von
-//! Schwenken und Neigen, solange der Zoom ganz draußen steht.
+//! Bereich 0–1 (Gegenlicht, Farbe ein) und die Auswahl für die Netzfrequenz. Ab 0.2.8 sind
+//! Schwenken und Neigen nie gesperrt (Kameras mit Motor, W-41); `hinweis` erklärt im Tooltip.
 //!
 //! Die Werte kommen vom Treiber (`GetRange`, `Get`) und werden nie ungeprüft benutzt (R-05):
 //! unsinnige Bereiche fallen weg, Schritte unter 1 gelten als 1, Werte werden in den Bereich
@@ -208,19 +208,18 @@ pub fn belichtung(w: i32) -> String {
     }
 }
 
-/// Ist Regler `i` gerade gesperrt, weil ein anderer es verlangt? Schwenken und Neigen wirken nur,
-/// wenn hineingezoomt ist (W-12): Steht der Zoom auf dem kleinsten Wert, sind sie gesperrt.
-pub fn gesperrt(liste: &[Info], i: usize) -> bool {
-    let Some(x) = liste.get(i) else {
-        return false;
-    };
-    if !matches!(x.regler.schluessel, "schwenken" | "neigen") {
-        return false;
+/// Zusatz im Tooltip für Regler, die je nach Kamera anders oder gar nicht wirken. Bis 0.2.7 waren
+/// Schwenken und Neigen ohne Zoom gesperrt (Befund W-12, C920: Schwenken ist dort digital); bei
+/// Kameras mit Motor wie der OBSBOT Tiny 2 wirken sie aber auch ohne Zoom (W-41), daher ab 0.2.8
+/// nur noch ein Hinweis.
+pub fn hinweis(schluessel: &str) -> &'static str {
+    match schluessel {
+        "schwenken" | "neigen" => " Bei Kameras ohne Motor wirkt es nur, wenn hineingezoomt ist.",
+        "drehen" => {
+            " Manche Kameras melden diesen Regler, ohne das Bild zu drehen (z. B. Kameras mit Schwenk-Neige-Motor ohne Drehachse)."
+        }
+        _ => "",
     }
-    liste
-        .iter()
-        .find(|z| z.regler.schluessel == "zoom")
-        .is_some_and(|z| z.wert <= z.min)
 }
 
 /// Zeigen zwei Listen dieselben Regler (dann nur Werte nachführen, kein neues Layout)?
@@ -330,19 +329,11 @@ mod tests {
     }
 
     #[test]
-    fn schwenken_nur_mit_zoom() {
-        let mut l = vec![
-            info("zoom", (100, 500, 1, 100), false),
-            info("schwenken", (-10, 10, 1, 0), false),
-            info("neigen", (-10, 10, 1, 0), false),
-            info("fokus", (0, 250, 5, 0), true),
-        ];
-        assert!(gesperrt(&l, 1) && gesperrt(&l, 2));
-        assert!(!gesperrt(&l, 0) && !gesperrt(&l, 3) && !gesperrt(&l, 9));
-        l[0].wert = 200;
-        assert!(!gesperrt(&l, 1) && !gesperrt(&l, 2));
-        // ohne Zoom nie gesperrt
-        assert!(!gesperrt(&l[1..], 0));
+    fn hinweise() {
+        assert!(hinweis("schwenken").contains("ohne Motor"));
+        assert_eq!(hinweis("neigen"), hinweis("schwenken"));
+        assert!(hinweis("drehen").contains("ohne das Bild zu drehen"));
+        assert_eq!(hinweis("zoom"), "");
     }
 
     #[test]

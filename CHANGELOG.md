@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.2.8] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Ich habe mit Obsbot Tine 2 getestet. Wenn ich den Zoomregler nach links ziehe kann ich Schwenken und Drehen nicht mehr bedienen. Nur einen Millimeter nach rechts und es funktioniert wieder. Drehen hat gar keine Funktion“. Was: Programm, Doku.
+
+* **Schwenken und Neigen** sind nicht mehr gesperrt, wenn der Zoom ganz draußen steht: Kameras mit Motor (OBSBOT Tiny 2) schwenken bei jedem Zoom. Der Tooltip sagt, dass Kameras ohne Motor (C920) nur hineingezoomt schwenken.
+* **Drehen:** Hinweis im Tooltip, dass manche Kameras den Regler melden, ohne das Bild zu drehen (die Tiny 2 hat keine Drehachse).
+* `regler::gesperrt` entfällt, neu `regler::hinweis`; 78 Tests.
+
 ## [0.2.7] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-40a mit 0.2.6 bestanden). Was: Programm, Doku, CRA.
@@ -365,6 +373,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.2.8]: https://github.com/WPreier/somika/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/WPreier/somika/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/WPreier/somika/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/WPreier/somika/compare/v0.2.3...v0.2.5

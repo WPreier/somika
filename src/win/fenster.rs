@@ -1130,11 +1130,7 @@ impl KameraAnzeige {
                     senden(z.regler, TBM_SETRANGEMIN, 0, 0);
                     senden(z.regler, TBM_SETRANGEMAX, 1, i.stellungen() as isize);
                     senden(z.regler, TBM_SETPAGESIZE, 0, i.seite() as isize);
-                    let extra = if matches!(i.regler.schluessel, "schwenken" | "neigen") {
-                        " Wirkt nur, wenn hineingezoomt ist."
-                    } else {
-                        ""
-                    };
+                    let extra = regler::hinweis(i.regler.schluessel);
                     u.tipp_setzen(
                         z.regler,
                         &format!(
@@ -1171,8 +1167,8 @@ impl KameraAnzeige {
         // SICHER: Aufruf ohne Zeiger.
         let gezogen = unsafe { GetCapture() };
         let haken = |an: bool| if an { BST_CHECKED.0 as usize } else { 0 };
-        for (n, (z, i)) in self.zeilen.iter().zip(&self.stand).enumerate() {
-            let frei = laeuft && !regler::gesperrt(&self.stand, n);
+        for (z, i) in self.zeilen.iter().zip(&self.stand) {
+            let frei = laeuft;
             match i.art() {
                 Art::Regler => {
                     if z.regler != gezogen {
