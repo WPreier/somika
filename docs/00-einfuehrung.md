@@ -1,6 +1,6 @@
 # 0 Einführung: somika in einfachen Worten
 
-Stand 0.3.3 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
+Stand 0.3.4 (21.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.
 
 ## Was ist somika?
 
@@ -73,7 +73,8 @@ Hersteller ist **Wolfgang Preier, Penguin Power Communication (PPC)** in Pilgers
 | **0.3.0** | **M3 abgeschlossen:** Kamera mit Vorschau, Drehung, Zeitlimit, Reglern und weiteren Reglern; Sicherheitsaudit | fertig (21.12.2026), ohne Code-Signatur |
 | 0.3.1 | M4-1: Kamerawerte „Für alle Apps speichern“ und „↺“ (Frame Server) | fertig (21.12.2026), W-42: Speichern scheiterte mit 0x8007000D, sonst in Ordnung (W-42a) |
 | 0.3.2 | Für alle Apps speichern: jeder Wert einzeln, abgelehnte werden genannt | fertig (21.12.2026), W-42a: „Zugriff verweigert“ (W-42b) |
-| 0.3.3 | Für alle Apps speichern: Vorschau dabei kurz angehalten, Ergebnis in der Hinweiszeile | fertig (21.12.2026), Test W-42b offen |
+| 0.3.3 | Für alle Apps speichern: Vorschau dabei kurz angehalten, Ergebnis in der Hinweiszeile | fertig (21.12.2026), W-42b: braucht Administratorrechte |
+| 0.3.4 | Für alle Apps speichern und „↺“ mit UAC-Abfrage (`somika --admin`) | fertig (21.12.2026), Test W-42c offen |
 | 0.4.0 bis 0.5.0 | Kamera erweitert und Administrator-Aktionen (M4), Feinschliff (M5) | geplant |
 | 1.0.0 | erste fertige Version, ab dann 5 Jahre Sicherheitsupdates | geplant (Frühjahr 2027) |
 

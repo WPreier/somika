@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.3.4] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Ausgabe von `kamera-standard` als Benutzer („Zugriff verweigert“) und als Administrator („Ja das funktioniert“), W-42b. Was: Programm, Doku, CRA.
+
+* **Administrator-Aufruf** `somika --admin` (aus M4-3 vorgezogen, R-03): „Für alle Apps speichern“ und „↺“ mit Schild-Symbol starten nur diese eine Aktion mit UAC-Abfrage; der erhöhte Prozess prüft Aktion, Kamera, Regler und Werte selbst (gegen die Bereiche der Kamera), öffnet kein Fenster und meldet das Ergebnis als Zahl.
+* Befund W-42b: Kamera-Standardwerte schreiben braucht Administratorrechte; Angabe aus M0-4 in docs/01 und docs/m0 korrigiert.
+* `kamera-standard` nennt bei „Zugriff verweigert“ den Grund.
+* Neues Modul `src/admin.rs` (5 Tests), `src/win/admin.rs`; 85 Tests.
+
 ## [0.3.3] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: Bildschirmfoto „Frame Server: nicht gespeichert (Zugriff verweigert (0x80070005))“ (W-42a). Was: Programm, Doku.
@@ -405,6 +414,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.3.4]: https://github.com/WPreier/somika/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/WPreier/somika/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/WPreier/somika/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/WPreier/somika/compare/v0.3.0...v0.3.1

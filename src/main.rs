@@ -42,6 +42,7 @@ fn schreiben(t: &str, fehler: bool) {
     }
 }
 
+mod admin;
 mod ausgabe;
 mod bericht;
 mod einstellungen;
@@ -134,6 +135,20 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+    // Administrator-Aufruf aus dem Fenster (ab 0.3.4, R-03): ohne Konsole, ohne Fenster, nur
+    // eine geprüfte Aktion; Ergebnis als Rückgabewert
+    #[cfg(windows)]
+    if argumente.first().map(String::as_str) == Some("--admin") {
+        if win::system::dll_suchpfad_haerten().is_err() {
+            return ExitCode::from(admin::FRAME_SERVER as u8);
+        }
+        let teile: Vec<&str> = argumente[1..].iter().map(String::as_str).collect();
+        let code = match admin::lesen(&teile) {
+            Ok(a) => win::admin::ausfuehren(&a),
+            Err(_) => admin::ARGUMENTE,
+        };
+        return ExitCode::from(code as u8);
     }
     #[cfg(windows)]
     win::system::konsole_verbinden();

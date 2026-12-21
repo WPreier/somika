@@ -491,6 +491,23 @@ fn eintrag_schreiben(
     }
 }
 
+/// HRESULT von `ERROR_DEVICE_NOT_CONNECTED`: keine Kamera mit diesem Link.
+pub const NICHT_VERBUNDEN: u32 = 0x8007_048F;
+
+/// Regler der Kamera mit diesem Link (Bereiche, jetzige Werte); öffnet sie dazu kurz. Für den
+/// erhöhten Prozess, der dem Aufrufer die Bereiche nicht glaubt (ab 0.3.4, R-03).
+pub fn regler_von(link: &str) -> Result<Vec<crate::regler::Info>> {
+    let a = aktivierung_zu(link)?;
+    // SICHER: öffnet die Kamera; Shutdown folgt unten in jedem Fall.
+    let quelle = unsafe { a.ActivateObject::<IMFMediaSource>()? };
+    let liste = Steuer::neu(&quelle).lesen();
+    // SICHER: Quelle wird danach nicht mehr benutzt.
+    let _ = unsafe { quelle.Shutdown() };
+    // SICHER: gibt die von ActivateObject angelegten Objekte frei.
+    let _ = unsafe { a.ShutdownObject() };
+    Ok(liste)
+}
+
 /// Die Kamera mit diesem symbolischen Link (für den Frame Server).
 fn aktivierung_zu(link: &str) -> Result<IMFActivate> {
     aktivierungen()?
@@ -500,9 +517,7 @@ fn aktivierung_zu(link: &str) -> Result<IMFActivate> {
                 .is_ok_and(|l| l.eq_ignore_ascii_case(link))
         })
         .ok_or_else(|| {
-            windows::core::Error::from_hresult(windows::core::HRESULT(
-                0x8007_048F_u32 as i32, // ERROR_DEVICE_NOT_CONNECTED
-            ))
+            windows::core::Error::from_hresult(windows::core::HRESULT(NICHT_VERBUNDEN as i32))
         })
 }
 
@@ -612,7 +627,17 @@ pub fn standardwert_aendern(
     })();
     // SICHER: Objekt wird danach nicht mehr benutzt.
     unsafe { k.Shutdown() };
-    ergebnis.map_err(|e| fehler(&e))?;
+    ergebnis.map_err(|e| {
+        if e.code() == windows::Win32::Foundation::E_ACCESSDENIED {
+            // Befund W-42b: Windows speichert Kamera-Standardwerte nur mit Administratorrechten
+            format!(
+                "{} – braucht Administratorrechte (Eingabeaufforderung „Als Administrator ausführen“)",
+                fehler(&e)
+            )
+        } else {
+            fehler(&e)
+        }
+    })?;
     Ok(match aktion {
         StandardAktion::Setzen(w) => format!(
             "{name}: {} = {w} als Standard für alle Apps gespeichert.\n\

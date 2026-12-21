@@ -417,9 +417,9 @@ Begonnen am 21.12.2026 (Auftrag „M4 starten“). Aufteilung:
 
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
-| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.3 | gebaut, Test W-42b offen |
+| M4-1 | Kamera: **„Für alle Apps speichern“** und **„↺“** (Standardwerte des Frame Servers, wie Einstellungen › Kameras) | 0.3.1 bis 0.3.4 | gebaut, Test W-42c offen |
 | M4-2 | Erweiterte Steuerungen: **Video-HDR**, Windows Studio Effects (Hintergrund, Blickkontakt, Auto-Rahmen) nur, wenn die Kamera sie meldet (auf WOLFI-W1126 nicht vorhanden, F-11, R-11) | 0.3.4 | offen |
-| M4-3 | Administrator-Aufruf `somika --admin <aktion> <gerät>` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03); erste Aktion: Audiogerät deaktivieren/aktivieren | 0.3.5 | offen |
+| M4-3 | Administrator-Aufruf `somika --admin <aktion> …` mit UAC: feste Aktionsliste, Prüfung im erhöhten Prozess (R-03) (**vorgezogen in 0.3.4** für die Kamera-Standardwerte); weitere Aktion: Audiogerät deaktivieren/aktivieren | 0.3.4, 0.3.5 | Aufruf gebaut, Audiogerät offen |
 | M4-4 | weitere Administrator-Aktionen: Audioverbesserungen ein/aus, Gerät umbenennen; Schild-Symbol im Fenster | 0.3.6 | offen |
 | M4-5 | Sicherheitsaudit M4 und **0.4.0** | 0.4.0 | offen |
 
@@ -459,6 +459,21 @@ Rückmeldung: „Test ok“ und die zwei Statuszeilen.
 4. **Nur falls es wieder „Zugriff verweigert“ meldet:** somika schließen, in einer normalen Eingabeaufforderung (nicht „als Administrator“) im Ordner der exe `somika-0.3.3-x64.exe kamera-standard` und dann `somika-0.3.3-x64.exe kamera-standard 1 helligkeit 150` ausführen und die Ausgabe schicken (danach `… kamera-standard 1 helligkeit entfernen`). Das ist der Weg, der in M0-4 funktionierte.
 
 Rückmeldung: „Test ok“ und der Text der Hinweiszeile je Kamera, oder die Ausgabe aus Schritt 4.
+
+**W-42b am 21.12.2026 mit 0.3.3:** Auch mit angehaltener Vorschau „Zugriff verweigert“. Schritt 4: `kamera-standard` listet für die C920 gespeicherte Werte (Helligkeit = 200 aus M0-4, Weißabgleich = 3000), `kamera-standard 1 helligkeit 150` in einer **normalen** Eingabeaufforderung: „Fehler: Zugriff verweigert (0x80070005)“; in einer Eingabeaufforderung **als Administrator** gespeichert und wieder entfernt („Ja das funktioniert“). **Befund:** Windows speichert Kamera-Standardwerte (`SaveDefaults`) nur mit Administratorrechten; der M0-4-Test (W-21) lief offenbar als Administrator, die Angabe „ohne Administratorrechte“ in docs/01 und docs/m0 war falsch und ist korrigiert. Die Windows-Einstellungen können es trotzdem, vermutlich weil sie über einen Systemdienst gehen (nicht geprüft).
+
+**Stand 0.3.4 (21.12.2026):** Der **Administrator-Aufruf** aus M4-3 ist vorgezogen. „Für alle Apps speichern“ und „↺“ tragen das **Schild-Symbol** von Windows. Ein Klick hält die Vorschau kurz an und startet `somika.exe --admin kamera-vorgaben "<Kamera>" helligkeit=150 fokus=auto …` (bzw. `kamera-vorgaben-entfernen "<Kamera>"`) mit **UAC-Abfrage**; nur diese eine Aktion läuft erhöht, ohne Fenster, und meldet ihr Ergebnis als Zahl. Der erhöhte Prozess glaubt dem Aufrufer nichts: Er prüft Aktion, Kamera (muss in der aktuellen Aufzählung stehen), Regler (nur bekannte, jeder einmal, höchstens 32) und Werte (gegen die Bereiche, die er selbst von der Kamera liest), siehe R-03. Ergebnis in der Hinweiszeile, z. B. „HD Pro Webcam C920: 12 Werte als Standard für alle Apps gespeichert.“, „… 11 von 12 Werten …; 1 nahm Windows nicht an.“ oder „Abgebrochen: Ohne Administratorrechte speichert Windows keine Kamera-Standardwerte.“. Der Befehl `kamera-standard` sagt bei „Zugriff verweigert“ jetzt dazu, dass er Administratorrechte braucht. Getestet: `admin` (5 neue Tests: Links, Lesen und Bauen, Ablehnen, Prüfen gegen die Kamera, Texte); 85 Tests. **Test W-42c mit 0.3.4.**
+
+### So testest Du „Für alle Apps speichern“ mit UAC (ab somika 0.3.4, Test W-42c)
+
+1. somika (normal, nicht als Administrator) starten, C920. Haben „Für alle Apps speichern“ und „↺“ das blau-gelbe Schild?
+2. Helligkeit höher, „Für alle Apps speichern“: Kommt die UAC-Abfrage (Programm somika, Herausgeber unbekannt, solange die exe nicht signiert ist)? **Ja**: Was steht in der Hinweiszeile unten? Kommt die Vorschau wieder?
+3. Noch einmal, in der UAC-Abfrage **Nein**: Steht „Abgebrochen: …“?
+4. somika schließen, Windows-Kamera-App: Ist das Bild heller? Einstellungen › Kameras › C920: Helligkeit wie gespeichert?
+5. „↺“: zuerst die Rückfrage von somika, dann UAC; danach Kamera-App: wieder normal?
+6. Dasselbe mit der OBSBOT Tiny 2 (Kopf nach links, speichern, Kamera-App).
+
+Rückmeldung: „Test ok“ und der Text der Hinweiszeile je Kamera.
 
 ## M5 Feinschliff (0.5.0, 5 PT)
 

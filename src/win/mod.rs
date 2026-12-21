@@ -4,6 +4,7 @@
 //! Alle Aufrufe von Windows. Nur in diesem Modul (und seinen Untermodulen) steht `unsafe`;
 //! jede Stelle trägt einen Kommentar `SICHER:` mit der Begründung.
 
+pub mod admin;
 pub mod anhoeren;
 pub mod audio;
 pub mod com;

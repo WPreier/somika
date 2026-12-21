@@ -493,7 +493,8 @@ pub fn kamera(
     let win_b = m.knopf.max(160).min(s.rechts() - win_x).max(0);
     // zweite Knopfzeile: „Für alle Apps speichern“ und „↺“
     let zweite_y = knopf_y + schritt;
-    let ent_b = 40.min(s.b);
+    // „↺“ mit Schild-Symbol (UAC)
+    let ent_b = 52.min(s.b);
     let std_b = m.knopf.max(190).min(s.b - ent_b - 8).max(0);
     let standard = Rechteck::neu(s.x, zweite_y, std_b, z);
     let entfernen = Rechteck::neu(standard.rechts() + 8, zweite_y, ent_b, z);

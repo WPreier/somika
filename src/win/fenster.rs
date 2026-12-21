@@ -41,6 +41,7 @@ use super::testton::{self, WM_TESTTON_ENDE};
 use super::topologie::Verstaerkung;
 use super::vorschau::WM_REGLER;
 use super::vorschau::{Vorschau, WM_BILD, WM_VORSCHAU_ENDE};
+use crate::admin;
 use crate::ausgabe;
 use crate::einstellungen::{self, Fensterlage};
 use crate::farben::{self, Modus};
@@ -71,6 +72,7 @@ use windows::Win32::Graphics::Gdi::{
     ReleaseDC, SelectObject, SetBkColor, SetTextColor,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Controls::BCM_SETSHIELD;
 use windows::Win32::UI::Controls::{
     BST_CHECKED, DRAWITEMSTRUCT, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX,
     InitCommonControlsEx, SetWindowTheme, TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX,
@@ -1587,9 +1589,9 @@ impl KameraAnzeige {
         self.status(
             u,
             if speichern {
-                "Vorschau kurz angehalten: speichere für alle Apps …"
+                "Vorschau kurz angehalten: Windows fragt nach Administratorrechten zum Speichern …"
             } else {
-                "Vorschau kurz angehalten: entferne gespeicherte Werte …"
+                "Vorschau kurz angehalten: Windows fragt nach Administratorrechten zum Entfernen …"
             },
         );
         let ziel = hwnd.0 as isize;
@@ -1599,23 +1601,19 @@ impl KameraAnzeige {
                 // Bei offener Kamera lehnt der Frame Server mit „Zugriff verweigert“ ab (W-42a):
                 // erst warten, bis die angehaltene Vorschau sie freigegeben hat (Wache: 200 ms)
                 std::thread::sleep(std::time::Duration::from_millis(1000));
-                let ergebnis = (|| -> windows::core::Result<String> {
-                    let _com = super::com::Com::starten()?;
-                    let _mf = MediaFoundation::starten()?;
-                    if speichern {
-                        let (gut, schlecht) = kamera::vorgaben_speichern(&link, &vorgaben)?;
-                        Ok(regler::speicher_text(&name, gut.len(), &schlecht))
-                    } else {
-                        kamera::vorgaben_entfernen(&link)?;
-                        Ok(format!(
-                            "{name}: gespeicherte Standardwerte entfernt; die Kamera nimmt beim \
-                             nächsten Öffnen wieder ihre eigenen."
-                        ))
-                    }
-                })();
-                let text = ergebnis.unwrap_or_else(|e| {
-                    format!("Frame Server: nicht gespeichert ({})", fehler(&e))
-                });
+                // Windows speichert Kamera-Standardwerte nur mit Administratorrechten (W-42b):
+                // genau diese eine Aktion als `somika --admin …` mit UAC-Abfrage (R-03)
+                let (auftrag, anzahl) = if speichern {
+                    (admin::auftrag(&link, &vorgaben), vorgaben.len())
+                } else {
+                    (admin::Auftrag::Entfernen { link }, 0)
+                };
+                let ergebnis =
+                    super::com::Com::starten_sta().and_then(|_com| super::admin::starten(&auftrag));
+                let text = match ergebnis {
+                    Ok(code) => admin::ergebnis_text(&name, anzahl, code),
+                    Err(e) => format!("{name}: nicht gespeichert ({})", fehler(&e)),
+                };
                 let p = Box::into_raw(Box::new(text));
                 let hwnd = HWND(ziel as *mut core::ffi::c_void);
                 // SICHER: Nachricht an das Fenster; der Zeiger stammt aus `Box::into_raw` und
@@ -3609,14 +3607,19 @@ pub fn starten(version: &str) -> Result<(), String> {
         z.kamera.anhalten,
         "Hält die Vorschau an und gibt die Kamera frei. Beim Minimieren hält somika sie selbst an.",
     );
+    // Schild-Symbol: diese zwei Knöpfe fragen nach Administratorrechten (ab 0.3.4)
+    for k in [z.kamera.standard, z.kamera.entfernen] {
+        senden(k, BCM_SETSHIELD, 0, 1);
+    }
     z.u().tipp_setzen(
         z.kamera.standard,
         "Speichert die jetzigen Werte als Standard für alle Apps (wie Einstellungen › Kameras); \
-         sie gelten, sobald eine App die Kamera öffnet.",
+         sie gelten, sobald eine App die Kamera öffnet. Braucht Administratorrechte (UAC).",
     );
     z.u().tipp_setzen(
         z.kamera.entfernen,
-        "Gespeicherte Standardwerte dieser Kamera entfernen (für alle Apps)",
+        "Gespeicherte Standardwerte dieser Kamera entfernen (für alle Apps; braucht \
+         Administratorrechte)",
     );
     z.u().tipp_setzen(
         z.kamera.windows,
