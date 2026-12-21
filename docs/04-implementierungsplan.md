@@ -590,8 +590,8 @@ Begonnen am 21.12.2026 mit einem Wunsch des Herstellers: „Überlege bitte eine
 | Aufgabe | Inhalt | Version | Stand |
 |---|---|---|---|
 | M5-1 | **Großes Kamerafenster**: eigenes Fenster mit Eintrag in der Taskleiste, Vollbild, Spiegeln, Drittel-Raster, Immer im Vordergrund; bis 1920 × 1080, solange es offen und groß ist | 0.4.2 | **erledigt**, W-49 bestanden |
-| M5-2 | Bildlauf für sehr kleine Fenster (Audit M-7), Größen bei 100/150/200/300 % | 0.4.3 | gebaut, Test W-50 offen |
-| M5-3 | Bedienungshilfen, Hochkontrast, Tastatur, Sprachausgabe | – | offen |
+| M5-2 | Bildlauf für sehr kleine Fenster (Audit M-7), Größen bei 100/150/200/300 % | 0.4.3 | **erledigt**, W-50 bestanden |
+| M5-3 | Bedienungshilfen, Hochkontrast, Tastatur, Sprachausgabe | 0.4.4 | gebaut, Test W-51 offen |
 | M5-4 | Englische Oberfläche | – | offen |
 | M5-5 | Leistung messen (Start, CPU, Speicher; auch das große Fenster bei 4K), ARM64 | – | offen |
 | M5-6 | Benutzerhandbuch (A-13), Signatur (F-09), Sicherheitsaudit M5 und **0.5.0** | 0.5.0 | offen |
@@ -628,6 +628,24 @@ Rückmeldung: „Test ok“, und die CPU-Zahl aus Schritt 9.
 8. Fenster wieder groß: Verschwindet die Leiste, und steht alles wie vorher?
 
 Rückmeldung: „Test ok“, oder was bei welcher Skalierung und Fenstergröße nicht passt (Bildschirmfoto hilft).
+
+**Ergebnis W-50:** bestanden am 21.12.2026 („Test ok weiter“). Damit ist Audit-Maßnahme M-7 erledigt.
+
+**Stand 0.4.4 (21.12.2026):** **M5-3, Bedienungshilfen.** somika verwendet die Steuerelemente von Windows; Tastatur (Tab, Zugriffstasten mit Alt), Hochkontrast und Bildschirmleser funktionieren damit grundsätzlich seit M1. Den Namen, den ein Bildschirmleser vorliest, nimmt Windows aber aus der Beschriftung *vor* dem Steuerelement, und das reichte an mehreren Stellen nicht: Im Mixer hießen alle Kästchen nur „Stumm“, Kamera-Schalter und -Auswahllisten (z. B. Netzfrequenz) hatten gar keinen Namen, und Ausgabe und Eingabe ließen sich nicht unterscheiden („Gerät“, „Lautstärke“, „Stumm“ doppelt). Neu (Modul `src/win/zugang.rs`): somika setzt die Namen ausdrücklich mit der *dynamischen Annotation* von Windows (`IAccPropServices` aus oleacc, über COM mit vollem Pfad geladen, keine neue Abhängigkeit): „Ausgabe: Gerät“, „Ausgabe: Lautstärke“, „Ausgabe: Stumm“, „Eingabe: …“, „Eingabe: Pegel“, im Mixer „Lautstärke ‹App›“ und „Stumm ‹App›“, bei der Kamera „‹Regler›“, „‹Regler› ein“, „‹Regler› automatisch“, dazu „Kamerabild (Doppelklick: groß)“. Die **Hinweiszeile** ist eine *Live-Region*: Ändert sich ihr Text, liest der Bildschirmleser ihn vor, ohne dass der Fokus wandert (z. B. „Gespeichert“ oder eine Fehlermeldung). Im **Hochkontrast** zeigt die Vorschau ohne Bild die Farben von Windows statt Grau auf Schwarz. Nicht automatisch prüfbar (braucht Windows und einen Bildschirmleser); 98 Tests unverändert grün. **Test W-51 mit 0.4.4.**
+
+### So testest Du die Bedienungshilfen (ab somika 0.4.4, Test W-51)
+
+Sprachausgabe ein/aus: **Windows + Strg + Eingabe**. Hochkontrast ein/aus: **linke Alt + linke Umschalt + Druck**.
+
+1. somika starten, Sprachausgabe einschalten. Mit **Tab** durch die Ausgabe gehen: Sagt sie „Ausgabe: Gerät“, „Ausgabe: Lautstärke“ mit Wert, „Ausgabe: Stumm, Kontrollkästchen“? Ebenso in der Eingabe „Eingabe: …“?
+2. Im Lautstärkemixer (Alt+X springt hin): Sagt sie bei jedem Regler „Lautstärke ‹App›“ und bei jedem Kästchen „Stumm ‹App›“?
+3. Kamera, „Weitere Regler“ aufklappen: Haben alle Regler, die Auto-Kästchen („Helligkeit automatisch“), die Schalter und die Auswahllisten (Netzfrequenz) einen Namen?
+4. Etwas auslösen, das die Hinweiszeile ändert (z. B. „Als Standard“ oder bei der Kamera „Für alle Apps speichern“ und dann abbrechen): Liest die Sprachausgabe die Meldung von selbst vor, ohne dass Du dorthin gehst?
+5. Nur mit der Tastatur: Alle Zugriffstasten (Alt+unterstrichener Buchstabe) erreichen ihr Feld? F11 öffnet das große Fenster, Umschalt+F10 dort das Menü, Esc schließt es?
+6. Hochkontrast einschalten (auch mit Vorschau angehalten): Ist alles lesbar, Ränder und Fokus deutlich, die leere Vorschau in den Farben des Hochkontrasts? Wieder aus: alles wie vorher?
+7. Wenn Du magst: Einstellungen › Barrierefreiheit › Textgröße auf 150 % und somika neu starten: passt alles (dank Bildlauf auch in kleinen Fenstern)?
+
+Rückmeldung: „Test ok“, oder welches Feld falsch oder gar nicht angesagt wird.
 
 ## M6 Release-Kandidat und Abnahme (1.0.0, 5 PT)
 

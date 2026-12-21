@@ -41,6 +41,7 @@ use super::testton::{self, WM_TESTTON_ENDE};
 use super::topologie::Verstaerkung;
 use super::vorschau::WM_REGLER;
 use super::vorschau::{Vorschau, WM_BILD, WM_VORSCHAU_ENDE};
+use super::zugang;
 use crate::admin;
 use crate::ausgabe;
 use crate::eingabe;
@@ -70,10 +71,11 @@ use windows::Win32::Graphics::Gdi::{
     SetBkMode, SetBrushOrgEx, SetStretchBltMode, StretchDIBits, TRANSPARENT,
 };
 use windows::Win32::Graphics::Gdi::{
-    COLOR_BTNFACE, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, CreateFontIndirectW, CreateSolidBrush,
-    DeleteObject, FillRect, GetDC, GetSysColorBrush, GetTextExtentPoint32W, HBRUSH, HDC, HFONT,
-    HGDIOBJ, InvalidateRect, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow,
-    ReleaseDC, SelectObject, SetBkColor, SetTextColor,
+    COLOR_BTNFACE, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_WINDOW, COLOR_WINDOWTEXT,
+    CreateFontIndirectW, CreateSolidBrush, DeleteObject, FillRect, GetDC, GetSysColor,
+    GetSysColorBrush, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect,
+    RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow, ReleaseDC, SelectObject,
+    SetBkColor, SetTextColor,
 };
 use windows::Win32::Graphics::Gdi::{CreatePen, LineTo, MoveToEx, PS_SOLID};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -110,17 +112,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL,
     CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CBN_SELCHANGE, CBS_DROPDOWNLIST,
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect,
-    GetMessageW, GetWindowLongPtrW, GetWindowRect, HMENU, IDC_ARROW, IDYES, IsDialogMessageW,
-    IsIconic, IsZoomed, KillTimer, LoadCursorW, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONWARNING, MB_OK,
-    MB_YESNO, MINMAXINFO, MSG, MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage,
-    RegisterClassExW, SIZE_MINIMIZED, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED,
-    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOZORDER, SendMessageW, SetTimer,
-    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC,
-    WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE,
-    WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER,
-    WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_CONTROLPARENT, WS_EX_TOPMOST,
-    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    GetMessageW, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, HMENU,
+    IDC_ARROW, IDYES, IsDialogMessageW, IsIconic, IsZoomed, KillTimer, LoadCursorW, MB_DEFBUTTON2,
+    MB_ICONERROR, MB_ICONWARNING, MB_OK, MB_YESNO, MINMAXINFO, MSG, MessageBoxW, NONCLIENTMETRICSW,
+    PostMessageW, PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED, SPI_GETNONCLIENTMETRICS,
+    SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOCOPYBITS,
+    SWP_NOZORDER, SendMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW,
+    ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COMMAND,
+    WM_CTLCOLORBTN, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM,
+    WM_ERASEBKGND, WM_GETMINMAXINFO, WM_HSCROLL, WM_MOVE, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
+    WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN,
+    WS_CLIPSIBLINGS, WS_EX_CONTROLPARENT, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
+    WS_VISIBLE, WS_VSCROLL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DBT_DEVNODES_CHANGED, WM_DEVICECHANGE};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -336,7 +339,11 @@ struct Umgebung {
 
 impl Umgebung {
     fn hinweis(&self, t: &str) {
-        text_setzen(self.hinweis, t);
+        // Nur bei neuem Text: der Bildschirmleser liest die Hinweiszeile vor (Live-Region, 0.4.4)
+        if text_lesen(self.hinweis) != t {
+            text_setzen(self.hinweis, t);
+            zugang::live_geaendert(self.hinweis);
+        }
     }
 
     /// Tooltip-Text eines Steuerelements ändern (leer: kein Tooltip).
@@ -380,6 +387,17 @@ struct Bereich {
 
 fn hs(t: &str) -> HSTRING {
     HSTRING::from(t)
+}
+
+/// Text eines Steuerelements lesen.
+fn text_lesen(h: HWND) -> String {
+    // SICHER: gültiges Fenster; Puffer mit passender Länge.
+    unsafe {
+        let n = GetWindowTextLengthW(h).max(0) as usize;
+        let mut puffer = vec![0u16; n + 1];
+        let gelesen = GetWindowTextW(h, &mut puffer).max(0) as usize;
+        String::from_utf16_lossy(&puffer[..gelesen.min(n)])
+    }
 }
 
 fn text_setzen(h: HWND, t: &str) {
@@ -1059,6 +1077,9 @@ impl MixerAnzeige {
             let vorher = alt.and_then(|v| v.get(i));
             if vorher.is_none() {
                 text_setzen(z.name, &a.name);
+                // Bildschirmleser: sonst heißen alle Regler nur nach der App, alle Kästchen „Stumm“
+                zugang::name(z.regler, &format!("Lautstärke {}", a.name));
+                zugang::name(z.stumm, &format!("Stumm {}", a.name));
                 let tipp = if a.prozess == 0 {
                     a.name.clone()
                 } else {
@@ -1195,6 +1216,12 @@ impl KameraAnzeige {
     fn regler_einrichten(&self, u: &Umgebung) {
         for (z, i) in self.zeilen.iter().zip(&self.stand) {
             text_setzen(z.name, i.regler.name);
+            // Bildschirmleser: Schalter und Auswahl haben keine Beschriftung direkt davor
+            let n = i.regler.name;
+            zugang::name(z.regler, n);
+            zugang::name(z.auswahl, n);
+            zugang::name(z.schalter, &format!("{n} ein"));
+            zugang::name(z.auto, &format!("{n} automatisch"));
             match i.art() {
                 Art::Regler => {
                     senden(z.regler, TBM_SETRANGEMIN, 0, 0);
@@ -2789,11 +2816,25 @@ fn bild_malen(
                 })
             })
             .is_some();
-        FillRect(hdc, &r, HBRUSH(GetStockObject(BLACK_BRUSH).0));
+        // Ohne Bild im Hochkontrast die Farben von Windows (ab 0.4.4, M5-3); mit Bild bleiben die
+        // Ränder schwarz wie in jedem Videoprogramm
+        let hc = !gemalt && super::system::farbmodus() == Modus::Hochkontrast;
+        if hc {
+            FillRect(hdc, &r, GetSysColorBrush(COLOR_WINDOW));
+        } else {
+            FillRect(hdc, &r, HBRUSH(GetStockObject(BLACK_BRUSH).0));
+        }
         if !gemalt && !leer.is_empty() {
             SelectObject(hdc, HGDIOBJ(schrift.0));
             SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, COLORREF(farben::DUNKEL_TEXT_GESPERRT));
+            SetTextColor(
+                hdc,
+                if hc {
+                    COLORREF(GetSysColor(COLOR_WINDOWTEXT))
+                } else {
+                    COLORREF(farben::DUNKEL_TEXT_GESPERRT)
+                },
+            );
             let mut text: Vec<u16> = leer.encode_utf16().collect();
             let mut rc = r;
             DrawTextW(
@@ -3942,6 +3983,14 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     senden(laut_regler, TBM_SETRANGEMIN, 0, 0);
     senden(laut_regler, TBM_SETRANGEMAX, 1, 100);
     senden(laut_regler, TBM_SETPAGESIZE, 0, 10);
+    // Bildschirmleser (ab 0.4.4): Ausgabe und Eingabe unterscheidbar
+    let bereich = if aus { "Ausgabe" } else { "Eingabe" };
+    zugang::name(geraet, &format!("{bereich}: Gerät"));
+    zugang::name(laut_regler, &format!("{bereich}: Lautstärke"));
+    zugang::name(stumm, &format!("{bereich}: Stumm"));
+    if !aus {
+        zugang::name(zweit, "Eingabe: Pegel");
+    }
     if aus {
         senden(zweit, TBM_SETRANGEMIN, 0, -100);
         senden(zweit, TBM_SETRANGEMAX, 1, 100);
@@ -4117,6 +4166,9 @@ pub fn starten(version: &str) -> Result<(), String> {
         status_gezeigt: false,
     };
     let hinweis = kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?;
+    zugang::name(hinweis, "Hinweis");
+    zugang::live_region(hinweis);
+    zugang::name(kamera.bild, "Kamerabild (Doppelklick: groß)");
     // Mixer zuletzt: Alt+X springt zum ersten Regler (die Zeilen folgen in der Tab-Reihenfolge)
     let mixer = MixerAnzeige {
         titel: kind(hwnd, statik, "LAUTSTÄRKEMI&XER", SS_ZEILE, 0).map_err(e)?,

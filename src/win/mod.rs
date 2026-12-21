@@ -18,6 +18,7 @@ pub mod system;
 pub mod testton;
 pub mod topologie;
 pub mod vorschau;
+pub mod zugang;
 
 /// Fehler von Windows als lesbarer Text mit HRESULT.
 pub fn fehler(e: &windows::core::Error) -> String {

@@ -2,6 +2,15 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.4.4] (21.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-50 mit 0.4.3 bestanden), nächster Schritt M5-3. Was: Programm, Doku.
+
+* **Bedienungshilfen** (M5-3): eindeutige Namen für Bildschirmleser („Ausgabe: Lautstärke“, „Stumm ‹App›“, Kamera-Schalter und -Auswahl), neues Modul `src/win/zugang.rs` (dynamische Annotation von Windows).
+* Die Hinweiszeile wird vorgelesen, wenn sich ihr Text ändert (Live-Region).
+* Hochkontrast: leere Vorschau in den Farben von Windows.
+* W-50 als bestanden eingetragen, Audit-Maßnahme M-7 erledigt.
+
 ## [0.4.3] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-49 mit 0.4.2 bestanden), nächster Schritt M5-2. Was: Programm, Doku.
@@ -503,6 +512,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.4.4]: https://github.com/WPreier/somika/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/WPreier/somika/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/WPreier/somika/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/WPreier/somika/compare/v0.4.0...v0.4.1
