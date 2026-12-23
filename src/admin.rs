@@ -221,6 +221,27 @@ pub const ABGEBROCHEN: u32 = 0x8007_04C7;
 /// Meldung im Fenster zum Rückgabewert (`code`) des erhöhten Prozesses. `anzahl`: so viele Werte
 /// wurden geschickt (0 beim Entfernen).
 pub fn ergebnis_text(kamera: &str, anzahl: usize, code: u32) -> String {
+    if crate::sprache::englisch() {
+        return match code {
+            OK if anzahl == 0 => format!(
+                "{kamera}: saved default values removed; the camera uses its own again the next \
+                 time it is opened."
+            ),
+            OK => format!("{kamera}: {anzahl} values saved as defaults for all apps."),
+            1..=99 => format!(
+                "{kamera}: {} of {anzahl} values saved as defaults for all apps; Windows did not \
+                 accept {code}.",
+                anzahl.saturating_sub(code as usize)
+            ),
+            ARGUMENTE => format!("{kamera}: not saved (values rejected)."),
+            KAMERA_FEHLT => format!("{kamera}: not saved (camera not found)."),
+            FRAME_SERVER => format!("{kamera}: not saved (Windows Frame Server)."),
+            ABGEBROCHEN => "Cancelled: without administrator rights Windows does not save camera \
+                            default values."
+                .to_string(),
+            c => format!("{kamera}: not saved (return value 0x{c:08X})."),
+        };
+    }
     match code {
         OK if anzahl == 0 => format!(
             "{kamera}: gespeicherte Standardwerte entfernt; die Kamera nimmt beim nächsten Öffnen \
@@ -245,6 +266,25 @@ pub fn ergebnis_text(kamera: &str, anzahl: usize, code: u32) -> String {
 /// Meldung zum Ein- oder Ausschalten eines Audiogeräts (`code`: Rückgabewert des erhöhten
 /// Prozesses bzw. `OK`, wenn es ohne ihn ging).
 pub fn audio_text(geraet: &str, an: bool, code: u32) -> String {
+    if crate::sprache::englisch() {
+        let was = if an { "enabled" } else { "disabled" };
+        return match code {
+            OK if an => format!("{geraet}: enabled."),
+            OK => {
+                format!("{geraet}: disabled. To enable it again: right-click on the device list.")
+            }
+            GERAET_FEHLT => {
+                format!("{geraet}: not {was} (device not found or already {was}).")
+            }
+            AUDIO => format!("{geraet}: not {was} (Windows refused)."),
+            ARGUMENTE => format!("{geraet}: not {was} (values rejected)."),
+            ABGEBROCHEN => format!(
+                "Cancelled: {geraet} stays {}.",
+                if an { "disabled" } else { "enabled" }
+            ),
+            c => format!("{geraet}: not {was} (return value 0x{c:08X})."),
+        };
+    }
     let was = if an { "aktiviert" } else { "deaktiviert" };
     match code {
         OK if an => format!("{geraet}: aktiviert."),
@@ -264,6 +304,22 @@ pub fn audio_text(geraet: &str, an: bool, code: u32) -> String {
 
 /// Meldung zum Umschalten der Audioverbesserungen (`code` wie bei `audio_text`).
 pub fn verbesserungen_text(geraet: &str, an: bool, code: u32) -> String {
+    if crate::sprache::englisch() {
+        let was = if an { "turned on" } else { "turned off" };
+        return match code {
+            OK => format!(
+                "{geraet}: audio enhancements {was}. Takes effect as soon as an app opens the \
+                 device again."
+            ),
+            GERAET_FEHLT => {
+                format!("{geraet}: audio enhancements not {was} (device not active).")
+            }
+            AUDIO => format!("{geraet}: audio enhancements not {was} (Windows refused)."),
+            ARGUMENTE => format!("{geraet}: audio enhancements not {was} (values rejected)."),
+            ABGEBROCHEN => format!("Cancelled: audio enhancements of {geraet} unchanged."),
+            c => format!("{geraet}: audio enhancements not {was} (return value 0x{c:08X})."),
+        };
+    }
     let was = if an { "eingeschaltet" } else { "ausgeschaltet" };
     match code {
         OK => format!(
@@ -279,6 +335,16 @@ pub fn verbesserungen_text(geraet: &str, an: bool, code: u32) -> String {
 
 /// Meldung zum Umbenennen (`code` wie bei `audio_text`).
 pub fn name_text(geraet: &str, neu: &str, code: u32) -> String {
+    if crate::sprache::englisch() {
+        return match code {
+            OK => format!("“{geraet}” is now called “{neu}”."),
+            GERAET_FEHLT => format!("{geraet}: not renamed (device not found)."),
+            AUDIO => format!("{geraet}: not renamed (Windows refused)."),
+            ARGUMENTE => format!("{geraet}: not renamed (name rejected)."),
+            ABGEBROCHEN => format!("Cancelled: {geraet} keeps its name."),
+            c => format!("{geraet}: not renamed (return value 0x{c:08X})."),
+        };
+    }
     match code {
         OK => format!("„{geraet}“ heißt jetzt „{neu}“."),
         GERAET_FEHLT => format!("{geraet}: nicht umbenannt (Gerät nicht gefunden)."),

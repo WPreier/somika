@@ -6,4 +6,5 @@ Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M5 (Ve
 |---|---|---|---|---|
 | 21.12.2026 | **WOLFI-W1126** | 0.4.2 | Großes Kamerafenster (W-49): **bestanden** („Test ok weiter“; CPU-Zahl nicht gemeldet) | – |
 | 21.12.2026 | **WOLFI-W1126** | 0.4.3 | Bildlauf bei kleinen Fenstern, Größen bei 100/150/200/300 % (W-50): **bestanden** („Test ok weiter“) | – |
-| – | **WOLFI-W1126** | 0.4.4 | Bedienungshilfen: Sprachausgabe, Tastatur, Hochkontrast (W-51): **offen** | – |
+| 22.12.2026 | **WOLFI-W1126** | 0.4.4 | Bedienungshilfen: Sprachausgabe, Tastatur, Hochkontrast (W-51): **bestanden** („Test ok weiter“) | – |
+| – | **WOLFI-W1126** | 0.4.5 | Englische Oberfläche (W-52): **offen** | – |

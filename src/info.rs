@@ -39,6 +39,24 @@ pub fn ueberschrift(version: &str) -> String {
 /// Inhalt des Dialogs mit Links (`<a href="…">…</a>`, wie es der Task-Dialog von Windows
 /// erwartet). `einstellungen`: Ort der somika.ini, falls bekannt.
 pub fn inhalt(version: &str, arch: &str, einstellungen: Option<&str>) -> String {
+    let a = architektur(arch);
+    if crate::sprache::englisch() {
+        let datei = match einstellungen {
+            Some(p) => format!("Settings (window position): {p}"),
+            None => "Settings (window position): none saved yet".to_string(),
+        };
+        return format!(
+            "Sound, microphone and camera on Windows 11 on one page.\n\n\
+             Version {version} for {a}\n\
+             Manufacturer: Wolfgang Preier, Penguin Power Communication (PPC)\n\
+             Co-author: Claude (Anthropic)\n\
+             Licence: <a href=\"{LIZENZ}\">Apache-2.0</a>, <a href=\"{QUELLCODE}\">source code</a>\n\n\
+             somika does not look for updates itself and never connects to the internet. \
+             New versions: <a href=\"{RELEASES}\">GitHub › Releases</a>\n\
+             Found a security vulnerability? <a href=\"{SICHERHEIT}\">Report it privately</a>\n\n\
+             {datei}"
+        );
+    }
     let datei = match einstellungen {
         Some(p) => format!("Einstellungen (Fensterlage): {p}"),
         None => "Einstellungen (Fensterlage): noch keine gespeichert".to_string(),
@@ -52,13 +70,20 @@ pub fn inhalt(version: &str, arch: &str, einstellungen: Option<&str>) -> String 
          somika sucht nicht selbst nach Updates und verbindet sich nie mit dem Internet. \
          Neue Versionen: <a href=\"{RELEASES}\">GitHub › Releases</a>\n\
          Sicherheitslücke gefunden? <a href=\"{SICHERHEIT}\">Vertraulich melden</a>\n\n\
-         {datei}",
-        a = architektur(arch),
+         {datei}"
     )
 }
 
 /// Fußzeile des Dialogs.
 pub const FUSS: &str = "Sicherheitsupdates 5 Jahre ab Version 1.0.0. Links öffnen den Browser.";
+
+/// Fußzeile in der Sprache der Oberfläche (ab 0.4.5).
+pub fn fuss() -> &'static str {
+    crate::sprache::t(
+        FUSS,
+        "Security updates for 5 years from version 1.0.0. Links open the browser.",
+    )
+}
 
 /// Inhalt ohne Links (Rückfall, wenn Windows den Task-Dialog nicht zeigen kann).
 pub fn ohne_links(text: &str) -> String {

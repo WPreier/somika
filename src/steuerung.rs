@@ -27,6 +27,41 @@ pub struct KameraRegler {
     pub name: &'static str,
 }
 
+impl KameraRegler {
+    /// Name in der Sprache der Oberfläche (ab 0.4.5). `name` bleibt deutsch: Er ist auch der
+    /// Name auf der Kommandozeile (`kamera-standard 1 Helligkeit 160`).
+    pub fn anzeige_name(&self) -> &'static str {
+        if !crate::sprache::englisch() {
+            return self.name;
+        }
+        match self.schluessel {
+            "helligkeit" => "Brightness",
+            "kontrast" => "Contrast",
+            "farbton" => "Hue",
+            "saettigung" => "Saturation",
+            "schaerfe" => "Sharpness",
+            "gamma" => "Gamma",
+            "farbe" => "Color on",
+            "weissabgleich" => "White balance",
+            "gegenlicht" => "Backlight compensation",
+            "verstaerkung" => "Gain",
+            "netzfrequenz" => "Power line frequency",
+            "schwenken" => "Pan",
+            "neigen" => "Tilt",
+            "drehen" => "Roll",
+            "zoom" => "Zoom",
+            "belichtung" => "Exposure",
+            "blende" => "Iris",
+            "fokus" => "Focus",
+            "videohdr" => "Video HDR",
+            "autorahmen" => "Automatic framing",
+            "hintergrund" => "Background",
+            "blickkontakt" => "Eye contact",
+            _ => self.name,
+        }
+    }
+}
+
 const fn r(schluessel: &'static str, gruppe: Gruppe, id: u32, name: &'static str) -> KameraRegler {
     KameraRegler {
         schluessel,
@@ -122,6 +157,28 @@ pub const DUCKING_STUFEN: [&str; 4] = [
     "Andere Töne um 50 % verringern",
     "Nichts unternehmen",
 ];
+
+/// Dieselben Einträge auf Englisch, wie in der englischen Systemsteuerung (ab 0.4.5).
+pub const DUCKING_STUFEN_EN: [&str; 4] = [
+    "Mute all other sounds",
+    "Reduce the volume of other sounds by 80%",
+    "Reduce the volume of other sounds by 50%",
+    "Do nothing",
+];
+
+/// Einträge in der Sprache der Oberfläche.
+pub fn ducking_stufen() -> [&'static str; 4] {
+    if crate::sprache::englisch() {
+        DUCKING_STUFEN_EN
+    } else {
+        DUCKING_STUFEN
+    }
+}
+
+/// Eintrag `i` in der Sprache der Oberfläche ("" außerhalb).
+pub fn ducking_stufe(i: usize) -> &'static str {
+    ducking_stufen().get(i).copied().unwrap_or("")
+}
 
 /// Index in `DUCKING_STUFEN` zum Registry-Wert; nicht gesetzt oder unbekannt = Vorgabe von
 /// Windows (80 %). Ergebnis: Index und ob der Wert bekannt war.

@@ -71,6 +71,7 @@ Ein Wert mit „–“ und Text in Klammern heißt: konnte nicht gelesen werden,
 | `src/info.rs` | Texte und erlaubte Links des Dialogs „Über somika“; unter Linux getestet (ab 0.1.11) |
 | `src/vorschau.rs` | Kamera-Vorschau: Format wählen, einpassen, Höhe, Zeilen kopieren, Fehlertexte, Statuszeile; unter Linux getestet (ab 0.2.1) |
 | `src/win/vorschau.rs` | Kamera-Vorschau: eigener Thread mit Source Reader von Media Foundation (RGB32), neuestes Bild für das Fenster (ab 0.2.1) |
+| `src/sprache.rs` | Sprache der Oberfläche (ab 0.4.5): Wahl nach somika.ini oder Anzeigesprache von Windows, `t` (Text in beiden Sprachen) und `f` (mit Werten); unter Linux getestet |
 | `src/win/zugang.rs` | Bedienungshilfen (ab 0.4.4): Namen für Bildschirmleser (dynamische Annotation, `IAccPropServices`), Live-Region der Hinweiszeile |
 | `src/win/fenster/grossbild.rs` | großes Kamerafenster (ab 0.4.2): malt das Bild der Vorschau groß, Vollbild, Spiegeln, Raster, Vordergrund |
 | `src/regler.rs` | Kamera-Regler im Fenster: welche (Haupt- und weitere Regler), Art (Regler, Schalter, Auswahl), Prüfung der Treiberwerte, Schieberegler ↔ Wert, Anzeige mit Einheit, Sperre Schwenken/Neigen; unter Linux getestet (ab 0.2.3, erweitert 0.2.4) |

@@ -54,6 +54,7 @@ use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
 use crate::regler::{self, Art, Befehl, Info};
+use crate::sprache::{f as txf, t as tx};
 use crate::steuerung;
 use crate::verstaerkung;
 use crate::vorschau;
@@ -236,16 +237,19 @@ const SS_RIGHT: u32 = 0x0002;
 /// Höhe der Pegelanzeige in DIP (docs/03: 10)
 const PEGEL_HOEHE: i32 = 10;
 
-const BESCHRIFTUNGEN: [&str; 8] = [
-    "Gerät",
-    "Rolle",
-    "Lautstärke",
-    "Balance",
-    "Pegel",
-    "Verstärkung",
-    "Format",
-    "Bei Anrufen",
-];
+/// Beschriftungen der Audio-Bereiche (für die Breite der Spalte), in der gewählten Sprache.
+fn beschriftungen() -> [&'static str; 8] {
+    [
+        tx("Gerät", "Device"),
+        tx("Rolle", "Role"),
+        tx("Lautstärke", "Volume"),
+        tx("Balance", "Balance"),
+        tx("Pegel", "Level"),
+        tx("Verstärkung", "Boost"),
+        tx("Format", "Format"),
+        tx("Bei Anrufen", "During calls"),
+    ]
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Seite {
@@ -516,7 +520,11 @@ impl Bereich {
         let neu = match audio::aktive_geraete(self.seite.ausgabe()) {
             Ok(l) => l,
             Err(e) => {
-                u.hinweis(&format!("Geräte nicht lesbar: {}", fehler(&e)));
+                u.hinweis(&txf(
+                    "Geräte nicht lesbar: {}",
+                    "Cannot read devices: {}",
+                    &[&fehler(&e)],
+                ));
                 return false;
             }
         };
@@ -548,9 +556,15 @@ impl Bereich {
                 self.aktuell = None;
                 self.messer = None;
                 u.hinweis(if self.seite.ausgabe() {
-                    "Kein aktives Ausgabegerät gefunden."
+                    tx(
+                        "Kein aktives Ausgabegerät gefunden.",
+                        "No active output device found.",
+                    )
                 } else {
-                    "Kein aktives Eingabegerät (Mikrofon) gefunden."
+                    tx(
+                        "Kein aktives Eingabegerät (Mikrofon) gefunden.",
+                        "No active input device (microphone) found.",
+                    )
                 });
                 self.rolle_anzeigen();
                 self.anzeigen();
@@ -573,9 +587,10 @@ impl Bereich {
                 self.format_setzen(u, &e.format_text());
                 u.tipp_setzen(
                     self.f.geraet,
-                    &format!(
+                    &txf(
                         "{}\nRechtsklick: umbenennen, Audioverbesserungen, deaktivieren oder deaktivierte wieder aktivieren.",
-                        g.name
+                        "{}\nRight-click: rename, audio enhancements, disable, or enable disabled devices again.",
+                        &[&g.name],
                     ),
                 );
                 self.pegel_melder = None;
@@ -613,9 +628,12 @@ impl Bereich {
 
     fn rolle_anzeigen(&self) {
         let (t, beides) = match self.eintrag() {
-            Some(g) if g.standard && g.kommunikation => ("Standard und Kommunikation", true),
-            Some(g) if g.standard => ("Standard", false),
-            Some(g) if g.kommunikation => ("Kommunikation", false),
+            Some(g) if g.standard && g.kommunikation => (
+                tx("Standard und Kommunikation", "Default and communications"),
+                true,
+            ),
+            Some(g) if g.standard => (tx("Standard", "Default"), false),
+            Some(g) if g.kommunikation => (tx("Kommunikation", "Communications"), false),
             Some(_) => ("–", false),
             None => ("", true),
         };
@@ -638,11 +656,14 @@ impl Bereich {
                 aktiv_setzen(regler, true);
                 u.tipp_setzen(
                     regler,
-                    &format!(
+                    &txf(
                         "„{}“ im Treiber, {} bis {}",
-                        v.teil.name,
-                        verstaerkung::text(v.teil.bereich.0),
-                        verstaerkung::text(v.teil.bereich.1)
+                        "“{}” in the driver, {} to {}",
+                        &[
+                            &v.teil.name,
+                            &verstaerkung::text(v.teil.bereich.0),
+                            &verstaerkung::text(v.teil.bereich.1),
+                        ],
                     ),
                 );
             }
@@ -652,7 +673,10 @@ impl Bereich {
                 text_setzen(zahl, "–");
                 u.tipp_setzen(
                     regler,
-                    "Dieses Mikrofon hat keine einstellbare Verstärkung.",
+                    tx(
+                        "Dieses Mikrofon hat keine einstellbare Verstärkung.",
+                        "This microphone has no adjustable boost.",
+                    ),
                 );
             }
         }
@@ -774,9 +798,17 @@ impl Bereich {
                 self.gescheitert = Some(id.clone());
                 // E_ACCESSDENIED: Datenschutz › Mikrofon › „Desktop-Apps Zugriff erlauben“ aus
                 let t = if e.code().0 as u32 == 0x8007_0005 {
-                    "Pegel: Windows sperrt den Zugriff aufs Mikrofon (Einstellungen › Datenschutz › Mikrofon › Desktop-Apps).".to_string()
+                    tx(
+                        "Pegel: Windows sperrt den Zugriff aufs Mikrofon (Einstellungen › Datenschutz › Mikrofon › Desktop-Apps).",
+                        "Level: Windows blocks access to the microphone (Settings › Privacy › Microphone › Desktop apps).",
+                    )
+                    .to_string()
                 } else {
-                    format!("Pegel nicht messbar: {}", fehler(&e))
+                    txf(
+                        "Pegel nicht messbar: {}",
+                        "Cannot measure level: {}",
+                        &[&fehler(&e)],
+                    )
                 };
                 u.hinweis(&t);
             }
@@ -820,11 +852,18 @@ impl Bereich {
                 match super::policy_config::standard_setzen(id, super::policy_config::Rollen::Alle)
                 {
                     Ok(()) => {
-                        u.hinweis("Als Standardgerät festgelegt (Standard und Kommunikation).");
+                        u.hinweis(tx(
+                            "Als Standardgerät festgelegt (Standard und Kommunikation).",
+                            "Set as default device (default and communications).",
+                        ));
                         self.geraete.clear(); // erzwingt Neuladen
                         return self.liste_laden(u);
                     }
-                    Err(e) => u.hinweis(&format!("Standard setzen nicht möglich: {}", fehler(&e))),
+                    Err(e) => u.hinweis(&txf(
+                        "Standard setzen nicht möglich: {}",
+                        "Cannot set default: {}",
+                        &[&fehler(&e)],
+                    )),
                 }
             }
             (V_STUMM, _) => {
@@ -832,7 +871,7 @@ impl Bereich {
                 if let Some((_, e)) = &self.aktuell
                     && let Err(x) = e.stumm_setzen(an)
                 {
-                    u.hinweis(&format!("Stumm: {}", fehler(&x)));
+                    u.hinweis(&txf("Stumm: {}", "Mute: {}", &[&fehler(&x)]));
                 }
                 self.anzeigen();
             }
@@ -846,11 +885,12 @@ impl Bereich {
                 };
                 let an = senden(k, BM_GETCHECK, 0, 0) == BST_CHECKED.0 as isize;
                 match super::system::audio_zahl_setzen(steuerung::MONO, Some(u32::from(an))) {
-                    Ok(()) => u.hinweis(&format!(
+                    Ok(()) => u.hinweis(&txf(
                         "Monoaudio {} gespeichert. Wirkt nach Ab- und Anmelden; sofort: „In Windows umschalten“.",
-                        if an { "ein" } else { "aus" }
+                        "Mono audio {} saved. Takes effect after signing out and in; immediately: “Switch in Windows”.",
+                        &[&if an { tx("ein", "on") } else { tx("aus", "off") }],
                     )),
-                    Err(x) => u.hinweis(&format!("Monoaudio: {x}")),
+                    Err(x) => u.hinweis(&txf("Monoaudio: {}", "Mono audio: {}", &[&x])),
                 }
                 self.registry_anzeigen();
             }
@@ -861,11 +901,12 @@ impl Bereich {
                 let i = senden(liste, CB_GETCURSEL, 0, 0);
                 if (0..steuerung::DUCKING_STUFEN.len() as isize).contains(&i) {
                     match super::system::audio_zahl_setzen(steuerung::DUCKING, Some(i as u32)) {
-                        Ok(()) => u.hinweis(&format!(
+                        Ok(()) => u.hinweis(&txf(
                             "Bei Anrufen: {} (wirkt sofort).",
-                            steuerung::DUCKING_STUFEN[i as usize]
+                            "During calls: {} (takes effect immediately).",
+                            &[&steuerung::ducking_stufe(i as usize)],
                         )),
-                        Err(x) => u.hinweis(&format!("Bei Anrufen: {x}")),
+                        Err(x) => u.hinweis(&txf("Bei Anrufen: {}", "During calls: {}", &[&x])),
                     }
                 }
                 self.registry_anzeigen();
@@ -886,7 +927,7 @@ impl Bereich {
                 text_setzen(zahl, &verstaerkung::text(db));
                 match v.setzen(db) {
                     Ok(()) => self.boost_db = Some(db),
-                    Err(x) => u.hinweis(&format!("Verstärkung: {}", fehler(&x))),
+                    Err(x) => u.hinweis(&txf("Verstärkung: {}", "Boost: {}", &[&fehler(&x)])),
                 }
             }
             return true;
@@ -912,7 +953,7 @@ impl Bereich {
             e.kanal_setzen(0, l).and_then(|_| e.kanal_setzen(1, r))
         };
         if let Err(x) = r {
-            u.hinweis(&format!("Lautstärke: {}", fehler(&x)));
+            u.hinweis(&txf("Lautstärke: {}", "Volume: {}", &[&fehler(&x)]));
         }
         true
     }
@@ -972,7 +1013,7 @@ impl Bereich {
         if let Some([t, liste]) = s.ducking {
             setzen(t, f.ducking_text, 0);
             setzen(liste, f.ducking, 4 * zeile);
-            let breit = messen(hwnd, schrift, &steuerung::DUCKING_STUFEN)
+            let breit = messen(hwnd, schrift, &steuerung::ducking_stufen())
                 .iter()
                 .map(|s| s.cx)
                 .max()
@@ -1078,12 +1119,12 @@ impl MixerAnzeige {
             if vorher.is_none() {
                 text_setzen(z.name, &a.name);
                 // Bildschirmleser: sonst heißen alle Regler nur nach der App, alle Kästchen „Stumm“
-                zugang::name(z.regler, &format!("Lautstärke {}", a.name));
-                zugang::name(z.stumm, &format!("Stumm {}", a.name));
+                zugang::name(z.regler, &txf("Lautstärke {}", "Volume {}", &[&a.name]));
+                zugang::name(z.stumm, &txf("Stumm {}", "Mute {}", &[&a.name]));
                 let tipp = if a.prozess == 0 {
                     a.name.clone()
                 } else {
-                    format!("{} – Prozess {}", a.name, a.prozess)
+                    txf("{} – Prozess {}", "{} – process {}", &[&a.name, &a.prozess])
                 };
                 u.tipp_setzen(z.name, &tipp);
             }
@@ -1215,13 +1256,13 @@ impl KameraAnzeige {
     /// Regler neu einrichten (Name, Bereich, Einträge) für die gemeldete Liste.
     fn regler_einrichten(&self, u: &Umgebung) {
         for (z, i) in self.zeilen.iter().zip(&self.stand) {
-            text_setzen(z.name, i.regler.name);
+            let n = i.regler.anzeige_name();
+            text_setzen(z.name, n);
             // Bildschirmleser: Schalter und Auswahl haben keine Beschriftung direkt davor
-            let n = i.regler.name;
             zugang::name(z.regler, n);
             zugang::name(z.auswahl, n);
-            zugang::name(z.schalter, &format!("{n} ein"));
-            zugang::name(z.auto, &format!("{n} automatisch"));
+            zugang::name(z.schalter, &txf("{} ein", "{} on", &[&n]));
+            zugang::name(z.auto, &txf("{} automatisch", "{} automatic", &[&n]));
             match i.art() {
                 Art::Regler => {
                     senden(z.regler, TBM_SETRANGEMIN, 0, 0);
@@ -1230,12 +1271,16 @@ impl KameraAnzeige {
                     let extra = regler::hinweis(i.regler.schluessel);
                     u.tipp_setzen(
                         z.regler,
-                        &format!(
-                            "{}: {} bis {}, Standard {} (Doppelklick stellt ihn ein).{extra}",
-                            i.regler.name,
-                            i.anzeige(i.min),
-                            i.anzeige(i.max),
-                            i.anzeige(i.standard)
+                        &txf(
+                            "{}: {} bis {}, Standard {} (Doppelklick stellt ihn ein).{}",
+                            "{}: {} to {}, default {} (double-click sets it).{}",
+                            &[
+                                &n,
+                                &i.anzeige(i.min),
+                                &i.anzeige(i.max),
+                                &i.anzeige(i.standard),
+                                &extra,
+                            ],
                         ),
                     );
                 }
@@ -1249,12 +1294,16 @@ impl KameraAnzeige {
                     if i.regler.schluessel == "netzfrequenz" {
                         u.tipp_setzen(
                             z.auswahl,
-                            "Frequenz des Stromnetzes. In Europa 50 Hz, sonst flimmert das Bild \
-                             unter Lampen.",
+                            tx(
+                                "Frequenz des Stromnetzes. In Europa 50 Hz, sonst flimmert das \
+                                 Bild unter Lampen.",
+                                "Frequency of the mains power. 50 Hz in Europe, otherwise the \
+                                 picture flickers under lamps.",
+                            ),
                         );
                     } else {
                         let extra = regler::hinweis(i.regler.schluessel);
-                        u.tipp_setzen(z.auswahl, &format!("{}:{extra}", i.regler.name));
+                        u.tipp_setzen(z.auswahl, &format!("{n}:{extra}"));
                     }
                 }
             }
@@ -1303,7 +1352,7 @@ impl KameraAnzeige {
             return false;
         }
         if let Some(f) = v.regler_fehler() {
-            u.hinweis(&format!("Kamera-Regler: {f}"));
+            u.hinweis(&txf("Kamera-Regler: {}", "Camera controls: {}", &[&f]));
         }
         let mut neu = v.regler();
         neu.truncate(self.zeilen.len());
@@ -1415,22 +1464,37 @@ impl KameraAnzeige {
             setzen_dip(self.weitere_knopf, f.weitere_knopf, dpi);
             let fehlen = weitere - f.weitere_gezeigt;
             if self.aufgeklappt {
-                text_setzen(self.weitere_knopf, "▾ Weniger Regler");
+                text_setzen(
+                    self.weitere_knopf,
+                    tx("▾ Weniger Regler", "▾ Fewer controls"),
+                );
                 u.tipp_setzen(
                     self.weitere_knopf,
                     &if fehlen > 0 {
-                        format!(
-                            "{fehlen} weitere Regler passen nicht hinein: Fenster höher ziehen."
+                        txf(
+                            "{} weitere Regler passen nicht hinein: Fenster höher ziehen.",
+                            "{} more controls do not fit: make the window taller.",
+                            &[&fehlen],
                         )
                     } else {
-                        "Nur die wichtigsten Regler zeigen.".to_string()
+                        tx(
+                            "Nur die wichtigsten Regler zeigen.",
+                            "Show only the main controls.",
+                        )
+                        .to_string()
                     },
                 );
             } else {
-                text_setzen(self.weitere_knopf, &format!("▸ Weitere Regler ({weitere})"));
+                text_setzen(
+                    self.weitere_knopf,
+                    &txf("▸ Weitere Regler ({})", "▸ More controls ({})", &[&weitere]),
+                );
                 u.tipp_setzen(
                     self.weitere_knopf,
-                    "Sättigung, Schärfe, Gegenlicht, Netzfrequenz, Zoom … (soweit die Kamera sie hat)",
+                    tx(
+                        "Sättigung, Schärfe, Gegenlicht, Netzfrequenz, Zoom … (soweit die Kamera sie hat)",
+                        "Saturation, sharpness, backlight, power line frequency, zoom … (if the camera has them)",
+                    ),
                 );
             }
         }
@@ -1471,7 +1535,14 @@ impl KameraAnzeige {
         let neu = match kamera::liste() {
             Ok(l) => l,
             Err(e) => {
-                self.status(u, &format!("Kameras nicht lesbar: {}", fehler(&e)));
+                self.status(
+                    u,
+                    &txf(
+                        "Kameras nicht lesbar: {}",
+                        "Cannot read cameras: {}",
+                        &[&fehler(&e)],
+                    ),
+                );
                 Vec::new()
             }
         };
@@ -1499,7 +1570,7 @@ impl KameraAnzeige {
                 self.gewaehlt = None;
                 self.vorschau = None;
                 u.tipp_setzen(self.geraet, "");
-                self.status(u, "Keine Kamera gefunden.");
+                self.status(u, tx("Keine Kamera gefunden.", "No camera found."));
             }
         }
         aktiv_setzen(self.geraet, !self.liste.is_empty());
@@ -1531,9 +1602,9 @@ impl KameraAnzeige {
         text_setzen(
             self.anhalten,
             if self.vorschau.is_some() {
-                "■ Vors&chau anhalten"
+                tx("■ Vors&chau anhalten", "■ Stop p&review")
             } else {
-                "▶ Vors&chau starten"
+                tx("▶ Vors&chau starten", "▶ Start p&review")
             },
         );
         aktiv_setzen(self.anhalten, self.gewaehlt.is_some());
@@ -1569,7 +1640,13 @@ impl KameraAnzeige {
             && self.gescheitert != self.gewaehlt;
         if !soll {
             if self.vorschau.take().is_some() && self.angehalten {
-                self.status(u, "Vorschau angehalten – die Kamera ist frei.");
+                self.status(
+                    u,
+                    tx(
+                        "Vorschau angehalten – die Kamera ist frei.",
+                        "Preview stopped – the camera is free.",
+                    ),
+                );
             }
         } else if self.vorschau.as_ref().map(|v| (v.link(), v.hoechstens()))
             != self.gewaehlt.as_deref().map(|l| (l, hoechstens))
@@ -1585,7 +1662,7 @@ impl KameraAnzeige {
             self.vorschau = None;
             self.vorschau = Some(Vorschau::starten(link, u.hwnd, hoechstens, warten));
             self.status_gezeigt = false;
-            self.status(u, "Kamera wird gestartet …");
+            self.status(u, tx("Kamera wird gestartet …", "Starting camera …"));
         }
         // Regler einer anderen (oder keiner) Kamera ausblenden
         let weg = !self.stand.is_empty() && self.stand_link != self.gewaehlt;
@@ -1640,16 +1717,22 @@ impl KameraAnzeige {
             self.fehler_code = code;
             if code == vorschau::NICHT_GEFUNDEN && super::system::vom_netz() {
                 // kurze Zeile, ganzer Hinweis im Tooltip (W-43)
-                self.status(u, vorschau::VOM_NETZ_KURZ);
-                u.tipp_setzen(self.status, vorschau::VOM_NETZ);
+                self.status(u, vorschau::vom_netz_kurz());
+                u.tipp_setzen(self.status, vorschau::vom_netz());
             } else {
                 let t = vorschau::fehlertext(code)
                     .map(str::to_string)
-                    .unwrap_or_else(|| format!("Vorschau nicht möglich: {text}"));
+                    .unwrap_or_else(|| {
+                        txf(
+                            "Vorschau nicht möglich: {}",
+                            "Preview not possible: {}",
+                            &[&text],
+                        )
+                    });
                 self.status(u, &t);
             }
         } else {
-            self.status(u, "Vorschau beendet.");
+            self.status(u, tx("Vorschau beendet.", "Preview ended."));
         }
         self.neu_malen();
         self.knopf();
@@ -1658,13 +1741,13 @@ impl KameraAnzeige {
     /// Text in der leeren Vorschau.
     fn leer_text(&self) -> &'static str {
         if self.gewaehlt.is_none() {
-            "Keine Kamera"
+            tx("Keine Kamera", "No camera")
         } else if self.vorschau.is_some() {
             ""
         } else if self.angehalten {
-            "Vorschau angehalten"
+            tx("Vorschau angehalten", "Preview stopped")
         } else {
-            "Keine Vorschau"
+            tx("Keine Vorschau", "No preview")
         }
     }
 
@@ -1694,9 +1777,15 @@ impl KameraAnzeige {
         self.status(
             u,
             if speichern {
-                "Vorschau kurz angehalten: Windows fragt nach Administratorrechten zum Speichern …"
+                tx(
+                    "Vorschau kurz angehalten: Windows fragt nach Administratorrechten zum Speichern …",
+                    "Preview paused: Windows asks for administrator rights to save …",
+                )
             } else {
-                "Vorschau kurz angehalten: Windows fragt nach Administratorrechten zum Entfernen …"
+                tx(
+                    "Vorschau kurz angehalten: Windows fragt nach Administratorrechten zum Entfernen …",
+                    "Preview paused: Windows asks for administrator rights to remove …",
+                )
             },
         );
         let ziel = hwnd.0 as isize;
@@ -1717,7 +1806,11 @@ impl KameraAnzeige {
                     super::com::Com::starten_sta().and_then(|_com| super::admin::starten(&auftrag));
                 let text = match ergebnis {
                     Ok(code) => admin::ergebnis_text(&name, anzahl, code),
-                    Err(e) => format!("{name}: nicht gespeichert ({})", fehler(&e)),
+                    Err(e) => txf(
+                        "{}: nicht gespeichert ({})",
+                        "{}: not saved ({})",
+                        &[&name, &fehler(&e)],
+                    ),
                 };
                 let p = Box::into_raw(Box::new(text));
                 let hwnd = HWND(ziel as *mut core::ffi::c_void);
@@ -1736,7 +1829,13 @@ impl KameraAnzeige {
         if gestartet.is_err() {
             self.speichert = false;
             self.knopf();
-            self.status(u, "Frame Server: Thread nicht gestartet.");
+            self.status(
+                u,
+                tx(
+                    "Frame Server: Thread nicht gestartet.",
+                    "Frame Server: thread not started.",
+                ),
+            );
         }
     }
 
@@ -1839,29 +1938,29 @@ impl Zustand {
 
     fn masse_berechnen(&mut self) {
         let dpi = self.dpi;
-        let mut texte: Vec<&str> = BESCHRIFTUNGEN.to_vec();
+        let mut texte: Vec<&str> = beschriftungen().to_vec();
         texte.extend([
             "100",
-            "Stumm",
-            "Als Standard",
-            "In Windows öffnen",
+            tx("Stumm", "Mute"),
+            tx("Als Standard", "Set as default"),
+            tx("In Windows öffnen", "Open in Windows"),
             "Ag",
-            "■ Anhören beenden",
-            "In Windows umschalten",
-            "Monoaudio",
-            "▶ Vorschau starten",
+            tx("■ Anhören beenden", "■ Stop listening"),
+            tx("In Windows umschalten", "Switch in Windows"),
+            tx("Monoaudio", "Mono audio"),
+            tx("▶ Vorschau starten", "▶ Start preview"),
         ]);
         let regler_texte = [
-            "Helligkeit",
-            "Kontrast",
-            "Weißabgleich",
-            "Belichtung",
-            "Fokus",
-            "Sättigung",
-            "Verstärkung",
-            "Netzfrequenz",
-            "Schwenken",
-            "Farbe ein",
+            tx("Helligkeit", "Brightness"),
+            tx("Kontrast", "Contrast"),
+            tx("Weißabgleich", "White balance"),
+            tx("Belichtung", "Exposure"),
+            tx("Fokus", "Focus"),
+            tx("Sättigung", "Saturation"),
+            tx("Verstärkung", "Gain"),
+            tx("Netzfrequenz", "Power line freq."),
+            tx("Schwenken", "Backlight"),
+            tx("Farbe ein", "Color on"),
             "7500 K",
             "1/2048 s",
             "Auto",
@@ -1869,7 +1968,7 @@ impl Zustand {
         let rg = messen(self.hwnd, self.schrift, &regler_texte);
         let g = messen(self.hwnd, self.schrift, &texte);
         let d = |px: i32| layout::dip(px, dpi);
-        let n = BESCHRIFTUNGEN.len();
+        let n = beschriftungen().len();
         let beschriftung = g[..n].iter().map(|s| d(s.cx)).max().unwrap_or(60) + 8;
         self.masse = Masse {
             zeile: layout::zeilenhoehe(d(g[n + 4].cy)),
@@ -2012,7 +2111,7 @@ impl Zustand {
                     stumm: kind(
                         h,
                         w!("BUTTON"),
-                        "Stumm",
+                        tx("Stumm", "Mute"),
                         WS_TABSTOP.0 | BS_AUTOCHECKBOX as u32,
                         id,
                     )?,
@@ -2053,7 +2152,11 @@ impl Zustand {
                     }
                     Err(e) => {
                         self.mixer.gescheitert = Some(id.clone());
-                        u.hinweis(&format!("Lautstärkemixer: {}", fehler(&e)));
+                        u.hinweis(&txf(
+                            "Lautstärkemixer: {}",
+                            "Volume mixer: {}",
+                            &[&fehler(&e)],
+                        ));
                     }
                 }
             }
@@ -2247,9 +2350,9 @@ impl Zustand {
         text_setzen(
             k,
             if laeuft {
-                "■ An&hören beenden"
+                tx("■ An&hören beenden", "■ Stop listening (&H)")
             } else {
-                "Mikrofon an&hören"
+                tx("Mikrofon an&hören", "Listen to microp&hone")
             },
         );
         aktiv_setzen(
@@ -2270,11 +2373,17 @@ impl Zustand {
         let name = self
             .aus
             .eintrag()
-            .map_or("Das Ausgabegerät", |g| g.name.as_str());
-        Some(format!(
-            "„{name}“ ist kein Kopfhörer.\n\nWenn das Mikrofon den Lautsprecher hört, entsteht \
+            .map_or(tx("Das Ausgabegerät", "The output device"), |g| {
+                g.name.as_str()
+            });
+        Some(txf(
+            "„{}“ ist kein Kopfhörer.\n\nWenn das Mikrofon den Lautsprecher hört, entsteht \
              eine Rückkopplung (lautes Pfeifen). Lautstärke vorher leiser stellen.\n\n\
-             Trotzdem anhören?"
+             Trotzdem anhören?",
+            "“{}” is not a headset.\n\nIf the microphone hears the speaker, you get \
+             feedback (loud whistling). Turn the volume down first.\n\n\
+             Listen anyway?",
+            &[&name],
         ))
     }
 
@@ -2282,13 +2391,15 @@ impl Zustand {
     fn anhoeren_umschalten(&mut self) {
         let u = self.u();
         if self.anhoeren.take().is_some() {
-            u.hinweis("Anhören beendet.");
+            u.hinweis(tx("Anhören beendet.", "Listening stopped."));
         } else if let (Some((ein, _)), Some((aus, _))) = (&self.ein.aktuell, &self.aus.aktuell) {
             let a = Anhoeren::starten(ein.clone(), aus.clone(), self.hwnd);
             let mikrofon = self.ein.eintrag().map_or("", |g| g.name.as_str());
             let ausgabe = self.aus.eintrag().map_or("", |g| g.name.as_str());
-            u.hinweis(&format!(
-                "„{mikrofon}“ ist über „{ausgabe}“ zu hören. Beenden: Knopf noch einmal oder Fenster minimieren."
+            u.hinweis(&txf(
+                "„{}“ ist über „{}“ zu hören. Beenden: Knopf noch einmal oder Fenster minimieren.",
+                "“{}” can be heard through “{}”. To stop: press the button again or minimise the window.",
+                &[&mikrofon, &ausgabe],
             ));
             self.anhoeren = Some((a, ein.clone(), aus.clone()));
         }
@@ -2303,15 +2414,19 @@ impl Zustand {
         };
         let gleich = |b: &Bereich, id: &String| b.aktuell.as_ref().is_some_and(|(x, _)| x == id);
         let grund = if self.minimiert {
-            Some("Fenster minimiert")
+            Some(tx("Fenster minimiert", "window minimised"))
         } else if !gleich(&self.ein, ein) || !gleich(&self.aus, aus) {
-            Some("Gerät gewechselt")
+            Some(tx("Gerät gewechselt", "device changed"))
         } else {
             None
         };
         if let Some(g) = grund {
             self.anhoeren = None;
-            self.u().hinweis(&format!("Anhören beendet ({g})."));
+            self.u().hinweis(&txf(
+                "Anhören beendet ({}).",
+                "Listening stopped ({}).",
+                &[&g],
+            ));
         }
         self.anhoeren_knopf();
     }
@@ -2438,7 +2553,10 @@ impl Zustand {
             }
             self.testton_laeuft = true;
             self.testton_knopf();
-            u.hinweis("Testton: 440 Hz, erst links, dann rechts …");
+            u.hinweis(tx(
+                "Testton: 440 Hz, erst links, dann rechts …",
+                "Test tone: 440 Hz, first left, then right …",
+            ));
             testton::starten(gid.clone(), self.hwnd);
             return;
         }
@@ -2676,7 +2794,13 @@ fn kamera_zeilen(hwnd: HWND) -> windows::core::Result<Vec<KameraZeile>> {
                 regler: kind(hwnd, TRACKBAR_CLASSW, "", WS_TABSTOP.0 | TBS_NOTICKS, 0)?,
                 zahl: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_RIGHT, 0)?,
                 auto: kind(hwnd, knopf, "Auto", kaestchen, BASIS_KAMERA_AUTO + i)?,
-                schalter: kind(hwnd, knopf, "Ein", kaestchen, BASIS_KAMERA_SCHALTER + i)?,
+                schalter: kind(
+                    hwnd,
+                    knopf,
+                    tx("Ein", "On"),
+                    kaestchen,
+                    BASIS_KAMERA_SCHALTER + i,
+                )?,
                 auswahl: kind(
                     hwnd,
                     w!("COMBOBOX"),
@@ -2980,7 +3104,10 @@ unsafe extern "system" fn fensterfunktion(
                         MessageBoxW(
                             Some(hwnd),
                             &hs(&t),
-                            w!("somika – Mikrofon anhören"),
+                            &hs(tx(
+                                "somika – Mikrofon anhören",
+                                "somika – Listen to microphone",
+                            )),
                             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
                         )
                     };
@@ -3128,9 +3255,10 @@ unsafe extern "system" fn fensterfunktion(
                 z.anhoeren = None;
                 z.anhoeren_knopf();
                 if wparam.0 != 0 {
-                    z.u().hinweis(&format!(
+                    z.u().hinweis(&txf(
                         "Anhören nicht möglich: {}",
-                        anhoeren::letzter_fehler()
+                        "Cannot listen: {}",
+                        &[&anhoeren::letzter_fehler()],
                     ));
                 }
             }
@@ -3269,11 +3397,12 @@ unsafe extern "system" fn fensterfunktion(
                 z.testton_laeuft = false;
                 z.testton_knopf();
                 if wparam.0 == 0 {
-                    z.u().hinweis("Testton beendet.");
+                    z.u().hinweis(tx("Testton beendet.", "Test tone finished."));
                 } else {
-                    z.u().hinweis(&format!(
+                    z.u().hinweis(&txf(
                         "Testton nicht möglich: {}",
-                        testton::letzter_fehler()
+                        "Cannot play test tone: {}",
+                        &[&testton::letzter_fehler()],
                     ));
                 }
             }
@@ -3463,10 +3592,10 @@ fn info_zeigen(hwnd: HWND) {
         .map(|p| p.display().to_string());
     let inhalt = info::inhalt(&version, std::env::consts::ARCH, ini.as_deref());
     let (titel, ueber, text, fuss) = (
-        hs("Über somika"),
+        hs(tx("Über somika", "About somika")),
         hs(&info::ueberschrift(&version)),
         hs(&inhalt),
-        hs(info::FUSS),
+        hs(info::fuss()),
     );
     let mut konfig = TASKDIALOGCONFIG {
         cbSize: core::mem::size_of::<TASKDIALOGCONFIG>() as u32,
@@ -3489,14 +3618,14 @@ fn info_zeigen(hwnd: HWND) {
             "{}\n\n{}\n\n{}",
             info::ueberschrift(&version),
             info::ohne_links(&inhalt),
-            info::FUSS
+            info::fuss()
         ));
         // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
         unsafe {
             MessageBoxW(
                 Some(hwnd),
                 &t,
-                w!("Über somika"),
+                &hs(tx("Über somika", "About somika")),
                 MB_OK | MB_ICONINFORMATION,
             )
         };
@@ -3555,11 +3684,16 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
             return true;
         };
         if let Some((_, name)) = &aktuell {
-            let t = hs(&format!("„{name}“ deaktivieren …"));
+            let t = hs(&txf("„{}“ deaktivieren …", "Disable “{}” …", &[name]));
             let _ = AppendMenuW(menue, MF_STRING, MENUE_AUS, &t);
         }
         if aktuell.is_some() {
-            let _ = AppendMenuW(menue, MF_STRING, MENUE_NAME, w!("Umbenennen …"));
+            let _ = AppendMenuW(
+                menue,
+                MF_STRING,
+                MENUE_NAME,
+                &hs(tx("Umbenennen …", "Rename …")),
+            );
         }
         if let Some(an) = fx {
             let haken = if an { MF_CHECKED } else { MF_UNCHECKED };
@@ -3567,7 +3701,7 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
                 menue,
                 MF_STRING | haken,
                 MENUE_FX,
-                w!("Audioverbesserungen"),
+                &hs(tx("Audioverbesserungen", "Audio enhancements")),
             );
         }
         let _ = AppendMenuW(menue, MF_SEPARATOR, 0, None);
@@ -3576,11 +3710,11 @@ fn audio_menue(hwnd: HWND, ziel: HWND, lparam: LPARAM) -> bool {
                 menue,
                 MF_STRING | MF_GRAYED,
                 0,
-                w!("Keine deaktivierten Geräte"),
+                &hs(tx("Keine deaktivierten Geräte", "No disabled devices")),
             );
         }
         for (i, g) in aus.iter().enumerate().take(32) {
-            let t = hs(&format!("„{}“ aktivieren", g.name));
+            let t = hs(&txf("„{}“ aktivieren", "Enable “{}”", &[&g.name]));
             let _ = AppendMenuW(menue, MF_STRING, MENUE_AN + i, &t);
         }
         // Tastatur (lparam = -1): unter der Auswahl
@@ -3648,8 +3782,11 @@ const EM_LIMITTEXT: u32 = 0x00C5;
 /// Eingabefenster „Umbenennen“ (Vorlage aus `crate::eingabe`). Ergebnis: neuer, geprüfter Name.
 fn name_fragen(hwnd: HWND, alt: &str) -> Option<String> {
     let v = eingabe::vorlage(
-        "somika – Audiogerät umbenennen",
-        &format!("Neuer Name für „{alt}“:"),
+        tx(
+            "somika – Audiogerät umbenennen",
+            "somika – Rename audio device",
+        ),
+        &txf("Neuer Name für „{}“:", "New name for “{}”:", &[&alt]),
     );
     // Windows verlangt die Vorlage auf einer 4-Byte-Grenze
     let mut puffer = vec![0u32; v.len().div_ceil(2)];
@@ -3720,7 +3857,10 @@ unsafe extern "system" fn eingabe_rueckruf(
                         SetDlgItemTextW(
                             dlg,
                             i32::from(eingabe::ID_TEXT),
-                            w!("1 bis 64 Zeichen, ohne Anführungszeichen:"),
+                            &hs(tx(
+                                "1 bis 64 Zeichen, ohne Anführungszeichen:",
+                                "1 to 64 characters, without quotation marks:",
+                            )),
                         )
                     };
                 }
@@ -3738,17 +3878,24 @@ unsafe extern "system" fn eingabe_rueckruf(
 }
 
 fn audio_aus_fragen(hwnd: HWND, name: &str) -> bool {
-    let t = format!(
-        "„{name}“ deaktivieren?\n\nWindows und alle Apps können das Gerät dann nicht mehr \
+    let t = txf(
+        "„{}“ deaktivieren?\n\nWindows und alle Apps können das Gerät dann nicht mehr \
          benutzen, bis Du es wieder aktivierst (Rechtsklick auf die Geräteauswahl). Braucht \
-         Windows dafür Administratorrechte, fragt es nach."
+         Windows dafür Administratorrechte, fragt es nach.",
+        "Disable “{}”?\n\nWindows and all apps can then no longer use the device until you \
+         enable it again (right-click on the device list). If Windows needs administrator \
+         rights for this, it asks.",
+        &[&name],
     );
     // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
     let antwort = unsafe {
         MessageBoxW(
             Some(hwnd),
             &hs(&t),
-            w!("somika – Audiogerät deaktivieren"),
+            &hs(tx(
+                "somika – Audiogerät deaktivieren",
+                "somika – Disable audio device",
+            )),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         )
     };
@@ -3766,7 +3913,11 @@ fn audio_schalten(hwnd: HWND, auftrag: admin::Auftrag, name: String) {
                 super::com::Com::starten_sta().and_then(|_com| super::admin::audio(&auftrag));
             let text = match ergebnis {
                 Ok(code) => admin::auftrag_text(&auftrag, &name, code),
-                Err(e) => format!("{name}: nicht geändert ({})", fehler(&e)),
+                Err(e) => txf(
+                    "{}: nicht geändert ({})",
+                    "{}: not changed ({})",
+                    &[&name, &fehler(&e)],
+                ),
             };
             let p = Box::into_raw(Box::new(text));
             let hwnd = HWND(ziel as *mut core::ffi::c_void);
@@ -3782,17 +3933,24 @@ fn audio_schalten(hwnd: HWND, auftrag: admin::Auftrag, name: String) {
 }
 
 fn standard_entfernen_fragen(hwnd: HWND, name: &str) -> bool {
-    let t = format!(
-        "Alle für {name} gespeicherten Standardwerte entfernen?\n\nDas betrifft alle Apps und \
+    let t = txf(
+        "Alle für {} gespeicherten Standardwerte entfernen?\n\nDas betrifft alle Apps und \
          auch Werte, die in den Windows-Einstellungen (Kameras) gespeichert wurden. Danach nimmt \
-         die Kamera wieder ihre eigenen Werte, sobald eine App sie neu öffnet."
+         die Kamera wieder ihre eigenen Werte, sobald eine App sie neu öffnet.",
+        "Remove all default values saved for {}?\n\nThis affects all apps and also values \
+         saved in Windows Settings (Cameras). The camera then uses its own values again as \
+         soon as an app opens it.",
+        &[&name],
     );
     // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
     let antwort = unsafe {
         MessageBoxW(
             Some(hwnd),
             &hs(&t),
-            w!("somika – Kamera-Standardwerte"),
+            &hs(tx(
+                "somika – Kamera-Standardwerte",
+                "somika – Camera default values",
+            )),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         )
     };
@@ -3804,13 +3962,17 @@ fn zuruecksetzen(hwnd: HWND) {
     let antwort = unsafe {
         MessageBoxW(
             Some(hwnd),
-            w!(
+            &hs(tx(
                 "somika vergisst Fensterlage, Größe und Monitor (somika.ini wird gelöscht) und \
                 setzt das Fenster mittig auf den Hauptmonitor.\n\nWindows-Einstellungen \
                 (Lautstärke, Standardgeräte, Monoaudio, Bei Anrufen) bleiben, wie sie sind.\n\n\
-                Zurücksetzen?"
-            ),
-            w!("somika – Zurücksetzen"),
+                Zurücksetzen?",
+                "somika forgets the window position, size and monitor (somika.ini is deleted) and \
+                centres the window on the main monitor.\n\nWindows settings \
+                (volume, default devices, mono audio, during calls) stay as they are.\n\n\
+                Reset?",
+            )),
+            &hs(tx("somika – Zurücksetzen", "somika – Reset")),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         )
     };
@@ -3821,11 +3983,17 @@ fn zuruecksetzen(hwnd: HWND) {
     if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
         z.nicht_speichern = true;
         let t = if geloescht.is_empty() {
-            "Zurückgesetzt (es gab keine somika.ini). Die Lage wird bis zum nächsten Start nicht gespeichert.".to_string()
+            tx(
+                "Zurückgesetzt (es gab keine somika.ini). Die Lage wird bis zum nächsten Start nicht gespeichert.",
+                "Reset (there was no somika.ini). The position is not saved until the next start.",
+            )
         } else {
-            "Zurückgesetzt: somika.ini gelöscht. Die Lage wird bis zum nächsten Start nicht gespeichert.".to_string()
+            tx(
+                "Zurückgesetzt: somika.ini gelöscht. Die Lage wird bis zum nächsten Start nicht gespeichert.",
+                "Reset: somika.ini deleted. The position is not saved until the next start.",
+            )
         };
-        z.u().hinweis(&t);
+        z.u().hinweis(t);
     }
     if let Some(p) = einstellungen::platzieren(None, &monitor::alle(), standard_groesse) {
         let r = p.rechteck;
@@ -3865,25 +4033,42 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     let knopf = w!("BUTTON");
     let b = seite.basis();
     let aus = seite.ausgabe();
-    // Zugriffstasten: Ausgabe A G S L U B O I W T; Eingabe E R D M V N H F; Mixer X
-    let (titel, geraet, standard, laut, stumm, windows) = if aus {
-        (
+    // Zugriffstasten Deutsch: Ausgabe A G S L U B O I W T; Eingabe E R D M V N H F; Mixer X;
+    // Kamera K C Ö P; Fuß Z Ü. Englisch (ab 0.4.5): Output O D S V M B U W I T; Input N F L E G
+    // A H P; Mixer X; Camera C R Y; Fuß K (About). Ohne Taste: Kamera „Open in Windows“, „Reset“.
+    let (titel, geraet, standard, laut, stumm, windows) = match (aus, crate::sprache::englisch()) {
+        (true, false) => (
             "&AUSGABE",
             "&Gerät",
             "Als &Standard",
             "&Lautstärke",
             "St&umm",
             "In &Windows öffnen",
-        )
-    } else {
-        (
+        ),
+        (false, false) => (
             "&EINGABE",
             "Gerät",
             "Als Standar&d",
             "Lautstä&rke",
             "Stu&mm",
             "In Windows ö&ffnen",
-        )
+        ),
+        (true, true) => (
+            "&OUTPUT",
+            "&Device",
+            "&Set as default",
+            "&Volume",
+            "&Mute",
+            "Open &in Windows",
+        ),
+        (false, true) => (
+            "I&NPUT",
+            "Device",
+            "Set as de&fault",
+            "Vo&lume",
+            "Mut&e",
+            "O&pen in Windows",
+        ),
     };
     let titel = kind(hwnd, statik, titel, st, 0)?;
     let geraet_text = kind(hwnd, statik, geraet, st, 0)?;
@@ -3894,7 +4079,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
         t | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
         b + V_GERAET,
     )?;
-    let rolle_text = kind(hwnd, statik, "Rolle", st, 0)?;
+    let rolle_text = kind(hwnd, statik, tx("Rolle", "Role"), st, 0)?;
     let rolle = kind(hwnd, statik, "", wert, 0)?;
     let als_standard = kind(
         hwnd,
@@ -3914,7 +4099,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
         )
     } else {
         (
-            kind(hwnd, statik, "Pegel", st, 0)?,
+            kind(hwnd, statik, tx("Pegel", "Level"), st, 0)?,
             kind(hwnd, statik, "", SS_OWNERDRAW, 0)?,
         )
     };
@@ -3922,7 +4107,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
         None
     } else {
         Some([
-            kind(hwnd, statik, "&Verstärkung", st, 0)?,
+            kind(hwnd, statik, tx("&Verstärkung", "&Gain"), st, 0)?,
             kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_NOTICKS, 0)?,
             kind(hwnd, statik, "", wert | SS_RIGHT, 0)?,
         ])
@@ -3934,20 +4119,20 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
         let k = kind(
             hwnd,
             knopf,
-            "Mon&oaudio",
+            tx("Mon&oaudio", "Mono a&udio"),
             t | BS_AUTOCHECKBOX as u32,
             b + V_MONO,
         )?;
         let w = kind(
             hwnd,
             knopf,
-            "&In Windows umschalten",
+            tx("&In Windows umschalten", "S&witch in Windows"),
             t | BS_PUSHBUTTON as u32,
             b + V_MONO_WINDOWS,
         )?;
         (Some([k, w]), None)
     } else {
-        let text = kind(hwnd, statik, "Bei A&nrufen", st, 0)?;
+        let text = kind(hwnd, statik, tx("Bei A&nrufen", "During c&alls"), st, 0)?;
         let liste = kind(
             hwnd,
             w!("COMBOBOX"),
@@ -3955,7 +4140,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
             t | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
             b + V_DUCKING,
         )?;
-        for stufe in steuerung::DUCKING_STUFEN {
+        for stufe in steuerung::ducking_stufen() {
             let h = hs(stufe);
             senden(liste, CB_ADDSTRING, 0, h.as_ptr() as isize);
         }
@@ -3966,9 +4151,9 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
         hwnd,
         knopf,
         if aus {
-            "▶ &Testton"
+            tx("▶ &Testton", "▶ &Test tone")
         } else {
-            "Mikrofon an&hören"
+            tx("Mikrofon an&hören", "Listen to microp&hone")
         },
         t | BS_PUSHBUTTON as u32,
         b + V_TESTTON,
@@ -3984,12 +4169,19 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     senden(laut_regler, TBM_SETRANGEMAX, 1, 100);
     senden(laut_regler, TBM_SETPAGESIZE, 0, 10);
     // Bildschirmleser (ab 0.4.4): Ausgabe und Eingabe unterscheidbar
-    let bereich = if aus { "Ausgabe" } else { "Eingabe" };
-    zugang::name(geraet, &format!("{bereich}: Gerät"));
-    zugang::name(laut_regler, &format!("{bereich}: Lautstärke"));
-    zugang::name(stumm, &format!("{bereich}: Stumm"));
+    let bereich = if aus {
+        tx("Ausgabe", "Output")
+    } else {
+        tx("Eingabe", "Input")
+    };
+    zugang::name(geraet, &txf("{}: Gerät", "{}: Device", &[&bereich]));
+    zugang::name(
+        laut_regler,
+        &txf("{}: Lautstärke", "{}: Volume", &[&bereich]),
+    );
+    zugang::name(stumm, &txf("{}: Stumm", "{}: Mute", &[&bereich]));
     if !aus {
-        zugang::name(zweit, "Eingabe: Pegel");
+        zugang::name(zweit, tx("Eingabe: Pegel", "Input: Level"));
     }
     if aus {
         senden(zweit, TBM_SETRANGEMIN, 0, -100);
@@ -4104,8 +4296,8 @@ pub fn starten(version: &str) -> Result<(), String> {
     // Zugriffstasten Kamera: K (Titel → Auswahl), C (Vorschau), Ö (In Windows öffnen)
     let knopf_k = WS_TABSTOP.0 | BS_PUSHBUTTON as u32;
     let kamera = KameraAnzeige {
-        titel: kind(hwnd, statik, "&KAMERA", SS_ZEILE, 0).map_err(e)?,
-        geraet_text: kind(hwnd, statik, "Gerät", SS_ZEILE, 0).map_err(e)?,
+        titel: kind(hwnd, statik, tx("&KAMERA", "&CAMERA"), SS_ZEILE, 0).map_err(e)?,
+        geraet_text: kind(hwnd, statik, tx("Gerät", "Device"), SS_ZEILE, 0).map_err(e)?,
         geraet: kind(
             hwnd,
             w!("COMBOBOX"),
@@ -4120,7 +4312,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         weitere_knopf: kind(
             hwnd,
             w!("BUTTON"),
-            "▸ Weitere Regler",
+            tx("▸ Weitere Regler", "▸ More controls"),
             WS_TABSTOP.0 | BS_PUSHBUTTON as u32,
             ID_WEITERE,
         )
@@ -4131,7 +4323,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         anhalten: kind(
             hwnd,
             w!("BUTTON"),
-            "■ Vors&chau anhalten",
+            tx("■ Vors&chau anhalten", "■ Stop p&review"),
             knopf_k,
             ID_VORSCHAU,
         )
@@ -4139,7 +4331,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         windows: kind(
             hwnd,
             w!("BUTTON"),
-            "In Windows &öffnen",
+            tx("In Windows &öffnen", "Open in Windows"),
             knopf_k,
             ID_KAMERA_WINDOWS,
         )
@@ -4147,13 +4339,20 @@ pub fn starten(version: &str) -> Result<(), String> {
         standard: kind(
             hwnd,
             w!("BUTTON"),
-            "Für alle A&pps speichern",
+            tx("Für alle A&pps speichern", "Appl&y to all apps"),
             knopf_k,
             ID_STANDARD,
         )
         .map_err(e)?,
         entfernen: kind(hwnd, w!("BUTTON"), "↺", knopf_k, ID_STANDARD_WEG).map_err(e)?,
-        gross: kind(hwnd, w!("BUTTON"), "⤢ Groß", knopf_k, ID_GROSS).map_err(e)?,
+        gross: kind(
+            hwnd,
+            w!("BUTTON"),
+            tx("⤢ Groß", "⤢ Large"),
+            knopf_k,
+            ID_GROSS,
+        )
+        .map_err(e)?,
         speichert: false,
         liste: Vec::new(),
         geladen: false,
@@ -4166,12 +4365,25 @@ pub fn starten(version: &str) -> Result<(), String> {
         status_gezeigt: false,
     };
     let hinweis = kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?;
-    zugang::name(hinweis, "Hinweis");
+    zugang::name(hinweis, tx("Hinweis", "Notice"));
     zugang::live_region(hinweis);
-    zugang::name(kamera.bild, "Kamerabild (Doppelklick: groß)");
+    zugang::name(
+        kamera.bild,
+        tx(
+            "Kamerabild (Doppelklick: groß)",
+            "Camera picture (double-click: large)",
+        ),
+    );
     // Mixer zuletzt: Alt+X springt zum ersten Regler (die Zeilen folgen in der Tab-Reihenfolge)
     let mixer = MixerAnzeige {
-        titel: kind(hwnd, statik, "LAUTSTÄRKEMI&XER", SS_ZEILE, 0).map_err(e)?,
+        titel: kind(
+            hwnd,
+            statik,
+            tx("LAUTSTÄRKEMI&XER", "VOLUME MI&XER"),
+            SS_ZEILE,
+            0,
+        )
+        .map_err(e)?,
         rest: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0).map_err(e)?,
         zeilen: Vec::new(),
         quelle: None,
@@ -4183,12 +4395,19 @@ pub fn starten(version: &str) -> Result<(), String> {
         kind(
             hwnd,
             w!("BUTTON"),
-            "&Zurücksetzen …",
+            tx("&Zurücksetzen …", "Reset …"),
             knopf_stil,
             ID_ZURUECKSETZEN,
         )
         .map_err(e)?,
-        kind(hwnd, w!("BUTTON"), "&Über somika", knopf_stil, ID_INFO).map_err(e)?,
+        kind(
+            hwnd,
+            w!("BUTTON"),
+            tx("&Über somika", "About somi&ka"),
+            knopf_stil,
+            ID_INFO,
+        )
+        .map_err(e)?,
     ];
     let mut tipp_ziele = vec![aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format];
     tipp_ziele.extend(fuss);
@@ -4261,36 +4480,62 @@ pub fn starten(version: &str) -> Result<(), String> {
         &z.kamera.listen(),
         z.tipp,
     );
-    z.u().hinweis("Änderungen wirken sofort in Windows.");
+    z.u().hinweis(tx(
+        "Änderungen wirken sofort in Windows.",
+        "Changes take effect in Windows immediately.",
+    ));
     if let Some([k, w]) = z.aus.f.mono {
         let u = z.u();
         u.tipp_setzen(
             k,
-            "Monoaudio (Barrierefreiheit › Audio): links und rechts zusammen. somika speichert die \
-             Einstellung; Windows übernimmt sie erst nach Ab- und Anmelden.",
+            tx(
+                "Monoaudio (Barrierefreiheit › Audio): links und rechts zusammen. somika speichert \
+                 die Einstellung; Windows übernimmt sie erst nach Ab- und Anmelden.",
+                "Mono audio (Accessibility › Audio): left and right combined. somika saves the \
+                 setting; Windows applies it only after signing out and in.",
+            ),
         );
         u.tipp_setzen(
             w,
-            "Öffnet Barrierefreiheit › Audio; dort wirkt das Umschalten sofort.",
+            tx(
+                "Öffnet Barrierefreiheit › Audio; dort wirkt das Umschalten sofort.",
+                "Opens Accessibility › Audio; switching there takes effect immediately.",
+            ),
         );
     }
     z.u().tipp_setzen(
         z.fuss[0],
-        "Vergisst Fensterlage und Monitor (löscht somika.ini). Windows-Einstellungen bleiben, \
-         wie sie sind.",
+        tx(
+            "Vergisst Fensterlage und Monitor (löscht somika.ini). Windows-Einstellungen bleiben, \
+             wie sie sind.",
+            "Forgets window position and monitor (deletes somika.ini). Windows settings stay as \
+             they are.",
+        ),
     );
-    z.u()
-        .tipp_setzen(z.fuss[1], "Version, Hersteller, Lizenz, Updates (F1)");
+    z.u().tipp_setzen(
+        z.fuss[1],
+        tx(
+            "Version, Hersteller, Lizenz, Updates (F1)",
+            "Version, manufacturer, licence, updates (F1)",
+        ),
+    );
     if let Some([_, liste]) = z.ein.f.ducking {
         z.u().tipp_setzen(
             liste,
-            "Was Windows mit anderen Tönen macht, wenn es ein Gespräch erkennt \
-             (Systemsteuerung › Sound › Kommunikation).",
+            tx(
+                "Was Windows mit anderen Tönen macht, wenn es ein Gespräch erkennt \
+                 (Systemsteuerung › Sound › Kommunikation).",
+                "What Windows does with other sounds when it detects a call \
+                 (Control Panel › Sound › Communications).",
+            ),
         );
     }
     z.u().tipp_setzen(
         z.kamera.anhalten,
-        "Hält die Vorschau an und gibt die Kamera frei. Beim Minimieren hält somika sie selbst an.",
+        tx(
+            "Hält die Vorschau an und gibt die Kamera frei. Beim Minimieren hält somika sie selbst an.",
+            "Stops the preview and frees the camera. somika stops it by itself when minimised.",
+        ),
     );
     // Schild-Symbol: diese zwei Knöpfe fragen nach Administratorrechten (ab 0.3.4)
     for k in [z.kamera.standard, z.kamera.entfernen] {
@@ -4298,23 +4543,38 @@ pub fn starten(version: &str) -> Result<(), String> {
     }
     z.u().tipp_setzen(
         z.kamera.standard,
-        "Speichert die jetzigen Werte als Standard für alle Apps (wie Einstellungen › Kameras); \
-         sie gelten, sobald eine App die Kamera öffnet. Braucht Administratorrechte (UAC).",
+        tx(
+            "Speichert die jetzigen Werte als Standard für alle Apps (wie Einstellungen › Kameras); \
+             sie gelten, sobald eine App die Kamera öffnet. Braucht Administratorrechte (UAC).",
+            "Saves the current values as defaults for all apps (like Settings › Cameras); they \
+             apply as soon as an app opens the camera. Needs administrator rights (UAC).",
+        ),
     );
     z.u().tipp_setzen(
         z.kamera.entfernen,
-        "Gespeicherte Standardwerte dieser Kamera entfernen (für alle Apps; braucht \
-         Administratorrechte)",
+        tx(
+            "Gespeicherte Standardwerte dieser Kamera entfernen (für alle Apps; braucht \
+             Administratorrechte)",
+            "Remove the saved default values of this camera (for all apps; needs administrator \
+             rights)",
+        ),
     );
     z.u().tipp_setzen(
         z.kamera.gross,
-        "Kamerabild groß in einem eigenen Fenster (F11 oder Doppelklick auf die Vorschau). \
-         Dort: F11 oder Doppelklick für Vollbild, Rechtsklick für Spiegeln, Raster und mehr.",
+        tx(
+            "Kamerabild groß in einem eigenen Fenster (F11 oder Doppelklick auf die Vorschau). \
+             Dort: F11 oder Doppelklick für Vollbild, Rechtsklick für Spiegeln, Raster und mehr.",
+            "Camera picture large in its own window (F11 or double-click on the preview). \
+             There: F11 or double-click for full screen, right-click for mirror, grid and more.",
+        ),
     );
     z.u().tipp_setzen(
         z.kamera.windows,
-        "Öffnet Einstellungen › Bluetooth und Geräte › Kameras (nach „gesperrt“: Datenschutz › \
-         Kamera).",
+        tx(
+            "Öffnet Einstellungen › Bluetooth und Geräte › Kameras (nach „gesperrt“: Datenschutz › \
+             Kamera).",
+            "Opens Settings › Bluetooth & devices › Cameras (after “blocked”: Privacy › Camera).",
+        ),
     );
     z.liste_laden();
     z.mixer_lesen();

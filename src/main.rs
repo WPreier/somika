@@ -54,6 +54,7 @@ mod mixer;
 mod pegel;
 mod protokoll;
 mod regler;
+mod sprache;
 mod steuerung;
 #[cfg(test)]
 mod versionsressource;
@@ -431,11 +432,18 @@ fn audiogeraet(_id: &str, _an: bool, _fx: bool) -> Result<(), String> {
 #[cfg(windows)]
 fn fenster() -> Result<(), String> {
     win::system::dll_suchpfad_haerten().map_err(|e| win::fehler(&e))?;
+    // Sprache der Oberfläche (ab 0.4.5): somika.ini, sonst Anzeigesprache von Windows
+    let ini = einstellungen::laden();
+    sprache::setzen(sprache::waehlen(
+        ini.wert(sprache::ABSCHNITT, sprache::SCHLUESSEL),
+        win::system::anzeigesprache(),
+    ));
     let build = win::system::build()?;
     if build < win::system::MINDEST_BUILD {
-        return Err(format!(
-            "somika braucht Windows 11 24H2 (Build {}) oder neuer; gefunden: Build {build}.",
-            win::system::MINDEST_BUILD
+        return Err(sprache::f(
+            "somika braucht Windows 11 24H2 (Build {}) oder neuer; gefunden: Build {}.",
+            "somika needs Windows 11 24H2 (build {}) or later; found: build {}.",
+            &[&win::system::MINDEST_BUILD, &build],
         ));
     }
     let _com = win::com::Com::starten_sta().map_err(|e| win::fehler(&e))?;

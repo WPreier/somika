@@ -23,6 +23,6 @@ Entwurf, freiwillig nach Anhang II (CRA für somika nicht verpflichtend, siehe [
 
 | Datei | Inhalt | personenbezogen |
 |---|---|---|
-| `somika.ini` | Fenstergröße/-lage, „maximiert“, Monitor (technische Kennung des Monitors mit Hersteller- und Modellkürzel und Anzeige-Name, ab 0.0.14), ab 0.4.2 dasselbe für das große Kamerafenster samt Spiegeln, Raster und Vordergrund (`[kamerafenster]`), ab 0.4.0 der Schalter des Protokolls, später gewählte Kamera (Geräte-ID), Sprache, Vorschau an/aus | nein |
+| `somika.ini` | Fenstergröße/-lage, „maximiert“, Monitor (technische Kennung des Monitors mit Hersteller- und Modellkürzel und Anzeige-Name, ab 0.0.14), ab 0.4.2 dasselbe für das große Kamerafenster samt Spiegeln, Raster und Vordergrund (`[kamerafenster]`), ab 0.4.0 der Schalter des Protokolls, ab 0.4.5 die Sprache der Oberfläche (`[sprache] wahl=de|en|auto`), später gewählte Kamera (Geräte-ID), Vorschau an/aus | nein |
 | `somika-protokoll.txt` (ab 0.4.0; am selben Ort wie `somika.ini`, also neben der exe oder in `%APPDATA%\somika`; höchstens 256 KiB, dann `somika-protokoll.alt.txt`) | je Aktion, die Windows für alle Benutzer ändert (Kamera-Standardwerte, Audiogerät deaktivieren/aktivieren, Audioverbesserungen, Umbenennen): Zeit (UTC), Weg (Benutzer oder UAC), Aktion, Geräte-ID bzw. Kamera-Link, Werte bzw. neuer Name, Ergebnis. Abschalten: `somika.ini`, Abschnitt `[protokoll]`, `an=0` | nein (Geräte-IDs, selbst vergebene Gerätenamen) |
 | Kamera-Standardwerte | gespeichert von **Windows** (Frame Server), nicht von somika | nein |

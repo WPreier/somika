@@ -2,6 +2,14 @@
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
 
+## [0.4.5] (23.12.2026)
+
+Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 22.12.2026: „Test ok weiter“ (W-51 mit 0.4.4 bestanden), nächster Schritt M5-4. Was: Programm, Doku.
+
+* **Englische Oberfläche** (M5-4): nach der Anzeigesprache von Windows (Deutsch, wenn Windows deutsch ist, sonst Englisch) oder fest mit `[sprache] wahl=de|en` in `somika.ini`; neues Modul `src/sprache.rs`.
+* Übersetzt sind Fenster, Tooltips, Meldungen, Rückfragen, Menüs, großes Kamerafenster, „Über somika“, Namen für den Bildschirmleser; eigene englische Zugriffstasten. Prüfbericht, Kommandozeile, Protokoll und Doku bleiben deutsch.
+* README mit kurzem Abschnitt „In English“; W-51 als bestanden eingetragen; 100 Tests.
+
 ## [0.4.4] (21.12.2026)
 
 Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier. Auftrag 21.12.2026: „Test ok weiter“ (W-50 mit 0.4.3 bestanden), nächster Schritt M5-3. Was: Programm, Doku.
@@ -512,6 +520,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.4.5]: https://github.com/WPreier/somika/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/WPreier/somika/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/WPreier/somika/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/WPreier/somika/compare/v0.4.1...v0.4.2

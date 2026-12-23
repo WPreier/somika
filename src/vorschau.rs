@@ -238,8 +238,22 @@ pub const NICHT_GEFUNDEN: u32 = 0x8007_0490;
 pub const VOM_NETZ: &str = "Windows öffnet die Kamera nicht für Programme, die von einer Netzwerkfreigabe \
 oder einem Netzlaufwerk gestartet werden. Bitte somika auf diesen PC kopieren und von dort starten.";
 
+pub const VOM_NETZ_EN: &str = "Windows does not open the camera for programs started from a network share \
+or a network drive. Please copy somika to this PC and start it from there.";
+
+/// `VOM_NETZ` in der Sprache der Oberfläche.
+pub fn vom_netz() -> &'static str {
+    crate::sprache::t(VOM_NETZ, VOM_NETZ_EN)
+}
+
 /// Kurzform für die Statuszeile; der ganze Hinweis steht im Tooltip.
 pub const VOM_NETZ_KURZ: &str = "Vom Netz gestartet: keine Kamera. somika auf diesen PC kopieren.";
+pub const VOM_NETZ_KURZ_EN: &str = "Started from the network: no camera. Copy somika to this PC.";
+
+/// `VOM_NETZ_KURZ` in der Sprache der Oberfläche.
+pub fn vom_netz_kurz() -> &'static str {
+    crate::sprache::t(VOM_NETZ_KURZ, VOM_NETZ_KURZ_EN)
+}
 
 /// Woher die exe gestartet wurde, nach ihrem Pfad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -273,18 +287,28 @@ pub fn ort(pfad: &str) -> Ort {
 
 /// Verständlicher Text zu bekannten Fehlern beim Öffnen oder Lesen der Kamera.
 pub fn fehlertext(hresult: u32) -> Option<&'static str> {
+    use crate::sprache::t;
     match hresult {
-        0x8007_0005 => Some(
+        0x8007_0005 => Some(t(
             "Windows sperrt die Kamera für Desktop-Apps (Einstellungen › Datenschutz und Sicherheit › Kamera).",
-        ),
-        0xC00D_3EA3 | 0xC00D_4E24 => Some("Die Kamera wird gerade von einer anderen App benutzt."),
-        0xC00D_3EA2 => Some("Die Kamera wurde getrennt."),
-        0xC00D_3704 => {
-            Some("Die Kamera startet nicht (von einer anderen App belegt oder Treiberfehler).")
-        }
-        KEINE_BILDER => Some(
+            "Windows blocks the camera for desktop apps (Settings › Privacy & security › Camera).",
+        )),
+        0xC00D_3EA3 | 0xC00D_4E24 => Some(t(
+            "Die Kamera wird gerade von einer anderen App benutzt.",
+            "The camera is being used by another app.",
+        )),
+        0xC00D_3EA2 => Some(t(
+            "Die Kamera wurde getrennt.",
+            "The camera was disconnected.",
+        )),
+        0xC00D_3704 => Some(t(
+            "Die Kamera startet nicht (von einer anderen App belegt oder Treiberfehler).",
+            "The camera does not start (used by another app or a driver error).",
+        )),
+        KEINE_BILDER => Some(t(
             "Die Kamera liefert keine Bilder. Kamera abziehen und wieder anstecken, dann „Vorschau starten“.",
-        ),
+            "The camera delivers no pictures. Unplug the camera and plug it in again, then “Start preview”.",
+        )),
         _ => None,
     }
 }
@@ -292,17 +316,24 @@ pub fn fehlertext(hresult: u32) -> Option<&'static str> {
 /// Text der Statuszeile unter der Vorschau, solange sie läuft.
 pub fn status_text(t: &Typ, grad: u32) -> String {
     let fps = t.bilder_je_s();
+    let en = crate::sprache::englisch();
     let fps = if (fps - fps.round()).abs() < 0.05 {
         format!("{}", fps.round() as u32)
+    } else if en {
+        format!("{fps:.1}")
     } else {
         format!("{fps:.1}").replace('.', ",")
     };
-    let drehung = if matches!(grad, 90 | 180 | 270) {
-        format!(", um {grad}° gedreht")
-    } else {
-        String::new()
+    let drehung = match (matches!(grad, 90 | 180 | 270), en) {
+        (false, _) => String::new(),
+        (true, false) => format!(", um {grad}° gedreht"),
+        (true, true) => format!(", rotated by {grad}°"),
     };
-    format!("Vorschau {} × {}, {fps} Bilder/s{drehung}", t.b, t.h)
+    if en {
+        format!("Preview {} × {}, {fps} fps{drehung}", t.b, t.h)
+    } else {
+        format!("Vorschau {} × {}, {fps} Bilder/s{drehung}", t.b, t.h)
+    }
 }
 
 #[cfg(test)]

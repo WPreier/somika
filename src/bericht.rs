@@ -161,16 +161,28 @@ pub fn prozent(skalar: f32) -> u32 {
 
 /// Beschreibung eines Formats wie in den Windows-Einstellungen, z. B. „2 Kanäle, 24 Bit, 48000 Hz“.
 pub fn format_text(f: &Format) -> String {
-    let art = if f.gleitkomma { " Gleitkomma" } else { "" };
+    // Im Fenster in der Sprache der Oberfläche (ab 0.4.5); Prüfbericht und Kommandozeile setzen
+    // keine Sprache und bleiben deutsch
+    use crate::sprache::t;
+    let art = if f.gleitkomma {
+        t(" Gleitkomma", " float")
+    } else {
+        ""
+    };
     let bits = if f.gueltige_bits != 0 && f.gueltige_bits != f.bits {
-        format!("{} Bit (in {}){art}", f.gueltige_bits, f.bits)
+        format!(
+            "{} Bit ({} {}){art}",
+            f.gueltige_bits,
+            t("in", "of"),
+            f.bits
+        )
     } else {
         format!("{} Bit{art}", f.bits)
     };
     let kanaele = if f.kanaele == 1 {
-        "1 Kanal".to_string()
+        t("1 Kanal", "1 channel").to_string()
     } else {
-        format!("{} Kanäle", f.kanaele)
+        format!("{} {}", f.kanaele, t("Kanäle", "channels"))
     };
     format!("{kanaele}, {bits}, {} Hz", f.abtastrate)
 }

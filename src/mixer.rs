@@ -40,10 +40,20 @@ pub struct App {
 /// Name der Systemsounds (wie im Windows-Lautstärkemixer)
 pub const SYSTEMSOUNDS: &str = "Systemsounds";
 
+/// Name der Systemsounds in der Sprache der Oberfläche (ab 0.4.5).
+pub fn systemsounds() -> &'static str {
+    crate::sprache::t(SYSTEMSOUNDS, "System sounds")
+}
+
+/// Anfang des Namens einer App, deren exe somika nicht kennt („Prozess 1234“).
+fn prozess_praefix() -> &'static str {
+    crate::sprache::t("Prozess ", "Process ")
+}
+
 /// Name einer Sitzung: Anzeigename, sonst exe ohne „.exe“, sonst „Prozess N“.
 pub fn name(r: &Roh) -> String {
     if r.system || r.prozess == 0 {
-        return SYSTEMSOUNDS.into();
+        return systemsounds().into();
     }
     let a = r.anzeige.trim();
     if !a.is_empty() && !a.starts_with('@') {
@@ -60,7 +70,7 @@ pub fn name(r: &Roh) -> String {
             return stamm.into();
         }
     }
-    format!("Prozess {}", r.prozess)
+    format!("{}{}", prozess_praefix(), r.prozess)
 }
 
 /// Sitzungen zu Apps zusammenfassen: je Prozess eine Zeile, abgelaufene weglassen, Systemsounds
@@ -85,7 +95,7 @@ pub fn apps(roh: &[Roh]) -> Vec<App> {
                 a.sitzungen.push(i);
                 // ein lesbarer Anzeigename schlägt den exe-Namen
                 let n = name(r);
-                if a.name.starts_with("Prozess ") && !n.starts_with("Prozess ") {
+                if a.name.starts_with(prozess_praefix()) && !n.starts_with(prozess_praefix()) {
                     a.name = n;
                 }
             }
@@ -133,13 +143,25 @@ pub fn gleiche_zeilen(a: &[App], b: &[App]) -> bool {
 /// Text der Zeile unter dem Mixer: keine App, oder wie viele nicht hineinpassen.
 pub fn rest_text(gesamt: usize, sichtbar: usize) -> String {
     if gesamt == 0 {
-        "Keine App nutzt gerade dieses Gerät.".into()
+        crate::sprache::t(
+            "Keine App nutzt gerade dieses Gerät.",
+            "No app is using this device right now.",
+        )
+        .into()
     } else if sichtbar < gesamt {
         let n = gesamt - sichtbar;
         if n == 1 {
-            "+ 1 weitere App (Fenster höher ziehen)".into()
+            crate::sprache::t(
+                "+ 1 weitere App (Fenster höher ziehen)",
+                "+ 1 more app (make the window taller)",
+            )
+            .into()
         } else {
-            format!("+ {n} weitere Apps (Fenster höher ziehen)")
+            crate::sprache::f(
+                "+ {} weitere Apps (Fenster höher ziehen)",
+                "+ {} more apps (make the window taller)",
+                &[&n],
+            )
         }
     } else {
         String::new()

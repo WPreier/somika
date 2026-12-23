@@ -591,8 +591,8 @@ Begonnen am 21.12.2026 mit einem Wunsch des Herstellers: „Überlege bitte eine
 |---|---|---|---|
 | M5-1 | **Großes Kamerafenster**: eigenes Fenster mit Eintrag in der Taskleiste, Vollbild, Spiegeln, Drittel-Raster, Immer im Vordergrund; bis 1920 × 1080, solange es offen und groß ist | 0.4.2 | **erledigt**, W-49 bestanden |
 | M5-2 | Bildlauf für sehr kleine Fenster (Audit M-7), Größen bei 100/150/200/300 % | 0.4.3 | **erledigt**, W-50 bestanden |
-| M5-3 | Bedienungshilfen, Hochkontrast, Tastatur, Sprachausgabe | 0.4.4 | gebaut, Test W-51 offen |
-| M5-4 | Englische Oberfläche | – | offen |
+| M5-3 | Bedienungshilfen, Hochkontrast, Tastatur, Sprachausgabe | 0.4.4 | **erledigt**, W-51 bestanden |
+| M5-4 | Englische Oberfläche | 0.4.5 | gebaut, Test W-52 offen |
 | M5-5 | Leistung messen (Start, CPU, Speicher; auch das große Fenster bei 4K), ARM64 | – | offen |
 | M5-6 | Benutzerhandbuch (A-13), Signatur (F-09), Sicherheitsaudit M5 und **0.5.0** | 0.5.0 | offen |
 
@@ -646,6 +646,22 @@ Sprachausgabe ein/aus: **Windows + Strg + Eingabe**. Hochkontrast ein/aus: **lin
 7. Wenn Du magst: Einstellungen › Barrierefreiheit › Textgröße auf 150 % und somika neu starten: passt alles (dank Bildlauf auch in kleinen Fenstern)?
 
 Rückmeldung: „Test ok“, oder welches Feld falsch oder gar nicht angesagt wird.
+
+**Ergebnis W-51:** bestanden am 22.12.2026 („Test ok weiter“).
+
+**Stand 0.4.5 (23.12.2026):** **M5-4, englische Oberfläche.** Neues Modul `src/sprache.rs`: Jeder sichtbare Text steht an der Stelle, an der er gebraucht wird, in beiden Sprachen (`t("Stumm", "Mute")`, mit Werten `f("Lautstärke: {}", "Volume: {}", …)`). So bleibt die Übersetzung neben dem deutschen Text, und es gibt keine Tabelle, die auseinanderlaufen kann. **Welche Sprache:** beim Start einmal festgelegt, nach `[sprache] wahl=` in `somika.ini` (`de`, `en` oder `auto`), bei `auto` oder ohne Eintrag nach der Anzeigesprache von Windows: Deutsch, wenn sie deutsch ist (Deutschland, Österreich, Schweiz …), sonst Englisch. **Übersetzt:** alle Beschriftungen, Knöpfe, Tooltips, Meldungen der Hinweis- und Statuszeile, Rückfragen, Menüs, das große Kamerafenster, „Über somika“, die Namen für den Bildschirmleser, die Kamera-Regler (Anzeigename; auf der Kommandozeile bleiben die deutschen Namen) und „Bei Anrufen“ (wie in der englischen Systemsteuerung); im Englischen Dezimalpunkt statt Komma. **Deutsch bleiben** Prüfbericht (`probe`), Kommandozeile, Protokoll (`somika-protokoll.txt`) und Doku. **Zugriffstasten (Alt+…) auf Englisch:** Output O, Device D, Set as default S, Volume V, Mute M, Balance B, Mono audio U, Switch in Windows W, Open in Windows I, Test tone T; Input N, Set as default F, Volume L, Mute E, Gain G, During calls A, Listen to microphone H, Open in Windows P; Volume mixer X; Camera C, Preview R, Apply to all apps Y; About somika K; ohne Taste: „Open in Windows“ der Kamera und „Reset …“ (eindeutig geprüft). Getestet: Wahl der Sprache (`sprache::wahl`, auch Österreich 0x0C07 und Schweiz 0x0807), Einsetzen von Werten (`werte_einsetzen`); 100 Tests. **Test W-52 mit 0.4.5.**
+
+### So testest Du die englische Oberfläche (ab somika 0.4.5, Test W-52)
+
+1. somika 0.4.5 starten (Windows deutsch): Alles deutsch wie bisher? somika schließen.
+2. „Über somika“ zeigt, wo `somika.ini` liegt. Die Datei mit dem Editor öffnen und am Ende zwei Zeilen anfügen: `[sprache]` und darunter `wahl=en`. Speichern, somika starten.
+3. Ist alles englisch: Bereiche OUTPUT, INPUT, CAMERA, VOLUME MIXER, Knöpfe, Tooltips (Maus über Felder halten), Hinweiszeile („Changes take effect in Windows immediately.“), Kamera-Regler (Brightness, White balance …), „During calls“-Liste, Rechtsklick-Menü der Geräteauswahl, „About somika“ (F1), großes Kamerafenster samt Rechtsklick-Menü?
+4. Passen die englischen Texte überall hinein (nichts abgeschnitten), auch bei schmalem Fenster und 150 %?
+5. Zugriffstasten: Alt+O, Alt+V, Alt+N, Alt+X, Alt+C, Alt+R: springt jede zum richtigen Feld bzw. löst den Knopf aus?
+6. Wenn Du magst: Sprachausgabe (Windows + Strg + Eingabe): Sagt sie „Output: Volume“, „Volume ‹App›“ usw.?
+7. In `somika.ini` `wahl=de` eintragen (oder die zwei Zeilen löschen), neu starten: wieder deutsch?
+
+Rückmeldung: „Test ok“, oder welcher Text falsch, holprig oder abgeschnitten ist (Bildschirmfoto hilft).
 
 ## M6 Release-Kandidat und Abnahme (1.0.0, 5 PT)
 

@@ -122,7 +122,7 @@ pub fn vorlage(titel: &str, frage: &str) -> Vec<u16> {
         (173, 41, 50, 14),
         ID_ABBRECHEN,
         KLASSE_KNOPF,
-        "Abbrechen",
+        crate::sprache::t("Abbrechen", "Cancel"),
     );
     v
 }

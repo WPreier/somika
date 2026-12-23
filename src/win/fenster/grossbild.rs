@@ -167,7 +167,7 @@ pub(super) fn oeffnen(haupt: HWND) {
         CreateWindowExW(
             ex,
             KLASSE,
-            w!("somika – Kamera"),
+            &HSTRING::from(crate::sprache::t("somika – Kamera", "somika – Camera")),
             WS_OVERLAPPEDWINDOW,
             x,
             y,
@@ -250,7 +250,7 @@ pub(super) fn neu_malen(g: HWND) {
 pub(super) fn titel(g: HWND, kamera: Option<&str>) {
     let t = match kamera {
         Some(n) => format!("somika – {n}"),
-        None => "somika – Kamera".to_string(),
+        None => crate::sprache::t("somika – Kamera", "somika – Camera").to_string(),
     };
     text_setzen(g, &t);
 }
@@ -361,28 +361,33 @@ fn menue(g: HWND, f: &Fenster, lparam: LPARAM) {
             m,
             MF_STRING | haken(f.spiegeln.get()),
             MENUE_SPIEGELN,
-            w!("&Spiegeln"),
+            &HSTRING::from(tx("&Spiegeln", "&Mirror")),
         );
         let _ = AppendMenuW(
             m,
             MF_STRING | haken(f.oben.get()),
             MENUE_OBEN,
-            w!("&Immer im Vordergrund"),
+            &HSTRING::from(tx("&Immer im Vordergrund", "Always on &top")),
         );
         let _ = AppendMenuW(
             m,
             MF_STRING | haken(f.raster.get()),
             MENUE_RASTER,
-            w!("&Drittel-Raster"),
+            &HSTRING::from(tx("&Drittel-Raster", "Rule of thirds &grid")),
         );
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(
             m,
             MF_STRING | haken(f.vollbild.get().is_some()),
             MENUE_VOLLBILD,
-            w!("&Vollbild\tF11"),
+            &HSTRING::from(tx("&Vollbild\tF11", "&Full screen\tF11")),
         );
-        let _ = AppendMenuW(m, MF_STRING, MENUE_SCHLIESSEN, w!("S&chließen\tEsc"));
+        let _ = AppendMenuW(
+            m,
+            MF_STRING,
+            MENUE_SCHLIESSEN,
+            &HSTRING::from(tx("S&chließen\tEsc", "&Close\tEsc")),
+        );
         let (mut x, mut y) = (
             (lparam.0 & 0xFFFF) as i16 as i32,
             ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,

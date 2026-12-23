@@ -298,7 +298,7 @@ pub fn liste() -> Result<Vec<(String, String)>> {
             let link =
                 text_attribut(a, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK).ok()?;
             let name = text_attribut(a, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME)
-                .unwrap_or_else(|_| "Kamera".into());
+                .unwrap_or_else(|_| crate::sprache::t("Kamera", "Camera").into());
             Some((name, link))
         })
         .collect())

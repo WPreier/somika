@@ -103,7 +103,12 @@ pub fn text(db: f32) -> String {
     let zahl = if ganz {
         format!("{:.0}", db.round())
     } else {
-        format!("{db:.1}").replace('.', ",")
+        let z = format!("{db:.1}");
+        if crate::sprache::englisch() {
+            z
+        } else {
+            z.replace('.', ",")
+        }
     };
     if db > 0.0 {
         format!("+{zahl} dB")

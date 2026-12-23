@@ -12,6 +12,7 @@
 //! unsinnige Bereiche fallen weg, Schritte unter 1 gelten als 1, Werte werden in den Bereich
 //! gezwungen.
 
+use crate::sprache::t as tx;
 use crate::steuerung::{self, Gruppe, KameraRegler};
 
 /// Die Regler im Kamera-Bereich, in dieser Reihenfolge (wie die Kamera-Seite der
@@ -85,6 +86,20 @@ pub const ERWEITERT: [KameraRegler; 4] = [
 /// „Aus“ (0) gibt es immer. Porträt = Weichzeichnen mit geringer Schärfentiefe (BLUR |
 /// SHALLOWFOCUS), Anstarren = Blickkontakt verstärkt (ON | STARE). MASK (nur Daten für Apps,
 /// kein sichtbarer Effekt) bietet somika nicht an.
+/// Text einer Einstellung aus `optionen` in der Sprache der Oberfläche (ab 0.4.5).
+pub fn option_text(de: &'static str) -> &'static str {
+    let en = match de {
+        "Aus" => "Off",
+        "Ein" => "On",
+        "Automatisch" => "Automatic",
+        "Weichzeichnen" => "Blur",
+        "Porträt-Unschärfe" => "Portrait blur",
+        "Verstärkt (Anstarren)" => "Enhanced (stare)",
+        _ => de,
+    };
+    tx(de, en)
+}
+
 pub fn optionen(schluessel: &str) -> &'static [(i32, &'static str)] {
     match schluessel {
         "videohdr" => &[(0, "Aus"), (1, "Ein"), (2, "Automatisch")],
@@ -189,7 +204,7 @@ impl Info {
             return optionen(self.regler.schluessel)
                 .iter()
                 .filter(|(w, _)| w & !self.max == 0)
-                .map(|(w, t)| (*w, t.to_string()))
+                .map(|(w, t)| (*w, option_text(t).to_string()))
                 .collect();
         }
         (self.min..=self.max)
@@ -197,11 +212,11 @@ impl Info {
             .take(8)
             .map(|w| {
                 let t = match (self.regler.schluessel, w) {
-                    ("netzfrequenz", 0) => "Aus".to_string(),
-                    ("netzfrequenz", 1) => "50 Hz (Europa)".to_string(),
-                    ("netzfrequenz", 2) => "60 Hz (Amerika)".to_string(),
-                    ("netzfrequenz", 3) => "Automatisch".to_string(),
-                    _ => format!("Wert {w}"),
+                    ("netzfrequenz", 0) => tx("Aus", "Off").to_string(),
+                    ("netzfrequenz", 1) => tx("50 Hz (Europa)", "50 Hz (Europe)").to_string(),
+                    ("netzfrequenz", 2) => tx("60 Hz (Amerika)", "60 Hz (Americas)").to_string(),
+                    ("netzfrequenz", 3) => tx("Automatisch", "Automatic").to_string(),
+                    _ => format!("{} {w}", tx("Wert", "Value")),
                 };
                 (w, t)
             })
@@ -293,20 +308,30 @@ pub fn belichtung(w: i32) -> String {
 /// nur noch ein Hinweis.
 pub fn hinweis(schluessel: &str) -> &'static str {
     match schluessel {
-        "schwenken" | "neigen" => " Bei Kameras ohne Motor wirkt es nur, wenn hineingezoomt ist.",
-        "drehen" => {
-            " Manche Kameras melden diesen Regler, ohne das Bild zu drehen (z. B. Kameras mit Schwenk-Neige-Motor ohne Drehachse)."
-        }
-        "videohdr" => {
-            " Hoher Kontrastumfang: hellt dunkle Bereiche auf, ohne helle zu überstrahlen."
-        }
-        "autorahmen" => {
-            " Windows Studio Effects: hält Dein Gesicht in der Bildmitte (Bildausschnitt folgt Dir)."
-        }
-        "hintergrund" => " Windows Studio Effects: macht den Hintergrund unscharf.",
-        "blickkontakt" => {
-            " Windows Studio Effects: lässt Dich in die Kamera blicken, auch wenn Du auf den Bildschirm schaust."
-        }
+        "schwenken" | "neigen" => tx(
+            " Bei Kameras ohne Motor wirkt es nur, wenn hineingezoomt ist.",
+            " On cameras without a motor it only works when zoomed in.",
+        ),
+        "drehen" => tx(
+            " Manche Kameras melden diesen Regler, ohne das Bild zu drehen (z. B. Kameras mit Schwenk-Neige-Motor ohne Drehachse).",
+            " Some cameras report this control without rotating the picture (e.g. pan-tilt cameras without a roll axis).",
+        ),
+        "videohdr" => tx(
+            " Hoher Kontrastumfang: hellt dunkle Bereiche auf, ohne helle zu überstrahlen.",
+            " High dynamic range: brightens dark areas without blowing out bright ones.",
+        ),
+        "autorahmen" => tx(
+            " Windows Studio Effects: hält Dein Gesicht in der Bildmitte (Bildausschnitt folgt Dir).",
+            " Windows Studio Effects: keeps your face in the centre of the picture (the frame follows you).",
+        ),
+        "hintergrund" => tx(
+            " Windows Studio Effects: macht den Hintergrund unscharf.",
+            " Windows Studio Effects: blurs the background.",
+        ),
+        "blickkontakt" => tx(
+            " Windows Studio Effects: lässt Dich in die Kamera blicken, auch wenn Du auf den Bildschirm schaust.",
+            " Windows Studio Effects: makes you look into the camera even while you look at the screen.",
+        ),
         _ => "",
     }
 }

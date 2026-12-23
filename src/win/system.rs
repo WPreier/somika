@@ -144,6 +144,12 @@ pub fn dll_suchpfad_haerten() -> windows::core::Result<()> {
 }
 
 /// Wurde somika von einer Netzwerkfreigabe oder einem Netzlaufwerk gestartet? (W-43)
+/// Anzeigesprache von Windows für diesen Benutzer (`LANGID`, ab 0.4.5).
+pub fn anzeigesprache() -> u16 {
+    // SICHER: Abfrage ohne Zeiger.
+    unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() }
+}
+
 pub fn vom_netz() -> bool {
     use crate::vorschau::{Ort, ort};
     use windows::Win32::Storage::FileSystem::GetDriveTypeW;
