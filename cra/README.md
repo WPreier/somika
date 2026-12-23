@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/README.md)
+
 # CRA-Dokumentation somika
 
 Verordnung (EU) 2024/2847 über horizontale Cybersicherheitsanforderungen für Produkte mit digitalen Elementen (**Cyber Resilience Act, CRA**). In Kraft seit 10.12.2024; Meldepflichten (Art. 14) gelten seit **11.9.2026**, alle übrigen Pflichten ab **11.12.2027**. Hinweis: technische und organisatorische Umsetzung für die Entwicklung, keine Rechtsberatung.

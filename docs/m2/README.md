@@ -1,3 +1,5 @@
+> **Deutsch** | [English](../en/m2/README.md)
+
 # Testberichte M2 (Eingabe und Lautstärkemixer)
 
 Hier stehen die Ergebnisse der Tests auf echter Hardware für Meilenstein M2 (Versionen 0.1.2 bis 0.2.0). Prüfnummern laufen weiter ab W-32. Anleitungen stehen in [docs/04](../04-implementierungsplan.md), Abschnitt M2.

@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/05-technische-dokumentation.md)
+
 # 05 Technische Dokumentation (Art. 31, Anhang VII)
 
 Inhaltsverzeichnis mit Verweis auf die Fundstellen. Freiwillig geführt (CRA für somika nicht verpflichtend, [01](01-einstufung-und-konformitaetsbewertung.md)), damit bei einer späteren Geschäftstätigkeit nichts nachgeholt werden muss. Die technische Dokumentation wird **vor dem Inverkehrbringen** (1.0.0) vervollständigt und während des Support-Zeitraums laufend aktualisiert. Sprache: Deutsch (Amtssprache in Österreich); auf begründetes Verlangen einer Marktüberwachungsbehörde in einer für sie verständlichen Sprache (Art. 31 Abs. 4).

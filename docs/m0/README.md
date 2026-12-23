@@ -1,3 +1,5 @@
+> **Deutsch** | [English](../en/m0/README.md)
+
 # Ergebnisse des Vorversuchs M0
 
 Hier liegen die Berichte von `somika probe` (Anleitung: [04-implementierungsplan.md](../04-implementierungsplan.md), Abschnitt M0) und ihre Auswertung. Dateiname: `JJJJ-MM-TT-<rechner>.md`.

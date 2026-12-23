@@ -1,6 +1,17 @@
+> **Deutsch** | [English](CHANGELOG.en.md)
+
 # Änderungen
 
 Jede Änderung bekommt eine neue Versionsnummer (siehe [docs/05-versionierung.md](docs/05-versionierung.md)) und hier einen Eintrag mit Wer, Was und Wann.
+
+## [0.4.6] (23.12.2026)
+
+Wer: Antigravity (Gemini) im Auftrag von Wolfgang Preier. Auftrag 23.12.2026: Aufräumen und sichern, Englisch als Rückfallsprache, alle Dokumente auf Deutsch und Englisch, App in den 34 wichtigsten lebendigen Sprachen (> 1 Mio. Muttersprachler, lateinische Schrift) fest eingebunden mit automatischer Windows-Erkennung, Sprachauswahl in der Oberfläche und Englisch-Rückfall. Was: Programm, Doku, CRA, Build/Git.
+
+* **34 Oberflächensprachen fest eingebunden:** `en, de, es, pt, fr, it, nl, pl, ro, cs, sk, hu, sv, da, nb, fi, hr, sl, bs, sq, lt, lv, et, ca, gl, tr, az, uz, vi, id, ms, fil, sw, af` in [src/sprache.rs](src/sprache.rs) und dem neuen Übersetzungskatalog [src/sprache/katalog.rs](src/sprache/katalog.rs) (266 UI-Texte, keine neue Abhängigkeit, automatischer Rückfall auf **Englisch** für nicht enthaltene oder nicht-lateinische Sprachen; Dezimalpunkt/-komma sprachabhängig).
+* **Automatische Erkennung & Sprachauswahl in der Fußzeile:** Erkennung aller 34 Sprachen über die Windows-`LANGID` (`GetUserDefaultUILanguage`, inkl. Trennung Kroatisch/Bosnisch sowie Lateinisch/Kyrillisch für Aserbaidschanisch/Usbekisch). Neue kompakte Schaltfläche in der Fußzeile (`DE ▾`, `EN ▾` …) mit Auswahlmenü „Automatisch (Windows: …)“ und allen 34 Sprachen in Eigensprache; speichert `[sprache] wahl=` in `somika.ini` und öffnet das Fenster bei Wechsel sofort in der gewählten Sprache neu (`layout::Fuss`, `win::fenster::sprache_menue`).
+* **Vollständige zweisprachige Dokumentation (Deutsch & Englisch):** Alle 44 Markdown-Dokumente vollständig ins Englische gespiegelt (`README.en.md`, `CHANGELOG.en.md`, `SECURITY.en.md`, `CONTRIBUTING.en.md`, `docs/en/` inkl. `m0`–`m5`, `cra/en/`, `sicherheit/en/audits/`) mit gegenseitigen Sprach-Links am Kopf jeder Datei.
+* **Aufräumen & Tests:** Verwaiste Git-Lockdatei entfernt, lokale Google-Drive-Bundles (`somika-*.bundle*`, `somika-*-siegel.json`) in `.gitignore` aufgenommen; neue Unit-Tests für alle 34 Sprachen, Windows-`LANGID`-Erkennung, Katalog-Sortierung und Platzhalter-Konsistenz.
 
 ## [0.4.5] (23.12.2026)
 
@@ -520,6 +531,7 @@ Wer: Claude (Anthropic) als Mitautor im Auftrag von Wolfgang Preier (Hersteller)
 * `SECURITY.md`, `CONTRIBUTING.md`.
 * Werkzeuge: `ci/version.sh` (Versionsnummer einheitlich), `ci/siegel-liste.sh` (SHA-256 aller Dateien nach `siegel/`), `ci/siegeln.ps1` (Einreichen bei PPC-Seal und Nachweise abholen); CI `.github/workflows/ci.yml`.
 
+[0.4.6]: https://github.com/WPreier/somika/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/WPreier/somika/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/WPreier/somika/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/WPreier/somika/compare/v0.4.2...v0.4.3

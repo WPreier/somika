@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/03-grundlegende-anforderungen.md)
+
 # 03 Grundlegende Anforderungen (Anhang I) mit Nachweisen
 
 Prüfliste im selben Aufbau wie ppc-sealservice (`docs/sicherheitsaudit.md`). Ergebnis je Punkt bei jedem Audit: erfüllt / teilweise / offen, mit Beleg (Commit, Test, Bericht). Stand 0.0.1: alles **geplant**. **Stand 0.1.0:** Ergebnis je Punkt im Audit [sicherheit/audits/2026-12-19.md](../sicherheit/audits/2026-12-19.md).

@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/05-versionierung.md)
+
 # 5 Versionierung, Sicherung, Versiegelung
 
 Gilt wie in ppc-sealservice und PPCShop (Vorgabe Wolfgang Preier). Für somika festgelegt am 16.12.2026.

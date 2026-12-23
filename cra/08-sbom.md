@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/08-sbom.md)
+
 # 08 SBOM und Lieferkette
 
 * **Format:** CycloneDX 1.6 (JSON), erfüllt BSI TR-03183-2 (Komponenten mit Name, Version, Lizenz, Hersteller, SHA-512-Hash, Abhängigkeitsbeziehungen).

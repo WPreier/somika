@@ -316,24 +316,23 @@ pub fn fehlertext(hresult: u32) -> Option<&'static str> {
 /// Text der Statuszeile unter der Vorschau, solange sie läuft.
 pub fn status_text(t: &Typ, grad: u32) -> String {
     let fps = t.bilder_je_s();
-    let en = crate::sprache::englisch();
     let fps = if (fps - fps.round()).abs() < 0.05 {
         format!("{}", fps.round() as u32)
-    } else if en {
+    } else if crate::sprache::dezimalpunkt() {
         format!("{fps:.1}")
     } else {
         format!("{fps:.1}").replace('.', ",")
     };
-    let drehung = match (matches!(grad, 90 | 180 | 270), en) {
-        (false, _) => String::new(),
-        (true, false) => format!(", um {grad}° gedreht"),
-        (true, true) => format!(", rotated by {grad}°"),
-    };
-    if en {
-        format!("Preview {} × {}, {fps} fps{drehung}", t.b, t.h)
+    let drehung = if matches!(grad, 90 | 180 | 270) {
+        crate::sprache::f(", um {}° gedreht", ", rotated by {}°", &[&grad])
     } else {
-        format!("Vorschau {} × {}, {fps} Bilder/s{drehung}", t.b, t.h)
-    }
+        String::new()
+    };
+    crate::sprache::f(
+        "Vorschau {} × {}, {} Bilder/s{}",
+        "Preview {} × {}, {} fps{}",
+        &[&t.b, &t.h, &fps, &drehung],
+    )
 }
 
 #[cfg(test)]

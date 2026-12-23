@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/00-einfuehrung.md)
+
 # 0 Einführung: somika in einfachen Worten
 
 Stand 0.4.5 (23.12.2026). Dieses Dokument ist der Einstieg. Es setzt kein Fachwissen voraus; Fachbegriffe sind unten im Abschnitt „Begriffe“ erklärt.

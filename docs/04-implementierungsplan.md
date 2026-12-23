@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/04-implementierungsplan.md)
+
 # 4 Implementierungsplan
 
 Stand 0.0.1 (16.12.2026). Jeder Meilenstein endet mit einer Version, einem Tag, einem Sicherheitsbericht und einer Sicherung (Google Drive + PPC-Seal). Aufwand in Personentagen (PT) für einen Entwickler mit KI-Unterstützung.
@@ -662,6 +664,16 @@ Rückmeldung: „Test ok“, oder welches Feld falsch oder gar nicht angesagt wi
 7. In `somika.ini` `wahl=de` eintragen (oder die zwei Zeilen löschen), neu starten: wieder deutsch?
 
 Rückmeldung: „Test ok“, oder welcher Text falsch, holprig oder abgeschnitten ist (Bildschirmfoto hilft).
+
+**Stand 0.4.6 (23.12.2026):** **M5-4 erweitert: 34 Sprachen, Sprachauswahl in der Fußzeile & vollständige zweisprachige Dokumentation (DE/EN).** Auf Basis von `0.4.5` wurden die 34 wichtigsten lebendigen Sprachen mit > 1 Million Muttersprachlern und lateinischer Schrift fest in `somika.exe` eingebunden (`src/sprache.rs`, `src/sprache/katalog.rs`; 266 UI-Texte, keine neue Abhängigkeit): `en, de, es, pt, fr, it, nl, pl, ro, cs, sk, hu, sv, da, nb, fi, hr, sl, bs, sq, lt, lv, et, ca, gl, tr, az, uz, vi, id, ms, fil, sw, af`. Die automatische Erkennung nutzt `GetUserDefaultUILanguage()` für alle 34 Sprachen mit **Englisch als Rückfallsprache**. Neu in der Fußzeile: eine kompakte **Sprachauswahl-Schaltfläche** (`DE ▾`, `EN ▾` …) neben „Zurücksetzen …“ und „Über somika“ mit Menü „Automatisch (Windows: …)“ und allen 34 Sprachen in Eigensprache; bei Auswahl wird `[sprache] wahl=` sofort in `somika.ini` gespeichert und das Fenster ohne Neustart der exe direkt in der neuen Sprache neu geöffnet. Zudem wurden **alle 44 Markdown-Dokumente** vollständig ins Englische gespiegelt (`README.en.md`, `CHANGELOG.en.md`, `SECURITY.en.md`, `CONTRIBUTING.en.md`, `docs/en/`, `cra/en/`, `sicherheit/en/audits/`). **Test W-53 mit 0.4.6.**
+
+### So testest Du die 34 Sprachen und die Sprachauswahl (ab somika 0.4.6, Test W-53)
+
+1. somika 0.4.6 starten: Steht in der Fußzeile links neben „Zurücksetzen …“ der Sprachknopf (`DE ▾` auf deutschem Windows)?
+2. Knopf anklicken: Öffnet sich das Menü mit „Automatisch (Windows: Deutsch)“ (angehakt) und allen 34 Sprachen alphabetisch in ihrer Eigensprache?
+3. z. B. **English (en)**, **Español (es)**, **Français (fr)** oder **Türkçe (tr)** wählen: Öffnet sich das Fenster sofort an gleicher Stelle in der neuen Sprache? Passen alle Texte?
+4. somika schließen und neu starten: Bleibt die gewählte Sprache erhalten (`somika.ini` → `[sprache] wahl=...`)?
+5. Wieder auf **Automatisch (Windows: Deutsch)** stellen: Wechselt sofort zurück auf Deutsch?
 
 ## M6 Release-Kandidat und Abnahme (1.0.0, 5 PT)
 

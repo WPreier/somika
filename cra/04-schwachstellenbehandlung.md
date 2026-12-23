@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/04-schwachstellenbehandlung.md)
+
 # 04 Schwachstellenbehandlung und Meldepflichten
 
 Gilt ab 0.0.1. Grundlage: Art. 13 Abs. 6–8, Art. 14, Anhang I Teil II.

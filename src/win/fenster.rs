@@ -54,12 +54,12 @@ use crate::layout::{self, AudioFelder, Masse, Rechteck};
 use crate::mixer::{self, App};
 use crate::pegel::{self, Stufe};
 use crate::regler::{self, Art, Befehl, Info};
-use crate::sprache::{f as txf, t as tx};
+use crate::sprache::{self, f as txf, t as tx};
 use crate::steuerung;
 use crate::verstaerkung;
 use crate::vorschau;
 use core::cell::{Cell, RefCell};
-use core::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, Ordering};
 use windows::Win32::Foundation::COLORREF;
 use windows::Win32::Foundation::HINSTANCE;
 use windows::Win32::Foundation::POINT;
@@ -164,6 +164,9 @@ const V_DUCKING: i32 = 8;
 /// Knöpfe der Fußzeile
 const ID_ZURUECKSETZEN: i32 = 901;
 const ID_INFO: i32 = 902;
+const ID_SPRACHE: i32 = 903;
+/// Nach Sprachwechsel im Menü: Fenster sofort in der neuen Sprache neu öffnen (ab 0.4.6).
+static NEUSTART: AtomicBool = AtomicBool::new(false);
 /// Kamera-Bereich (ab 0.2.1): Auswahl, Knopf „Vorschau anhalten“, Knopf „In Windows öffnen“
 const ID_KAMERA: i32 = 401;
 const ID_VORSCHAU: i32 = 402;
@@ -1884,8 +1887,10 @@ struct Zustand {
     minimiert: bool,
     /// Lautstärkemixer je App
     mixer: MixerAnzeige,
-    /// Knöpfe der Fußzeile: Zurücksetzen…, Über somika
-    fuss: [HWND; 2],
+    /// Knöpfe der Fußzeile: Sprache, Zurücksetzen…, Über somika
+    fuss: [HWND; 3],
+    /// Gewählte Sprache aus `somika.ini` (`None` oder `"auto"` = Windows-Sprache)
+    sprache_wahl: Option<String>,
     /// Programmversion (für den Info-Dialog)
     version: String,
     /// Nach „Zurücksetzen“: Lage beim Schließen nicht speichern (bis zum nächsten Start)
@@ -1963,7 +1968,7 @@ impl Zustand {
             tx("Farbe ein", "Color on"),
             "7500 K",
             "1/2048 s",
-            "Auto",
+            tx("Auto", "Auto"),
         ];
         let rg = messen(self.hwnd, self.schrift, &regler_texte);
         let g = messen(self.hwnd, self.schrift, &texte);
@@ -2090,8 +2095,9 @@ impl Zustand {
         };
         let fuss = layout::fuss(ber.hinweis, m.knopf);
         setzen(self.hinweis, fuss.hinweis);
-        setzen(self.fuss[0], fuss.zuruecksetzen);
-        setzen(self.fuss[1], fuss.info);
+        setzen(self.fuss[0], fuss.sprache);
+        setzen(self.fuss[1], fuss.zuruecksetzen);
+        setzen(self.fuss[2], fuss.info);
         self.mixer
             .anordnen(layout::mixer_platz(&ber, m.zeile), m, dpi);
     }
@@ -2793,7 +2799,13 @@ fn kamera_zeilen(hwnd: HWND) -> windows::core::Result<Vec<KameraZeile>> {
                 name: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX, 0)?,
                 regler: kind(hwnd, TRACKBAR_CLASSW, "", WS_TABSTOP.0 | TBS_NOTICKS, 0)?,
                 zahl: kind(hwnd, statik, "", SS_ZEILE | SS_NOPREFIX | SS_RIGHT, 0)?,
-                auto: kind(hwnd, knopf, "Auto", kaestchen, BASIS_KAMERA_AUTO + i)?,
+                auto: kind(
+                    hwnd,
+                    knopf,
+                    tx("Auto", "Auto"),
+                    kaestchen,
+                    BASIS_KAMERA_AUTO + i,
+                )?,
                 schalter: kind(
                     hwnd,
                     knopf,
@@ -3065,6 +3077,10 @@ unsafe extern "system" fn fensterfunktion(
         WM_COMMAND => {
             let id = (wparam.0 & 0xFFFF) as i32;
             // Dialoge ohne ausgeliehenen Zustand (eigene Nachrichtenschleife)
+            if id == ID_SPRACHE {
+                sprache_menue(hwnd);
+                return LRESULT(0);
+            }
             if id == ID_INFO {
                 info_zeigen(hwnd);
                 return LRESULT(0);
@@ -3957,6 +3973,99 @@ fn standard_entfernen_fragen(hwnd: HWND, name: &str) -> bool {
     antwort == IDYES
 }
 
+/// Sprachauswahl in der Fußzeile (ab 0.4.6): „Automatisch (Windows)“ und alle 34 fest
+/// eingebundenen Sprachen mit lateinischer Schrift. Ein Sprachwechsel speichert `[sprache] wahl=`
+/// in `somika.ini` und öffnet das Fenster sofort in der neuen Sprache.
+fn sprache_menue(hwnd: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, TPM_BOTTOMALIGN, TPM_LEFTALIGN};
+    let Some((knopf, wahl_jetzt)) = zustand(hwnd).and_then(|z| {
+        let z = z.try_borrow().ok()?;
+        Some((z.fuss[0], z.sprache_wahl.clone()))
+    }) else {
+        return;
+    };
+    let erkannt = sprache::aus_windows(super::system::anzeigesprache());
+    let auto_aktiv = wahl_jetzt
+        .as_deref()
+        .is_none_or(|w| w.trim().is_empty() || w.trim().eq_ignore_ascii_case("auto"));
+    let manuell = if auto_aktiv {
+        None
+    } else {
+        wahl_jetzt.as_deref().and_then(sprache::aus_code)
+    };
+    let haken = |an: bool| if an { MF_CHECKED } else { MF_UNCHECKED };
+    let auto_text = txf(
+        "Automatisch (Windows: {})",
+        "Auto (Windows: {})",
+        &[&erkannt.eigenname()],
+    );
+    // SICHER: Menü wird unten wieder zerstört; Texte sind nullterminierte HSTRINGs.
+    let gewaehlt = unsafe {
+        let Ok(m) = CreatePopupMenu() else {
+            return;
+        };
+        let _ = AppendMenuW(m, MF_STRING | haken(auto_aktiv), 1, &hs(&auto_text));
+        let _ = AppendMenuW(m, MF_SEPARATOR, 0, None);
+        for (i, s) in sprache::ALLE.iter().enumerate() {
+            let eintrag = format!("{} ({})", s.eigenname(), s.code());
+            let _ = AppendMenuW(
+                m,
+                MF_STRING | haken(manuell == Some(*s)),
+                i + 2,
+                &hs(&eintrag),
+            );
+        }
+        let mut r = RECT::default();
+        let _ = GetWindowRect(knopf, &mut r);
+        let w = TrackPopupMenu(
+            m,
+            TPM_RETURNCMD | TPM_LEFTALIGN | TPM_BOTTOMALIGN,
+            r.left,
+            r.top,
+            None,
+            hwnd,
+            None,
+        );
+        let _ = DestroyMenu(m);
+        w.0 as usize
+    };
+    let neu_wert: &str = match gewaehlt {
+        0 => return,
+        1 => "auto",
+        n => match sprache::ALLE.get(n - 2) {
+            Some(s) => s.code(),
+            None => return,
+        },
+    };
+    let neu_sprache = sprache::waehlen(Some(neu_wert), super::system::anzeigesprache());
+    if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
+        z.sprache_wahl = Some(neu_wert.to_string());
+        z.nicht_speichern = false;
+    }
+    if neu_sprache != sprache::aktuell() {
+        sprache::setzen(neu_sprache);
+        NEUSTART.store(true, Ordering::Relaxed);
+        // SICHER: eigenes Fenster; `starten` öffnet das Fenster sofort in der neuen Sprache.
+        let _ = unsafe { DestroyWindow(hwnd) };
+    } else {
+        let mut ini = einstellungen::laden();
+        ini.setzen(sprache::ABSCHNITT, sprache::SCHLUESSEL, neu_wert);
+        let _ = einstellungen::speichern(&ini);
+        if let Some(Ok(z)) = zustand(hwnd).map(|z| z.try_borrow()) {
+            let text = if neu_wert == "auto" {
+                txf(
+                    "Sprache: Automatisch ({}).",
+                    "Language: Auto ({}).",
+                    &[&neu_sprache.eigenname()],
+                )
+            } else {
+                txf("Sprache: {}.", "Language: {}.", &[&neu_sprache.eigenname()])
+            };
+            z.u().hinweis(&text);
+        }
+    }
+}
+
 fn zuruecksetzen(hwnd: HWND) {
     // SICHER: eigenes Fenster als Eltern, nullterminierte Texte.
     let antwort = unsafe {
@@ -3982,6 +4091,7 @@ fn zuruecksetzen(hwnd: HWND) {
     let geloescht = einstellungen::zuruecksetzen();
     if let Some(Ok(mut z)) = zustand(hwnd).map(|z| z.try_borrow_mut()) {
         z.nicht_speichern = true;
+        z.sprache_wahl = None;
         let t = if geloescht.is_empty() {
             tx(
                 "Zurückgesetzt (es gab keine somika.ini). Die Lage wird bis zum nächsten Start nicht gespeichert.",
@@ -4016,10 +4126,9 @@ fn zuruecksetzen(hwnd: HWND) {
 /// Fensterlage mit Monitor in somika.ini schreiben. Fehler werden übergangen: Das Fenster ist
 /// schon zu, und ohne Datei startet somika beim nächsten Mal einfach mittig.
 fn lage_speichern(normal: RECT, maximiert: bool, mut ini: einstellungen::Ini) {
-    let Some(m) = monitor::zu_rechteck(&normal) else {
-        return;
-    };
-    Fensterlage::merken(monitor::rechteck(&normal), maximiert, &m).in_ini(&mut ini);
+    if let Some(m) = monitor::zu_rechteck(&normal) {
+        Fensterlage::merken(monitor::rechteck(&normal), maximiert, &m).in_ini(&mut ini);
+    }
     let _ = einstellungen::speichern(&ini);
 }
 
@@ -4036,39 +4145,24 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     // Zugriffstasten Deutsch: Ausgabe A G S L U B O I W T; Eingabe E R D M V N H F; Mixer X;
     // Kamera K C Ö P; Fuß Z Ü. Englisch (ab 0.4.5): Output O D S V M B U W I T; Input N F L E G
     // A H P; Mixer X; Camera C R Y; Fuß K (About). Ohne Taste: Kamera „Open in Windows“, „Reset“.
-    let (titel, geraet, standard, laut, stumm, windows) = match (aus, crate::sprache::englisch()) {
-        (true, false) => (
-            "&AUSGABE",
-            "&Gerät",
-            "Als &Standard",
-            "&Lautstärke",
-            "St&umm",
-            "In &Windows öffnen",
-        ),
-        (false, false) => (
-            "&EINGABE",
-            "Gerät",
-            "Als Standar&d",
-            "Lautstä&rke",
-            "Stu&mm",
-            "In Windows ö&ffnen",
-        ),
-        (true, true) => (
-            "&OUTPUT",
-            "&Device",
-            "&Set as default",
-            "&Volume",
-            "&Mute",
-            "Open &in Windows",
-        ),
-        (false, true) => (
-            "I&NPUT",
-            "Device",
-            "Set as de&fault",
-            "Vo&lume",
-            "Mut&e",
-            "O&pen in Windows",
-        ),
+    let (titel, geraet, standard, laut, stumm, windows) = if aus {
+        (
+            tx("&AUSGABE", "&OUTPUT"),
+            tx("&Gerät", "&Device"),
+            tx("Als &Standard", "&Set as default"),
+            tx("&Lautstärke", "&Volume"),
+            tx("St&umm", "&Mute"),
+            tx("In &Windows öffnen", "Open &in Windows"),
+        )
+    } else {
+        (
+            tx("&EINGABE", "I&NPUT"),
+            tx("Gerät", "Device"),
+            tx("Als Standar&d", "Set as de&fault"),
+            tx("Lautstä&rke", "Vo&lume"),
+            tx("Stu&mm", "Mut&e"),
+            tx("In Windows ö&ffnen", "O&pen in Windows"),
+        )
     };
     let titel = kind(hwnd, statik, titel, st, 0)?;
     let geraet_text = kind(hwnd, statik, geraet, st, 0)?;
@@ -4094,7 +4188,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
     let stumm = kind(hwnd, knopf, stumm, t | BS_AUTOCHECKBOX as u32, b + V_STUMM)?;
     let (zweit_text, zweit) = if aus {
         (
-            kind(hwnd, statik, "&Balance", st, 0)?,
+            kind(hwnd, statik, tx("&Balance", "&Balance"), st, 0)?,
             kind(hwnd, TRACKBAR_CLASSW, "", t | TBS_AUTOTICKS | TBS_BOTH, 0)?,
         )
     } else {
@@ -4112,7 +4206,7 @@ fn felder_anlegen(hwnd: HWND, seite: Seite) -> windows::core::Result<Felder> {
             kind(hwnd, statik, "", wert | SS_RIGHT, 0)?,
         ])
     };
-    let format_text = kind(hwnd, statik, "Format", st, 0)?;
+    let format_text = kind(hwnd, statik, tx("Format", "Format"), st, 0)?;
     let format = kind(hwnd, statik, "", wert | SS_NOTIFY, 0)?;
     // Ausgabe: Monoaudio; Eingabe: Bei Anrufen (ab 0.1.10)
     let (mono, ducking) = if aus {
@@ -4218,7 +4312,8 @@ pub fn meldung(text: &str) {
     unsafe { MessageBoxW(None, &hs(text), w!("somika"), MB_OK | MB_ICONERROR) };
 }
 
-/// Fenster öffnen und die Nachrichtenschleife bis zum Schließen ausführen.
+/// Fenster öffnen und die Nachrichtenschleife bis zum Schließen ausführen. Bei einem
+/// Sprachwechsel im Fußzeilen-Menü wird das Fenster sofort in der neuen Sprache neu geöffnet.
 pub fn starten(version: &str) -> Result<(), String> {
     let e = |x: windows::core::Error| fehler(&x);
     let icc = INITCOMMONCONTROLSEX {
@@ -4228,11 +4323,11 @@ pub fn starten(version: &str) -> Result<(), String> {
     // SICHER: Zeiger auf lokale Struktur.
     let _ = unsafe { InitCommonControlsEx(&icc) };
     // SICHER: Modul der eigenen exe.
-    let instanz = unsafe { GetModuleHandleW(None) }.map_err(e)?;
+    let instanz: HINSTANCE = unsafe { GetModuleHandleW(None) }.map_err(e)?.into();
     let klasse = WNDCLASSEXW {
         cbSize: core::mem::size_of::<WNDCLASSEXW>() as u32,
         lpfnWndProc: Some(fensterfunktion),
-        hInstance: instanz.into(),
+        hInstance: instanz,
         // SICHER: Systemcursor.
         hCursor: unsafe { LoadCursorW(None, IDC_ARROW) }.map_err(e)?,
         // SICHER: Systemfarbe, gehört Windows.
@@ -4244,7 +4339,16 @@ pub fn starten(version: &str) -> Result<(), String> {
     if unsafe { RegisterClassExW(&klasse) } == 0 {
         return Err(e(windows::core::Error::from_thread()));
     }
-    grossbild::registrieren(instanz.into()).map_err(e)?;
+    grossbild::registrieren(instanz).map_err(e)?;
+    loop {
+        if !fenster_lauf(version, instanz)? {
+            return Ok(());
+        }
+    }
+}
+
+fn fenster_lauf(version: &str, instanz: HINSTANCE) -> Result<bool, String> {
+    let e = |x: windows::core::Error| fehler(&x);
     let titel = format!("somika {version}");
     let stil = FENSTER_STIL;
 
@@ -4252,6 +4356,13 @@ pub fn starten(version: &str) -> Result<(), String> {
     // 1180 × 720 DIP (höchstens 80 % der Arbeitsfläche). Das Fenster wird gleich dort angelegt,
     // damit es von Anfang an die Skalierung dieses Monitors hat (kein WM_DPICHANGED beim Start).
     let ini = einstellungen::laden();
+    let sprache_wahl = ini
+        .wert(sprache::ABSCHNITT, sprache::SCHLUESSEL)
+        .map(str::to_string);
+    sprache::setzen(sprache::waehlen(
+        sprache_wahl.as_deref(),
+        super::system::anzeigesprache(),
+    ));
     let gemerkt = Fensterlage::aus_ini(&ini);
     let standard = standard_groesse;
     let platz = einstellungen::platzieren(gemerkt.as_ref(), &monitor::alle(), standard);
@@ -4276,7 +4387,7 @@ pub fn starten(version: &str) -> Result<(), String> {
             ph,
             None,
             None,
-            Some(instanz.into()),
+            Some(instanz),
             None,
         )
     }
@@ -4391,7 +4502,9 @@ pub fn starten(version: &str) -> Result<(), String> {
         gescheitert: None,
     };
     let knopf_stil = WS_TABSTOP.0 | BS_PUSHBUTTON as u32;
+    let sprache_text = format!("{} ▾", sprache::aktuell().code().to_ascii_uppercase());
     let fuss = [
+        kind(hwnd, w!("BUTTON"), &sprache_text, knopf_stil, ID_SPRACHE).map_err(e)?,
         kind(
             hwnd,
             w!("BUTTON"),
@@ -4409,6 +4522,14 @@ pub fn starten(version: &str) -> Result<(), String> {
         )
         .map_err(e)?,
     ];
+    zugang::name(
+        fuss[0],
+        &txf(
+            "Sprache: {}",
+            "Language: {}",
+            &[&sprache::aktuell().eigenname()],
+        ),
+    );
     let mut tipp_ziele = vec![aus.f.geraet, aus.f.format, ein.f.geraet, ein.f.format];
     tipp_ziele.extend(fuss);
     tipp_ziele.extend(ein.f.boost.map(|[_, regler, _]| regler));
@@ -4455,6 +4576,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         minimiert: false,
         mixer,
         fuss,
+        sprache_wahl,
         version: version.to_string(),
         nicht_speichern: false,
         normal: Cell::new(RECT {
@@ -4505,6 +4627,14 @@ pub fn starten(version: &str) -> Result<(), String> {
     }
     z.u().tipp_setzen(
         z.fuss[0],
+        &txf(
+            "Sprache wählen (aktuell: {}).",
+            "Choose language (current: {}).",
+            &[&sprache::aktuell().eigenname()],
+        ),
+    );
+    z.u().tipp_setzen(
+        z.fuss[1],
         tx(
             "Vergisst Fensterlage und Monitor (löscht somika.ini). Windows-Einstellungen bleiben, \
              wie sie sind.",
@@ -4513,7 +4643,7 @@ pub fn starten(version: &str) -> Result<(), String> {
         ),
     );
     z.u().tipp_setzen(
-        z.fuss[1],
+        z.fuss[2],
         tx(
             "Version, Hersteller, Lizenz, Updates (F1)",
             "Version, manufacturer, licence, updates (F1)",
@@ -4628,8 +4758,11 @@ pub fn starten(version: &str) -> Result<(), String> {
     let z = unsafe { Box::from_raw(zeiger) }.into_inner();
     if !z.nicht_speichern {
         let mut ini = ini;
+        if let Some(w) = &z.sprache_wahl {
+            ini.setzen(sprache::ABSCHNITT, sprache::SCHLUESSEL, w);
+        }
         z.kamerafenster.in_ini(&mut ini);
         lage_speichern(z.normal.get(), z.maximiert.get(), ini);
     }
-    Ok(())
+    Ok(NEUSTART.swap(false, Ordering::Relaxed))
 }

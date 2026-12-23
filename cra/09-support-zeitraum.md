@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/09-support-zeitraum.md)
+
 # 09 Support-Zeitraum (Art. 13 Abs. 8, 9, 19)
 
 **Festgelegt (Hersteller, 16.12.2026):** 5 Jahre ab Veröffentlichung von Version 1.0.0 (entspricht dem Mindestwert nach Art. 13 Abs. 8). Das Ende wird als Monat und Jahr im Release, im Handbuch und im Programm (Hilfe › Über) angegeben (Art. 13 Abs. 19). Beispiel: 1.0.0 erscheint im März 2027 → Sicherheitsupdates bis **März 2032**. Freiwillige Zusage, da der CRA für somika nicht verpflichtend ist.

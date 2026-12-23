@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/02-risikobewertung.md)
+
 # 02 Cybersicherheits-Risikobewertung (Art. 13 Abs. 2)
 
 Stand 0.0.1 (Planung). Wird mit jedem Meilenstein fortgeschrieben und vor 1.0.0 vollständig geprüft. Methode: Bestandsaufnahme der Werte, Angriffsflächen nach STRIDE, Bewertung Eintritt × Auswirkung (je 1–3), Maßnahmen mit Bezug auf Anhang I.

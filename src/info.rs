@@ -39,37 +39,52 @@ pub fn ueberschrift(version: &str) -> String {
 /// Inhalt des Dialogs mit Links (`<a href="…">…</a>`, wie es der Task-Dialog von Windows
 /// erwartet). `einstellungen`: Ort der somika.ini, falls bekannt.
 pub fn inhalt(version: &str, arch: &str, einstellungen: Option<&str>) -> String {
+    use crate::sprache::{f, t};
     let a = architektur(arch);
-    if crate::sprache::englisch() {
-        let datei = match einstellungen {
-            Some(p) => format!("Settings (window position): {p}"),
-            None => "Settings (window position): none saved yet".to_string(),
-        };
-        return format!(
-            "Sound, microphone and camera on Windows 11 on one page.\n\n\
-             Version {version} for {a}\n\
-             Manufacturer: Wolfgang Preier, Penguin Power Communication (PPC)\n\
-             Co-author: Claude (Anthropic)\n\
-             Licence: <a href=\"{LIZENZ}\">Apache-2.0</a>, <a href=\"{QUELLCODE}\">source code</a>\n\n\
-             somika does not look for updates itself and never connects to the internet. \
-             New versions: <a href=\"{RELEASES}\">GitHub › Releases</a>\n\
-             Found a security vulnerability? <a href=\"{SICHERHEIT}\">Report it privately</a>\n\n\
-             {datei}"
-        );
-    }
     let datei = match einstellungen {
-        Some(p) => format!("Einstellungen (Fensterlage): {p}"),
-        None => "Einstellungen (Fensterlage): noch keine gespeichert".to_string(),
+        Some(p) => f(
+            "Einstellungen (Fensterlage): {}",
+            "Settings (window position): {}",
+            &[&p],
+        ),
+        None => t(
+            "Einstellungen (Fensterlage): noch keine gespeichert",
+            "Settings (window position): none saved yet",
+        )
+        .to_string(),
     };
+    let intro = t(
+        "Sound, Mikrofon und Kamera unter Windows 11 auf einer Seite.",
+        "Sound, microphone and camera on Windows 11 on one page.",
+    );
+    let ver = f("Version {} für {}", "Version {} for {}", &[&version, &a]);
+    let herst = t(
+        "Hersteller: Wolfgang Preier, Penguin Power Communication (PPC)",
+        "Manufacturer: Wolfgang Preier, Penguin Power Communication (PPC)",
+    );
+    let mit = t(
+        "Mitautor: Claude (Anthropic)",
+        "Co-author: Claude (Anthropic)",
+    );
+    let liz = t("Lizenz", "Licence");
+    let code = t("Quellcode", "source code");
+    let hinweis = t(
+        "somika sucht nicht selbst nach Updates und verbindet sich nie mit dem Internet. Neue Versionen:",
+        "somika does not look for updates itself and never connects to the internet. New versions:",
+    );
+    let luecke = t(
+        "Sicherheitslücke gefunden?",
+        "Found a security vulnerability?",
+    );
+    let melden = t("Vertraulich melden", "Report it privately");
     format!(
-        "Sound, Mikrofon und Kamera unter Windows 11 auf einer Seite.\n\n\
-         Version {version} für {a}\n\
-         Hersteller: Wolfgang Preier, Penguin Power Communication (PPC)\n\
-         Mitautor: Claude (Anthropic)\n\
-         Lizenz: <a href=\"{LIZENZ}\">Apache-2.0</a>, <a href=\"{QUELLCODE}\">Quellcode</a>\n\n\
-         somika sucht nicht selbst nach Updates und verbindet sich nie mit dem Internet. \
-         Neue Versionen: <a href=\"{RELEASES}\">GitHub › Releases</a>\n\
-         Sicherheitslücke gefunden? <a href=\"{SICHERHEIT}\">Vertraulich melden</a>\n\n\
+        "{intro}\n\n\
+         {ver}\n\
+         {herst}\n\
+         {mit}\n\
+         {liz}: <a href=\"{LIZENZ}\">Apache-2.0</a>, <a href=\"{QUELLCODE}\">{code}</a>\n\n\
+         {hinweis} <a href=\"{RELEASES}\">GitHub › Releases</a>\n\
+         {luecke} <a href=\"{SICHERHEIT}\">{melden}</a>\n\n\
          {datei}"
     )
 }

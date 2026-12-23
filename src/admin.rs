@@ -221,137 +221,237 @@ pub const ABGEBROCHEN: u32 = 0x8007_04C7;
 /// Meldung im Fenster zum Rückgabewert (`code`) des erhöhten Prozesses. `anzahl`: so viele Werte
 /// wurden geschickt (0 beim Entfernen).
 pub fn ergebnis_text(kamera: &str, anzahl: usize, code: u32) -> String {
-    if crate::sprache::englisch() {
-        return match code {
-            OK if anzahl == 0 => format!(
-                "{kamera}: saved default values removed; the camera uses its own again the next \
-                 time it is opened."
-            ),
-            OK => format!("{kamera}: {anzahl} values saved as defaults for all apps."),
-            1..=99 => format!(
-                "{kamera}: {} of {anzahl} values saved as defaults for all apps; Windows did not \
-                 accept {code}.",
-                anzahl.saturating_sub(code as usize)
-            ),
-            ARGUMENTE => format!("{kamera}: not saved (values rejected)."),
-            KAMERA_FEHLT => format!("{kamera}: not saved (camera not found)."),
-            FRAME_SERVER => format!("{kamera}: not saved (Windows Frame Server)."),
-            ABGEBROCHEN => "Cancelled: without administrator rights Windows does not save camera \
-                            default values."
-                .to_string(),
-            c => format!("{kamera}: not saved (return value 0x{c:08X})."),
-        };
-    }
+    use crate::sprache::{f, t};
     match code {
-        OK if anzahl == 0 => format!(
-            "{kamera}: gespeicherte Standardwerte entfernt; die Kamera nimmt beim nächsten Öffnen \
-             wieder ihre eigenen."
+        OK if anzahl == 0 => f(
+            "{}: gespeicherte Standardwerte entfernt; die Kamera nimmt beim nächsten Öffnen \
+             wieder ihre eigenen.",
+            "{}: saved default values removed; the camera uses its own again the next time it is \
+             opened.",
+            &[&kamera],
         ),
-        OK => format!("{kamera}: {anzahl} Werte als Standard für alle Apps gespeichert."),
-        1..=99 => format!(
-            "{kamera}: {} von {anzahl} Werten als Standard für alle Apps gespeichert; {code} \
-             nahm Windows nicht an.",
-            anzahl.saturating_sub(code as usize)
+        OK => f(
+            "{}: {} Werte als Standard für alle Apps gespeichert.",
+            "{}: {} values saved as defaults for all apps.",
+            &[&kamera, &anzahl],
         ),
-        ARGUMENTE => format!("{kamera}: nicht gespeichert (Angaben abgelehnt)."),
-        KAMERA_FEHLT => format!("{kamera}: nicht gespeichert (Kamera nicht gefunden)."),
-        FRAME_SERVER => format!("{kamera}: nicht gespeichert (Frame Server von Windows)."),
-        ABGEBROCHEN => "Abgebrochen: Ohne Administratorrechte speichert Windows keine \
-                        Kamera-Standardwerte."
-            .to_string(),
-        c => format!("{kamera}: nicht gespeichert (Rückgabewert 0x{c:08X})."),
+        1..=99 => {
+            let ok = anzahl.saturating_sub(code as usize);
+            f(
+                "{}: {} von {} Werten als Standard für alle Apps gespeichert; {} nahm Windows \
+                 nicht an.",
+                "{}: {} of {} values saved as defaults for all apps; Windows did not accept {}.",
+                &[&kamera, &ok, &anzahl, &code],
+            )
+        }
+        ARGUMENTE => f(
+            "{}: nicht gespeichert (Angaben abgelehnt).",
+            "{}: not saved (values rejected).",
+            &[&kamera],
+        ),
+        KAMERA_FEHLT => f(
+            "{}: nicht gespeichert (Kamera nicht gefunden).",
+            "{}: not saved (camera not found).",
+            &[&kamera],
+        ),
+        FRAME_SERVER => f(
+            "{}: nicht gespeichert (Frame Server von Windows).",
+            "{}: not saved (Windows Frame Server).",
+            &[&kamera],
+        ),
+        ABGEBROCHEN => t(
+            "Abgebrochen: Ohne Administratorrechte speichert Windows keine Kamera-Standardwerte.",
+            "Cancelled: without administrator rights Windows does not save camera default values.",
+        )
+        .to_string(),
+        c => {
+            let hex = format!("0x{c:08X}");
+            f(
+                "{}: nicht gespeichert (Rückgabewert {}).",
+                "{}: not saved (return value {}).",
+                &[&kamera, &hex],
+            )
+        }
     }
 }
 
 /// Meldung zum Ein- oder Ausschalten eines Audiogeräts (`code`: Rückgabewert des erhöhten
 /// Prozesses bzw. `OK`, wenn es ohne ihn ging).
 pub fn audio_text(geraet: &str, an: bool, code: u32) -> String {
-    if crate::sprache::englisch() {
-        let was = if an { "enabled" } else { "disabled" };
-        return match code {
-            OK if an => format!("{geraet}: enabled."),
-            OK => {
-                format!("{geraet}: disabled. To enable it again: right-click on the device list.")
-            }
-            GERAET_FEHLT => {
-                format!("{geraet}: not {was} (device not found or already {was}).")
-            }
-            AUDIO => format!("{geraet}: not {was} (Windows refused)."),
-            ARGUMENTE => format!("{geraet}: not {was} (values rejected)."),
-            ABGEBROCHEN => format!(
-                "Cancelled: {geraet} stays {}.",
-                if an { "disabled" } else { "enabled" }
-            ),
-            c => format!("{geraet}: not {was} (return value 0x{c:08X})."),
-        };
-    }
-    let was = if an { "aktiviert" } else { "deaktiviert" };
-    match code {
-        OK if an => format!("{geraet}: aktiviert."),
-        OK => {
-            format!("{geraet}: deaktiviert. Wieder einschalten: Rechtsklick auf die Geräteauswahl.")
-        }
-        GERAET_FEHLT => format!("{geraet}: nicht {was} (Gerät nicht gefunden oder schon {was})."),
-        AUDIO => format!("{geraet}: nicht {was} (Windows hat abgelehnt)."),
-        ARGUMENTE => format!("{geraet}: nicht {was} (Angaben abgelehnt)."),
-        ABGEBROCHEN => format!(
-            "Abgebrochen: {geraet} bleibt {}.",
-            if an { "deaktiviert" } else { "aktiv" }
+    use crate::sprache::f;
+    match (an, code) {
+        (true, OK) => f("{}: aktiviert.", "{}: enabled.", &[&geraet]),
+        (false, OK) => f(
+            "{}: deaktiviert. Wieder einschalten: Rechtsklick auf die Geräteauswahl.",
+            "{}: disabled. To enable it again: right-click on the device list.",
+            &[&geraet],
         ),
-        c => format!("{geraet}: nicht {was} (Rückgabewert 0x{c:08X})."),
+        (true, GERAET_FEHLT) => f(
+            "{}: nicht aktiviert (Gerät nicht gefunden oder schon aktiviert).",
+            "{}: not enabled (device not found or already enabled).",
+            &[&geraet],
+        ),
+        (false, GERAET_FEHLT) => f(
+            "{}: nicht deaktiviert (Gerät nicht gefunden oder schon deaktiviert).",
+            "{}: not disabled (device not found or already disabled).",
+            &[&geraet],
+        ),
+        (true, AUDIO) => f(
+            "{}: nicht aktiviert (Windows hat abgelehnt).",
+            "{}: not enabled (Windows refused).",
+            &[&geraet],
+        ),
+        (false, AUDIO) => f(
+            "{}: nicht deaktiviert (Windows hat abgelehnt).",
+            "{}: not disabled (Windows refused).",
+            &[&geraet],
+        ),
+        (true, ARGUMENTE) => f(
+            "{}: nicht aktiviert (Angaben abgelehnt).",
+            "{}: not enabled (values rejected).",
+            &[&geraet],
+        ),
+        (false, ARGUMENTE) => f(
+            "{}: nicht deaktiviert (Angaben abgelehnt).",
+            "{}: not disabled (values rejected).",
+            &[&geraet],
+        ),
+        (true, ABGEBROCHEN) => f(
+            "Abgebrochen: {} bleibt deaktiviert.",
+            "Cancelled: {} stays disabled.",
+            &[&geraet],
+        ),
+        (false, ABGEBROCHEN) => f(
+            "Abgebrochen: {} bleibt aktiv.",
+            "Cancelled: {} stays enabled.",
+            &[&geraet],
+        ),
+        (true, c) => {
+            let hex = format!("0x{c:08X}");
+            f(
+                "{}: nicht aktiviert (Rückgabewert {}).",
+                "{}: not enabled (return value {}).",
+                &[&geraet, &hex],
+            )
+        }
+        (false, c) => {
+            let hex = format!("0x{c:08X}");
+            f(
+                "{}: nicht deaktiviert (Rückgabewert {}).",
+                "{}: not disabled (return value {}).",
+                &[&geraet, &hex],
+            )
+        }
     }
 }
 
 /// Meldung zum Umschalten der Audioverbesserungen (`code` wie bei `audio_text`).
 pub fn verbesserungen_text(geraet: &str, an: bool, code: u32) -> String {
-    if crate::sprache::englisch() {
-        let was = if an { "turned on" } else { "turned off" };
-        return match code {
-            OK => format!(
-                "{geraet}: audio enhancements {was}. Takes effect as soon as an app opens the \
-                 device again."
-            ),
-            GERAET_FEHLT => {
-                format!("{geraet}: audio enhancements not {was} (device not active).")
-            }
-            AUDIO => format!("{geraet}: audio enhancements not {was} (Windows refused)."),
-            ARGUMENTE => format!("{geraet}: audio enhancements not {was} (values rejected)."),
-            ABGEBROCHEN => format!("Cancelled: audio enhancements of {geraet} unchanged."),
-            c => format!("{geraet}: audio enhancements not {was} (return value 0x{c:08X})."),
-        };
-    }
-    let was = if an { "eingeschaltet" } else { "ausgeschaltet" };
-    match code {
-        OK => format!(
-            "{geraet}: Audioverbesserungen {was}. Wirkt, sobald eine App das Gerät neu öffnet."
+    use crate::sprache::f;
+    match (an, code) {
+        (true, OK) => f(
+            "{}: Audioverbesserungen eingeschaltet. Wirkt, sobald eine App das Gerät neu öffnet.",
+            "{}: audio enhancements turned on. Takes effect as soon as an app opens the device \
+             again.",
+            &[&geraet],
         ),
-        GERAET_FEHLT => format!("{geraet}: Audioverbesserungen nicht {was} (Gerät nicht aktiv)."),
-        AUDIO => format!("{geraet}: Audioverbesserungen nicht {was} (Windows hat abgelehnt)."),
-        ARGUMENTE => format!("{geraet}: Audioverbesserungen nicht {was} (Angaben abgelehnt)."),
-        ABGEBROCHEN => format!("Abgebrochen: Audioverbesserungen von {geraet} unverändert."),
-        c => format!("{geraet}: Audioverbesserungen nicht {was} (Rückgabewert 0x{c:08X})."),
+        (false, OK) => f(
+            "{}: Audioverbesserungen ausgeschaltet. Wirkt, sobald eine App das Gerät neu öffnet.",
+            "{}: audio enhancements turned off. Takes effect as soon as an app opens the device \
+             again.",
+            &[&geraet],
+        ),
+        (true, GERAET_FEHLT) => f(
+            "{}: Audioverbesserungen nicht eingeschaltet (Gerät nicht aktiv).",
+            "{}: audio enhancements not turned on (device not active).",
+            &[&geraet],
+        ),
+        (false, GERAET_FEHLT) => f(
+            "{}: Audioverbesserungen nicht ausgeschaltet (Gerät nicht aktiv).",
+            "{}: audio enhancements not turned off (device not active).",
+            &[&geraet],
+        ),
+        (true, AUDIO) => f(
+            "{}: Audioverbesserungen nicht eingeschaltet (Windows hat abgelehnt).",
+            "{}: audio enhancements not turned on (Windows refused).",
+            &[&geraet],
+        ),
+        (false, AUDIO) => f(
+            "{}: Audioverbesserungen nicht ausgeschaltet (Windows hat abgelehnt).",
+            "{}: audio enhancements not turned off (Windows refused).",
+            &[&geraet],
+        ),
+        (true, ARGUMENTE) => f(
+            "{}: Audioverbesserungen nicht eingeschaltet (Angaben abgelehnt).",
+            "{}: audio enhancements not turned on (values rejected).",
+            &[&geraet],
+        ),
+        (false, ARGUMENTE) => f(
+            "{}: Audioverbesserungen nicht ausgeschaltet (Angaben abgelehnt).",
+            "{}: audio enhancements not turned off (values rejected).",
+            &[&geraet],
+        ),
+        (_, ABGEBROCHEN) => f(
+            "Abgebrochen: Audioverbesserungen von {} unverändert.",
+            "Cancelled: audio enhancements of {} unchanged.",
+            &[&geraet],
+        ),
+        (true, c) => {
+            let hex = format!("0x{c:08X}");
+            f(
+                "{}: Audioverbesserungen nicht eingeschaltet (Rückgabewert {}).",
+                "{}: audio enhancements not turned on (return value {}).",
+                &[&geraet, &hex],
+            )
+        }
+        (false, c) => {
+            let hex = format!("0x{c:08X}");
+            f(
+                "{}: Audioverbesserungen nicht ausgeschaltet (Rückgabewert {}).",
+                "{}: audio enhancements not turned off (return value {}).",
+                &[&geraet, &hex],
+            )
+        }
     }
 }
 
 /// Meldung zum Umbenennen (`code` wie bei `audio_text`).
 pub fn name_text(geraet: &str, neu: &str, code: u32) -> String {
-    if crate::sprache::englisch() {
-        return match code {
-            OK => format!("“{geraet}” is now called “{neu}”."),
-            GERAET_FEHLT => format!("{geraet}: not renamed (device not found)."),
-            AUDIO => format!("{geraet}: not renamed (Windows refused)."),
-            ARGUMENTE => format!("{geraet}: not renamed (name rejected)."),
-            ABGEBROCHEN => format!("Cancelled: {geraet} keeps its name."),
-            c => format!("{geraet}: not renamed (return value 0x{c:08X})."),
-        };
-    }
+    use crate::sprache::f;
     match code {
-        OK => format!("„{geraet}“ heißt jetzt „{neu}“."),
-        GERAET_FEHLT => format!("{geraet}: nicht umbenannt (Gerät nicht gefunden)."),
-        AUDIO => format!("{geraet}: nicht umbenannt (Windows hat abgelehnt)."),
-        ARGUMENTE => format!("{geraet}: nicht umbenannt (Name abgelehnt)."),
-        ABGEBROCHEN => format!("Abgebrochen: {geraet} behält seinen Namen."),
-        c => format!("{geraet}: nicht umbenannt (Rückgabewert 0x{c:08X})."),
+        OK => f(
+            "„{}“ heißt jetzt „{}“.",
+            "“{}” is now called “{}”.",
+            &[&geraet, &neu],
+        ),
+        GERAET_FEHLT => f(
+            "{}: nicht umbenannt (Gerät nicht gefunden).",
+            "{}: not renamed (device not found).",
+            &[&geraet],
+        ),
+        AUDIO => f(
+            "{}: nicht umbenannt (Windows hat abgelehnt).",
+            "{}: not renamed (Windows refused).",
+            &[&geraet],
+        ),
+        ARGUMENTE => f(
+            "{}: nicht umbenannt (Name abgelehnt).",
+            "{}: not renamed (name rejected).",
+            &[&geraet],
+        ),
+        ABGEBROCHEN => f(
+            "Abgebrochen: {} behält seinen Namen.",
+            "Cancelled: {} keeps its name.",
+            &[&geraet],
+        ),
+        c => {
+            let hex = format!("0x{c:08X}");
+            f(
+                "{}: nicht umbenannt (Rückgabewert {}).",
+                "{}: not renamed (return value {}).",
+                &[&geraet, &hex],
+            )
+        }
     }
 }
 

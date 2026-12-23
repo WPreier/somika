@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/01-windows-analyse.md)
+
 # 1 Analyse: Die Windows-Dialoge Sound und Kamera
 
 Stand 0.0.1 (16.12.2026). Grundlage: Windows 11 24H2/25H2 (Build 26100/26200); ältere Windows-Versionen unterstützt somika nicht (Vorgabe Hersteller, 16.12.2026), Microsoft-Dokumentation zu Core Audio, Media Foundation und Windows.Media.Devices. Alles mit **„prüfen in M0“** markierte wird im technischen Vorversuch (Meilenstein M0) auf echten Geräten bestätigt (Testgerät **WOLFI-W1126** im Netz des Herstellers, x64 mit USB-Kamera; Studio Effects gibt es dort nicht, siehe [m0](m0/2026-12-17-wolfi-w1126.md)), bevor es in den Plan zur Umsetzung geht.

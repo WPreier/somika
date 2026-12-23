@@ -1,3 +1,5 @@
+> **Deutsch** | [English](CONTRIBUTING.en.md)
+
 # Mitwirken
 
 * **Sprache:** Doku und Kommentare auf Deutsch; Bezeichner im Code auf Deutsch, Windows-Namen (COM-Schnittstellen, Konstanten) bleiben im Original.

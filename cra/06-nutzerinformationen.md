@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/06-nutzerinformationen.md)
+
 # 06 Informationen und Anleitungen für Nutzer (Anhang II)
 
 Entwurf, freiwillig nach Anhang II (CRA für somika nicht verpflichtend, siehe [01](01-einstufung-und-konformitaetsbewertung.md)). Wird mit 1.0.0 als `HANDBUCH.md` neben die exe ins Release-Archiv gelegt und im Programm (Hilfe › Über somika) verlinkt. Sprache: Deutsch und Englisch.

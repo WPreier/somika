@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/02-architektur.md)
+
 # 2 Architektur
 
 Stand 0.0.1 (16.12.2026).

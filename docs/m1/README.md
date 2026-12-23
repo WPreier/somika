@@ -1,3 +1,5 @@
+> **Deutsch** | [English](../en/m1/README.md)
+
 # Tests von M1 (Oberfläche, Bereich Ausgabe)
 
 Hier stehen die Rückmeldungen zu den Fenster-Versionen von somika (M1, 0.0.13 bis 0.1.0). Die Testanleitungen stehen in [04-implementierungsplan.md](../04-implementierungsplan.md), Abschnitt M1. Dateiname: `JJJJ-MM-TT-<rechner>-<thema>.md`.

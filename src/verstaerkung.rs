@@ -104,7 +104,7 @@ pub fn text(db: f32) -> String {
         format!("{:.0}", db.round())
     } else {
         let z = format!("{db:.1}");
-        if crate::sprache::englisch() {
+        if crate::sprache::dezimalpunkt() {
             z
         } else {
             z.replace('.', ",")

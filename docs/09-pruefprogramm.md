@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/09-pruefprogramm.md)
+
 # 9 Das Prüfprogramm `somika probe` (Vorversuch M0)
 
 Stand 0.0.4 (16.12.2026). Erklärt, was das Prüfprogramm tut, wie der Code aufgebaut ist und wie man den Bericht liest.

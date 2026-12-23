@@ -1,3 +1,5 @@
+> **Deutsch** | [English](../en/m1/2026-12-17-wolfi-w1126-fenster.md)
+
 # WOLFI-W1126: erstes Fenster (somika 0.0.13)
 
 * **Datum:** 17.12.2026

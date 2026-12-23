@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/08-ppc-seal.md)
+
 # 8 PPC-Seal: Unterlagen von somika versiegeln
 
 Stand 0.0.5 (17.12.2026). Für den Hersteller geschrieben, Schritt für Schritt.

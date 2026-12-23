@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/06-fragen-und-vorschlaege.md)
+
 # 6 Fragen und Änderungsvorschläge an den Hersteller
 
 Fragen aus 0.0.1, Antworten von Wolfgang Preier am 16.12.2026 und was daraus folgt. Neue Fragen stehen unten.

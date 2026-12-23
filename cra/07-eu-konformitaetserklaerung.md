@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/07-eu-konformitaetserklaerung.md)
+
 # 07 EU-Konformitätserklärung (Vorlage, Anhang V)
 
 > **Nicht anwendbar.** somika ist Open Source ohne Geschäftstätigkeit und fällt nicht unter den CRA ([01](01-einstufung-und-konformitaetsbewertung.md)). Eine Konformitätserklärung und eine CE-Kennzeichnung dürfen deshalb **nicht** ausgestellt werden. Diese Vorlage liegt nur bereit für den Fall, dass somika später geschäftlich bereitgestellt wird; dann wird sie für die betreffende Version ausgefüllt und unterschrieben.

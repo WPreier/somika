@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/03-oberflaeche.md)
+
 # 3 Oberfläche: eine Seite, Felder passend zur Größe
 
 Stand 0.0.1 (16.12.2026). Alle Maße in **DIP** (geräteunabhängige Pixel, 96 DPI = 100 %); somika rechnet sie mit `GetDpiForWindow` je Monitor um (`PerMonitorV2`) und baut das Layout bei `WM_DPICHANGED` neu. Schrift: Systemschrift aus `SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS)` (Segoe UI 9 pt, bei 100 % ≈ 15 DIP Zeilenhöhe). Breiten von Beschriftungen werden **gemessen** (`GetTextExtentPoint32W`) und nicht fest eingetragen, damit Deutsch und Englisch und größere Systemschrift (Bedienungshilfen) passen.

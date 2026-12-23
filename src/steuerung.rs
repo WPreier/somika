@@ -31,10 +31,7 @@ impl KameraRegler {
     /// Name in der Sprache der Oberfläche (ab 0.4.5). `name` bleibt deutsch: Er ist auch der
     /// Name auf der Kommandozeile (`kamera-standard 1 Helligkeit 160`).
     pub fn anzeige_name(&self) -> &'static str {
-        if !crate::sprache::englisch() {
-            return self.name;
-        }
-        match self.schluessel {
+        let en = match self.schluessel {
             "helligkeit" => "Brightness",
             "kontrast" => "Contrast",
             "farbton" => "Hue",
@@ -57,8 +54,9 @@ impl KameraRegler {
             "autorahmen" => "Automatic framing",
             "hintergrund" => "Background",
             "blickkontakt" => "Eye contact",
-            _ => self.name,
-        }
+            _ => return self.name,
+        };
+        crate::sprache::t(self.name, en)
     }
 }
 
@@ -168,11 +166,12 @@ pub const DUCKING_STUFEN_EN: [&str; 4] = [
 
 /// Einträge in der Sprache der Oberfläche.
 pub fn ducking_stufen() -> [&'static str; 4] {
-    if crate::sprache::englisch() {
-        DUCKING_STUFEN_EN
-    } else {
-        DUCKING_STUFEN
-    }
+    [
+        crate::sprache::t(DUCKING_STUFEN[0], DUCKING_STUFEN_EN[0]),
+        crate::sprache::t(DUCKING_STUFEN[1], DUCKING_STUFEN_EN[1]),
+        crate::sprache::t(DUCKING_STUFEN[2], DUCKING_STUFEN_EN[2]),
+        crate::sprache::t(DUCKING_STUFEN[3], DUCKING_STUFEN_EN[3]),
+    ]
 }
 
 /// Eintrag `i` in der Sprache der Oberfläche ("" außerhalb).

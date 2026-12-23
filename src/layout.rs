@@ -305,26 +305,35 @@ pub fn audio(s: Rechteck, m: &Masse, ausgabe: bool) -> AudioFelder {
     }
 }
 
-/// Fußzeile (ab 0.1.11): Hinweistext links, rechts die Knöpfe „Zurücksetzen…“ und
-/// „Über somika“ (je `knopf` breit, zusammen höchstens die Hälfte der Zeile).
+/// Fußzeile (ab 0.1.11, Sprach-Knopf ab 0.4.6): Hinweistext links, rechts die Knöpfe
+/// Sprache, „Zurücksetzen…“ und „Über somika“ (zusammen höchstens gut die Hälfte der Zeile).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Fuss {
     pub hinweis: Rechteck,
+    pub sprache: Rechteck,
     pub zuruecksetzen: Rechteck,
     pub info: Rechteck,
 }
 
 pub fn fuss(zeile: Rechteck, knopf: i32) -> Fuss {
-    let kb = knopf.min((zeile.b / 2 - 8) / 2).max(0);
+    // Drei Knöpfe rechts: Sprache (etwa 60 % eines normalen Knopfs), Zurücksetzen, Info.
+    // Auf schmalen Fenstern schrumpfen sie proportional, sodass für die Hinweiszeile Platz bleibt.
+    let sb_wunsch = (knopf * 3 / 5).max(56).min(knopf);
+    let max_rechts = (zeile.b * 3 / 5 - 16).max(0);
+    let summe = 2 * knopf + sb_wunsch;
+    let (kb, sb) = if summe > max_rechts && summe > 0 {
+        let kb = (knopf * max_rechts / summe).max(0);
+        let sb = (max_rechts - 2 * kb).max(0);
+        (kb, sb)
+    } else {
+        (knopf.max(0), sb_wunsch.max(0))
+    };
     let info = Rechteck::neu(zeile.rechts() - kb, zeile.y, kb, zeile.h);
     let zuruecksetzen = Rechteck::neu(info.x - 8 - kb, zeile.y, kb, zeile.h);
+    let sprache = Rechteck::neu(zuruecksetzen.x - 8 - sb, zeile.y, sb, zeile.h);
     Fuss {
-        hinweis: Rechteck::neu(
-            zeile.x,
-            zeile.y,
-            (zuruecksetzen.x - 8 - zeile.x).max(0),
-            zeile.h,
-        ),
+        hinweis: Rechteck::neu(zeile.x, zeile.y, (sprache.x - 8 - zeile.x).max(0), zeile.h),
+        sprache,
         zuruecksetzen,
         info,
     }
@@ -788,13 +797,15 @@ mod tests {
         let f = fuss(z, 110);
         assert_eq!(f.info.rechts(), z.rechts());
         assert!(f.zuruecksetzen.rechts() < f.info.x);
-        assert!(f.hinweis.rechts() < f.zuruecksetzen.x);
+        assert!(f.sprache.rechts() < f.zuruecksetzen.x);
+        assert!(f.hinweis.rechts() < f.sprache.x);
         assert_eq!((f.info.b, f.zuruecksetzen.b), (110, 110));
+        assert!(f.sprache.b >= 56 && f.sprache.b <= 110);
         assert_eq!(f.hinweis.x, z.x);
-        // schmal: Knöpfe zusammen höchstens die halbe Zeile
+        // schmal: Knöpfe schrumpfen, Hinweis behält mindestens 35 % der Zeile
         let f = fuss(Rechteck::neu(12, 0, 300, 28), 200);
-        assert!(f.info.b + f.zuruecksetzen.b + 8 <= 150);
-        assert!(f.hinweis.b >= 140);
+        assert!(f.info.b + f.zuruecksetzen.b + f.sprache.b + 16 <= 180);
+        assert!(f.hinweis.b >= 110);
     }
 
     #[test]
@@ -975,7 +986,7 @@ mod tests {
                         assert!(f.regler.len() <= 5 || f.regler.len() == 5 + f.weitere_gezeigt);
                         for (i, a) in alle.iter().enumerate() {
                             assert!(a.unten() <= ber.kamera.unten(), "{ort}: {a:?} unten raus");
-                            for b in [fuss.zuruecksetzen, fuss.info, fuss.hinweis] {
+                            for b in [fuss.sprache, fuss.zuruecksetzen, fuss.info, fuss.hinweis] {
                                 assert!(!schneidet(a, &b), "{ort}: {a:?} auf Fußzeile {b:?}");
                             }
                             for b in &alle[i + 1..] {

@@ -1,3 +1,5 @@
+> **Deutsch** | [English](en/07-code-signing.md)
+
 # 7 Code-Signing: somika.exe digital unterschreiben
 
 Stand 0.0.2 (16.12.2026). Für den Hersteller geschrieben, Schritt für Schritt. Preise sind Richtwerte aus den Webseiten der Anbieter im Dezember 2026, ohne Gewähr; vor dem Kauf bitte auf der Seite des Anbieters nachsehen.
